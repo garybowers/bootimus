@@ -3612,7 +3612,7 @@ func (h *Handler) downloadISO(url, filename, destPath string, opts downloadOptio
 		syncFile.BootParams = img.Cmdline
 	}
 
-	downloadMgr.Complete(filename)
+	defer downloadMgr.Complete(filename)
 	log.Printf("Completed ISO download: %s (%d bytes)", filename, downloaded)
 
 	if h.storage != nil {
