@@ -108,7 +108,7 @@ func loadConfig(t *testing.T) config {
 		f.Close()
 		cfg.kvm = true
 	}
-	t.Logf("run directory %s (kvm=%v)", cfg.runDir, cfg.kvm)
+	t.Logf("run directory %s (kvm=%v, host cpu: %s)", cfg.runDir, cfg.kvm, hostCPUModel())
 	return cfg
 }
 
@@ -534,4 +534,17 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n] + "…"
+}
+
+func hostCPUModel() string {
+	data, err := os.ReadFile("/proc/cpuinfo")
+	if err != nil {
+		return "unknown"
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if name, value, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(name) == "model name" {
+			return strings.TrimSpace(value)
+		}
+	}
+	return "unknown"
 }
