@@ -1,0 +1,38 @@
+rules:
+  - id: unescaped-html-interpolation
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      A value is interpolated into HTML that is assigned to the page without
+      escapeHtml. Wrap it in escapeHtml unless it already holds markup built
+      from escaped values.
+    metadata:
+      category: security
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation"
+    patterns:
+      - pattern-either:
+          - pattern-inside: $EL.innerHTML = <... `...${$X}...` ...>
+          - pattern-inside: $EL.innerHTML += <... `...${$X}...` ...>
+          - pattern-inside: $EL.outerHTML = <... `...${$X}...` ...>
+          - pattern-inside: $EL.insertAdjacentHTML($POS, <... `...${$X}...` ...>)
+      - pattern: "`...${$X}...`"
+      - metavariable-regex:
+          metavariable: $X
+          regex: "^(?!.*\\.length$)[A-Za-z_$][\\w$]*(\\??\\.[\\w$]+)*$"
+      - focus-metavariable: $X
+  - id: dynamic-code-execution
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      Code is built from a string at run time. Use a function or a lookup
+      table so that data can never be executed.
+    metadata:
+      category: security
+      cwe: "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code"
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: setTimeout("...", ...)
+      - pattern: setInterval("...", ...)
+      - pattern: document.write(...)
+      - pattern: document.writeln(...)

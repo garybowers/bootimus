@@ -191,3 +191,25 @@ jobs:
             ui-tests/playwright-report
             ui-tests/test-results
           if-no-files-found: ignore
+
+  analyse:
+    name: Static analysis (report only)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Go code (gosec)
+        run: |
+          make analyse-go | tee gosec.txt
+          echo "gosec: $(wc -l < gosec.txt) findings" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Web UI (Semgrep)
+        run: |
+          make analyse-ui | tee semgrep.txt
+          echo "Semgrep: $(grep -c '┆ ' semgrep.txt || true) findings" >> "$GITHUB_STEP_SUMMARY"

@@ -109,6 +109,15 @@ On failure Playwright keeps a screenshot, a trace and a page snapshot under `ui-
 
 To add a test, create a `*.spec.ts` next to the others and import `test`, `expect` and the helpers from `./helpers`: `loginAsAdmin`, `loginAsViewer`, `openTab`, `openClientsSubtab`, `createClientViaUI`, `randomMAC` and `uniqueSuffix`. The `test` export auto-accepts confirm dialogs and fails any test whose page throws an uncaught exception. Prefer role, label and id selectors; add a `data-testid` only where nothing stable exists. Keep each test under a few seconds and independent of the others.
 
+## Static analysis
+
+`make analyse` runs two security passes and prints what they find. Neither fails the build yet: the existing findings have not been triaged, so treat the output as leads to check, not as confirmed bugs.
+
+- `make analyse-go` runs [gosec](https://github.com/securego/gosec) over the Go code. The version and the excluded rules are pinned in the `Makefile`. The excluded rules are the ones that are noise for a server whose job is to hand out boot files: unhandled errors, file and directory permissions, file paths built from variables (the taint-based path rules stay on) and log injection.
+- `make analyse-ui` runs [Semgrep](https://github.com/semgrep/semgrep) over `web/static` with the rules in `.semgrep/`, and needs Docker. The rules are written for this UI: one flags a value placed into page HTML without `escapeHtml`, the other flags code built from strings at run time. The container runs without network access and the image is pinned by digest.
+
+CI runs both in the "Static analysis" job. If a finding is a false positive that keeps coming back, narrow the rule in `.semgrep/` or the exclusion list in the `Makefile`, and say why in the PR.
+
 ## Cross-platform code
 
 Bootimus builds for Linux (primary), macOS, and Windows. When a syscall, path, or API differs by OS:
