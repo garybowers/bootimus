@@ -191,7 +191,7 @@ func (h *Handler) SyncToolFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.URL.Query().Get("name")
-	if name == "" || strings.ContainsAny(name, `/\`) || name == "." || name == ".." {
+	if !validPathSegment(name) {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid tool name"})
 		return
 	}
@@ -255,8 +255,12 @@ func (h *Handler) SyncAsset(w http.ResponseWriter, r *http.Request) {
 		path = full
 	case "tool":
 		name := q.Get("name")
-		if name == "" || strings.ContainsAny(name, `/\`) {
+		if !validPathSegment(name) {
 			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid tool name"})
+			return
+		}
+		if _, err := h.storage.GetBootTool(name); err != nil {
+			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Tool not found"})
 			return
 		}
 		full, ok := containedPath(h.toolsManager.ToolDir(name), q.Get("path"))
