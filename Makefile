@@ -1,10 +1,14 @@
-.PHONY: help build run test test-integration test-postgres test-e2e e2e-binary test-ui openapi clean docker-build docker-up docker-down docker-push release binaries bootloaders sync-profiles bump appliance appliance-amd64 appliance-arm64 test-appliance build-website push-website deploy-website
+.PHONY: help build run test test-integration test-postgres test-e2e e2e-binary test-ui analyse analyse-go analyse-ui openapi clean docker-build docker-up docker-down docker-push release binaries bootloaders sync-profiles bump appliance appliance-amd64 appliance-arm64 test-appliance build-website push-website deploy-website
 
 VERSION     ?= $(shell cat VERSION)
 DOCKER_USER ?= garybowers
 IMAGE       := $(DOCKER_USER)/bootimus
 LDFLAGS     := -w -s -X bootimus/internal/server.Version=$(VERSION)
 BINARY      := bootimus
+
+GOSEC_VERSION := v2.30.0
+GOSEC_EXCLUDE := G104,G301,G302,G304,G306,G706
+SEMGREP_IMAGE := semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
 
 # --- Website (marketing site) publish to Google Artifact Registry ------------
 # Versioned independently of the app — defaults to short git SHA for rollback.
@@ -41,6 +45,9 @@ help:
 	@echo "  make test-postgres    - Run storage, server and admin tests against a throwaway PostgreSQL (needs Docker, pg_dump, psql)"
 	@echo "  make test-e2e         - PXE boot QEMU VMs against a real bootimus (needs qemu-system-x86, OVMF; see CONTRIBUTING.md)"
 	@echo "  make test-ui          - Playwright smoke tests of the admin UI against a real bootimus (needs Node and Chromium; see CONTRIBUTING.md)"
+	@echo "  make analyse          - Static security analysis: gosec on the Go code, Semgrep on the web UI (report only)"
+	@echo "  make analyse-go       - gosec only"
+	@echo "  make analyse-ui       - Semgrep with the rules in .semgrep/ only (needs Docker)"
 	@echo "  make openapi          - Write the OpenAPI document to docs/openapi.json"
 	@echo ""
 	@echo "Local (container):"
@@ -88,6 +95,17 @@ test-ui:
 	@mkdir -p .ui-tests
 	go build -ldflags="$(LDFLAGS)" -o $(CURDIR)/.ui-tests/bootimus .
 	BOOTIMUS_UI_BINARY=$(CURDIR)/.ui-tests/bootimus ui-tests/run.sh
+
+analyse: analyse-go analyse-ui
+
+analyse-go:
+	@go run github.com/securego/gosec/v2/cmd/gosec@$(GOSEC_VERSION) -quiet -no-fail -fmt golint -exclude=$(GOSEC_EXCLUDE) ./... | sed 's|^$(CURDIR)/||'
+
+analyse-ui:
+	@docker run --rm --network none \
+		-v "$(CURDIR)/web/static:/src/web/static:ro" -v "$(CURDIR)/.semgrep:/rules:ro" -w /src $(SEMGREP_IMAGE) \
+		semgrep scan --metrics=off --disable-version-check --quiet \
+		--config /rules --exclude vendor web/static
 
 test-e2e:
 	@if [ -z "$$BOOTIMUS_E2E_BINARY" ]; then $(MAKE) --no-print-directory e2e-binary; fi
