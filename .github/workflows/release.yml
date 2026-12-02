@@ -45,9 +45,17 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/ci.yml
 
+  appliance:
+    name: Appliance images
+    needs: prepare
+    uses: ./.github/workflows/appliance.yml
+    with:
+      artifact-prefix: release-appliance
+
   binaries:
-    name: Build & attach binaries
-    needs: [prepare, checks]
+    name: Build & attach release assets
+    needs: [prepare, checks, appliance]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.checks.result == 'success' }}
     permissions:
       contents: write # create/attach GitHub Releases
     runs-on: ubuntu-latest
@@ -64,7 +72,35 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: make binaries
 
+      - name: Stage binaries
+        run: |
+          mkdir -p dist
+          mv bootimus-* dist/
+
+      - name: Download appliance images
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-appliance-*
+          merge-multiple: true
+          path: dist
+
+      - name: Report missing appliance images
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          APPLIANCE_RESULT: ${{ needs.appliance.result }}
+        run: |
+          for arch in amd64 arm64; do
+            for ext in img.xz qcow2 vmdk; do
+              f="bootimus-appliance-${VERSION}-${arch}.${ext}"
+              if [ ! -f "dist/$f" ]; then
+                echo "::warning title=Appliance image missing::$f is not attached to this release (appliance job: ${APPLIANCE_RESULT})"
+              fi
+            done
+          done
+          ls -l dist
+
       - name: Generate checksums
+        working-directory: dist
         run: sha256sum bootimus-* > SHA256SUMS
 
       - name: Create release and upload artifacts
@@ -76,8 +112,8 @@ jobs:
           fail_on_unmatched_files: true
           generate_release_notes: true
           files: |
-            bootimus-*
-            SHA256SUMS
+            dist/bootimus-*
+            dist/SHA256SUMS
 
   docker:
     name: Build & push container image

@@ -97,11 +97,11 @@ On Unraid you can find an App/Template called "bootimus" for easy installation. 
 
 ```bash
 # Download binary
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
-chmod +x bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+chmod +x bootimus-linux-amd64
 
 # Run (SQLite mode - no database required)
-./bootimus-amd64 serve
+./bootimus-linux-amd64 serve
 
 # Admin panel: http://localhost:8081
 ```
@@ -115,6 +115,10 @@ git clone https://github.com/garybowers/bootimus
 cd bootimus
 docker-compose up -d
 ```
+
+### Appliance Image
+
+Pre-built appliance images (Alpine Linux with Bootimus preinstalled) are attached to each [GitHub release](https://github.com/garybowers/bootimus/releases) for amd64 and arm64: a raw `.img.xz` to flash to a USB stick, a `.qcow2` for Proxmox VE or KVM, and a `.vmdk` for VMware or VirtualBox. See the [USB Appliance guide](docs/en/appliance.md).
 
 ### Archlinux aur packages
 
@@ -141,7 +145,7 @@ $ systemctl start bootimus
 
 - **[Deployment Guide](docs/en/deployment.md)** - Docker, binary, networking, and storage
 - **[Image Management](docs/en/images.md)** - Upload ISOs, extract kernels, netboot support
-- **[USB Appliance](docs/en/appliance.md)** - Flashable Alpine+bootimus image for portable PXE servers
+- **[USB Appliance](docs/en/appliance.md)** - Flashable Alpine+bootimus image for portable PXE servers, with pre-built images attached to each release
 - **[Admin Console](docs/en/admin.md)** - Web UI and REST API reference
 - **[DHCP Configuration](docs/en/dhcp.md)** - Configure your DHCP server
 - **[Auto-Install](docs/en/auto-install.md)** - autounattend.xml, cloud-init, kickstart, preseed

@@ -224,6 +224,17 @@ const de = {
     mirror: 'mirror ↓',
     upstream: 'upstream ↗',
     get: 'holen ↓',
+    sectionAppliance: 'appliance-images',
+    applianceLede: 'Alpine Linux mit vorinstalliertem Bootimus: auf einen USB-Stick schreiben oder als virtuelle Maschine starten. Wähl zuerst das Format für die Zielumgebung, dann die Architektur: amd64 für Intel- und AMD-Rechner, arm64 für 64-Bit-ARM. Die Images starten mit UEFI-Firmware.',
+    applianceGuide: 'appliance-anleitung →',
+    applianceRaw: 'USB-Stick oder Bare Metal',
+    applianceRawNotes: 'Raw-Disk-Image, xz-komprimiert. Mit balenaEtcher schreiben oder entpacken und dd verwenden.',
+    applianceQcow2: 'Proxmox VE, KVM oder QEMU',
+    applianceQcow2Notes: 'QCOW2-Disk. Als Boot-Disk einer neuen virtuellen Maschine mit UEFI-Firmware (OVMF) importieren.',
+    applianceVmdk: 'VMware oder VirtualBox',
+    applianceVmdkNotes: 'VMDK-Disk. An eine neue virtuelle Maschine mit aktiviertem EFI anhängen.',
+    applianceEmptyTitle: 'Keine Appliance-Images in diesem Release',
+    applianceEmptyBody: 'Appliance-Images werden zusammen mit den Binaries an GitHub-Releases angehängt. Bis hier eins auftaucht, bau dir mit make appliance selbst eins.',
   },
 
   docs: {
