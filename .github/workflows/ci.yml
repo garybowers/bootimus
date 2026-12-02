@@ -191,3 +191,94 @@ jobs:
             ui-tests/playwright-report
             ui-tests/test-results
           if-no-files-found: ignore
+
+  appliance-changes:
+    name: Detect appliance changes
+    runs-on: ubuntu-latest
+    outputs:
+      appliance: ${{ steps.filter.outputs.appliance }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide whether to build the appliance
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          run=false
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
+            run=true
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            if git diff --name-only "$BASE_SHA" HEAD | grep -E '^(appliance/|\.github/workflows/ci\.yml$|Makefile$|\.gitignore$)'; then
+              run=true
+            fi
+          fi
+          echo "appliance=$run" | tee -a "$GITHUB_OUTPUT"
+
+  appliance:
+    name: Appliance image boot in QEMU
+    needs: appliance-changes
+    if: needs.appliance-changes.outputs.appliance == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install QEMU, OVMF and jq
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf jq
+
+      - name: Lint the appliance scripts
+        run: |
+          shellcheck -S warning appliance/build.sh appliance/boot-test.sh
+          shellcheck -S warning -s sh appliance/mkimage.sh appliance/setup.sh \
+            appliance/overlay/usr/local/bin/bootimus-info \
+            appliance/overlay/etc/profile.d/bootimus-motd.sh
+          shellcheck -S warning -s sh -e SC2034,SC3043 \
+            appliance/overlay/etc/init.d/bootimus \
+            appliance/overlay/etc/init.d/bootimus-firstboot
+
+      - name: Enable KVM for the runner user
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
+
+      - name: Build the amd64 appliance
+        run: make appliance-amd64
+
+      - name: Check the virtual disk images
+        run: |
+          base="appliance/build/bootimus-appliance-$(cat VERSION)-amd64"
+          ls -l "$base".img "$base".qcow2 "$base".vmdk
+          qemu-img info "$base.qcow2"
+          qemu-img info "$base.vmdk"
+          qemu-img check "$base.qcow2"
+          qemu-img check "$base.vmdk"
+          qemu-img compare -f raw -F qcow2 "$base.img" "$base.qcow2"
+          qemu-img compare -f raw -F vmdk "$base.img" "$base.vmdk"
+
+      - name: Boot the raw image under UEFI on an enlarged disk
+        run: ./appliance/boot-test.sh uefi "appliance/build/bootimus-appliance-$(cat VERSION)-amd64.img"
+
+      - name: Boot the qcow2 image under BIOS on an enlarged disk
+        run: ./appliance/boot-test.sh bios "appliance/build/bootimus-appliance-$(cat VERSION)-amd64.qcow2"
+
+      - name: Upload serial console logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appliance-serial-logs
+          path: appliance/build/boot-test-*/serial.log
+          if-no-files-found: ignore

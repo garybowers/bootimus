@@ -1,8 +1,12 @@
 auto lo
 iface lo inet loopback
 
-# DHCP on every Ethernet interface bootimus sees. Alpine's ifquery aliases
-# "eth0" to whatever the first ethernet interface actually is, so this works
-# across different hardware without knowing the NIC name in advance.
+# DHCP on the first wired interface. Alpine keeps the kernel's interface
+# names, so this is eth0 on almost every machine and virtual machine. For a
+# static address replace the dhcp stanza, for example:
+#
+#   iface eth0 inet static
+#       address 192.168.1.10/24
+#       gateway 192.168.1.1
 auto eth0
 iface eth0 inet dhcp
