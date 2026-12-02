@@ -67,12 +67,12 @@ case "$FIRMWARE" in
             -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE"
             -drive "if=pflash,format=raw,file=$RUN_DIR/ovmf-vars.fd"
             -drive "file=$DISK,format=qcow2,if=virtio"
-            -device virtio-net-pci,netdev=n0)
+            -device "virtio-net-pci,netdev=n0")
         ;;
     bios)
         ARGS+=(-machine pc
             -drive "file=$DISK,format=qcow2,if=ide"
-            -device e1000,netdev=n0)
+            -device "e1000,netdev=n0")
         ;;
     *)
         echo "Firmware must be uefi or bios (got: $FIRMWARE)"
