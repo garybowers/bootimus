@@ -1,0 +1,76 @@
+name: Appliance images
+
+on:
+  workflow_call:
+    inputs:
+      artifact-prefix:
+        type: string
+        default: appliance
+  workflow_dispatch:
+    inputs:
+      artifact-prefix:
+        type: string
+        default: appliance
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build appliance (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils xz-utils
+
+      - name: Sync embedded profile versions
+        run: make sync-profiles
+
+      - name: Build appliance image
+        run: make appliance-${{ matrix.arch }}
+
+      - name: Package release assets
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          version="$(cat VERSION)"
+          name="bootimus-appliance-${version}-${ARCH}"
+          mkdir -p appliance-dist
+          xz -T0 -9 -c "appliance/build/${name}.img" > "appliance-dist/${name}.img.xz"
+          cp "appliance/build/${name}.qcow2" "appliance/build/${name}.vmdk" appliance-dist/
+          limit=$((2 * 1024 * 1024 * 1024))
+          for f in appliance-dist/*; do
+            size="$(stat -c %s "$f")"
+            if [ "$size" -ge "$limit" ]; then
+              echo "::error::${f##*/} is ${size} bytes; GitHub release assets must be smaller than 2 GiB"
+              exit 1
+            fi
+          done
+          ls -l appliance-dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-prefix }}-${{ matrix.arch }}
+          path: appliance-dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
