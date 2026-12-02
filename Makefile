@@ -1,4 +1,4 @@
-.PHONY: help build run test test-integration test-postgres test-e2e e2e-binary test-ui openapi clean docker-build docker-up docker-down docker-push release binaries bootloaders sync-profiles bump appliance appliance-amd64 appliance-arm64 test-appliance build-website push-website deploy-website
+.PHONY: help build run test test-integration test-postgres test-e2e e2e-binary test-ui openapi clean docker-build docker-up docker-down docker-push release binaries bootloaders sync-profiles bump appliance appliance-amd64 appliance-arm64 test-appliance test-appliance-boot build-website push-website deploy-website
 
 VERSION     ?= $(shell cat VERSION)
 DOCKER_USER ?= garybowers
@@ -52,10 +52,11 @@ help:
 	@echo "  make bootloaders      - Build iPXE and download Secure Boot binaries"
 	@echo ""
 	@echo "Appliance:"
-	@echo "  make appliance        - Build USB image for the host's native arch"
+	@echo "  make appliance        - Build the appliance .img, .qcow2 and .vmdk for the host's native arch"
 	@echo "  make appliance-amd64  - Force amd64 (cross-build needs qemu-user-static on host)"
 	@echo "  make appliance-arm64  - Force arm64 (cross-build needs qemu-user-static on host)"
-	@echo "  make test-appliance   - Boot the amd64 image in QEMU (UI: http://localhost:18081)"
+	@echo "  make test-appliance   - Boot the amd64 image in QEMU (UI: http://localhost:18081; APPLIANCE_FIRMWARE=bios for SeaBIOS)"
+	@echo "  make test-appliance-boot - Headless UEFI and BIOS boot test of the amd64 image (what CI runs)"
 	@echo ""
 	@echo "Publish:"
 	@echo "  make binaries         - Build linux + windows binaries (amd64, arm64)"
@@ -126,7 +127,7 @@ bootloaders:
 HOST_ARCH := $(shell uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 
 appliance:
-	@echo "Building Bootimus USB appliance image for native arch ($(HOST_ARCH))..."
+	@echo "Building the Bootimus appliance images for native arch ($(HOST_ARCH))..."
 	APPLIANCE_ARCH=$(HOST_ARCH) ./appliance/build.sh
 
 appliance-amd64:
@@ -135,20 +136,37 @@ appliance-amd64:
 appliance-arm64:
 	APPLIANCE_ARCH=arm64 ./appliance/build.sh
 
+APPLIANCE_IMG = $(firstword $(wildcard appliance/build/bootimus-appliance-$(VERSION)-amd64.img) $(shell ls -t appliance/build/bootimus-appliance-*-amd64.img 2>/dev/null))
+APPLIANCE_FIRMWARE ?= uefi
+
 test-appliance:
-	@IMG=$$(ls -t appliance/build/bootimus-appliance-*-amd64.img 2>/dev/null | head -1); \
-	if [ -z "$$IMG" ]; then echo "No amd64 appliance image found. Run 'make appliance-amd64' first."; exit 1; fi; \
-	echo "Booting $$IMG in QEMU (admin UI will be at http://localhost:18081)…"; \
-	cp /usr/share/edk2-ovmf/x64/OVMF_VARS.4m.fd /tmp/bootimus-ovmf-vars.fd; \
-	qemu-system-x86_64 \
-	    -m 2G -smp 2 -enable-kvm \
-	    -machine q35 \
-	    -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2-ovmf/x64/OVMF_CODE.4m.fd \
-	    -drive if=pflash,format=raw,file=/tmp/bootimus-ovmf-vars.fd \
-	    -drive file=$$IMG,format=raw,if=virtio \
+	@test -n "$(APPLIANCE_IMG)" || (echo "No amd64 appliance image found. Run 'make appliance-amd64' first." && exit 1)
+	@set -e; \
+	disk=appliance/build/test-appliance.qcow2; \
+	qemu-img create -q -f qcow2 -F raw -b "$(CURDIR)/$(APPLIANCE_IMG)" $$disk 16G; \
+	set -- -m 2G -smp 2 -drive file=$$disk,format=qcow2,if=virtio \
 	    -netdev user,id=n0,hostfwd=tcp::18081-:8081,hostfwd=tcp::18080-:8080 \
-	    -device virtio-net-pci,netdev=n0 \
-	    -serial mon:stdio
+	    -device virtio-net-pci,netdev=n0 -serial mon:stdio; \
+	if [ -w /dev/kvm ]; then set -- "$$@" -enable-kvm -cpu host; fi; \
+	if [ "$(APPLIANCE_FIRMWARE)" = "uefi" ]; then \
+	    code=""; \
+	    for d in /usr/share/edk2/x64 /usr/share/edk2-ovmf/x64 /usr/share/OVMF; do \
+	        for c in OVMF_CODE.4m.fd OVMF_CODE_4M.fd OVMF_CODE.fd; do \
+	            v=$$(echo $$c | sed 's/CODE/VARS/'); \
+	            if [ -f $$d/$$c ] && [ -f $$d/$$v ]; then code=$$d/$$c; cp $$d/$$v appliance/build/test-appliance-vars.fd; break 2; fi; \
+	        done; \
+	    done; \
+	    test -n "$$code" || (echo "No OVMF firmware found; install edk2-ovmf or ovmf, or use APPLIANCE_FIRMWARE=bios" && exit 1); \
+	    set -- "$$@" -machine q35 -drive if=pflash,format=raw,readonly=on,file=$$code \
+	        -drive if=pflash,format=raw,file=appliance/build/test-appliance-vars.fd; \
+	fi; \
+	echo "Booting $(APPLIANCE_IMG) ($(APPLIANCE_FIRMWARE)) on a 16G copy-on-write disk; admin UI at http://localhost:18081"; \
+	qemu-system-x86_64 "$$@"
+
+test-appliance-boot:
+	@test -n "$(APPLIANCE_IMG)" || (echo "No amd64 appliance image found. Run 'make appliance-amd64' first." && exit 1)
+	./appliance/boot-test.sh uefi $(APPLIANCE_IMG)
+	./appliance/boot-test.sh bios $(APPLIANCE_IMG:.img=.qcow2)
 
 ## Local (binary) -------------------------------------------------------------
 

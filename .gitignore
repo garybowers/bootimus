@@ -1,6 +1,6 @@
 # Binaries
-bootimus
-bootimus-*
+/bootimus
+/bootimus-*
 !bootloaders/default/bootimus-arm64.efi
 *.exe
 *.dll

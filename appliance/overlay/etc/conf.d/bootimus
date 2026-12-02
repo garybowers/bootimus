@@ -1,0 +1,39 @@
+# Bootimus appliance settings.
+#
+# Every BOOTIMUS_* variable here is passed to "bootimus serve" and matches
+# one of its command-line flags: --proxy-dhcp becomes
+# BOOTIMUS_PROXY_DHCP_ENABLED, --http-port becomes BOOTIMUS_HTTP_PORT, and
+# so on (run "bootimus serve --help" for the full list). Login shells load
+# this file too, so CLI commands such as "bootimus user set-password admin"
+# use the same database as the service.
+#
+# Apply changes with:  rc-service bootimus restart
+
+# ISOs, extracted boot files, the SQLite database and Samba state.
+BOOTIMUS_DATA_DIR=/var/lib/bootimus
+
+# Built-in proxyDHCP: answers PXE requests next to your existing DHCP
+# server without handing out addresses. Set to false if something else on
+# the network already advertises PXE boot files.
+BOOTIMUS_PROXY_DHCP_ENABLED=true
+
+# Run smbd for unattended Windows installs (Images -> Patch SMB). Each
+# patched image gets its own read-only guest share on port 445.
+BOOTIMUS_WINDOWS_SMB_ENABLED=true
+
+BOOTIMUS_HTTP_PORT=8080
+BOOTIMUS_ADMIN_PORT=8081
+BOOTIMUS_TFTP_PORT=69
+
+# Address advertised to PXE clients. When both of these are empty the
+# appliance uses the IPv4 address of the interface holding the default
+# route, or the first interface with an address.
+#BOOTIMUS_SERVER_ADDR=192.168.1.10
+#BOOTIMUS_BIND_INTERFACE=eth0
+
+# Serve the admin interface over HTTPS with a self-signed certificate
+# kept under the data directory.
+#BOOTIMUS_ADMIN_TLS_ENABLED=true
+
+# Stop fetching distro profile and tool catalogue updates from GitHub.
+#BOOTIMUS_DISABLE_REMOTE_PROFILES=true
