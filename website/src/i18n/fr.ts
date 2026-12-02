@@ -224,6 +224,17 @@ const fr = {
     mirror: 'mirror ↓',
     upstream: 'upstream ↗',
     get: 'get ↓',
+    sectionAppliance: 'images appliance',
+    applianceLede: 'Alpine Linux avec Bootimus préinstallé : à flasher sur une clé USB ou à démarrer comme machine virtuelle. Choisis d\'abord le format selon l\'endroit où elle tournera, puis l\'architecture : amd64 pour les machines Intel et AMD, arm64 pour l\'ARM 64 bits. Les images démarrent avec un firmware UEFI.',
+    applianceGuide: 'guide de l\'appliance →',
+    applianceRaw: 'Clé USB ou bare metal',
+    applianceRawNotes: 'Image disque brute, compressée en xz. Écris-la avec balenaEtcher, ou décompresse-la et utilise dd.',
+    applianceQcow2: 'Proxmox VE, KVM ou QEMU',
+    applianceQcow2Notes: 'Disque QCOW2. Importe-le comme disque de démarrage d\'une nouvelle machine virtuelle avec firmware UEFI (OVMF).',
+    applianceVmdk: 'VMware ou VirtualBox',
+    applianceVmdkNotes: 'Disque VMDK. Attache-le à une nouvelle machine virtuelle avec EFI activé.',
+    applianceEmptyTitle: 'Aucune image appliance dans cette release',
+    applianceEmptyBody: 'Les images appliance sont attachées aux releases GitHub avec les binaires. En attendant qu\'une apparaisse ici, construis la tienne avec make appliance.',
   },
 
   docs: {

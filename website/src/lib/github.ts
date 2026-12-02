@@ -87,9 +87,13 @@ export function strV(tag: string | undefined | null): string | null {
   return tag.replace(/^v/i, '');
 }
 
+export type ApplianceFormat = 'raw' | 'qcow2' | 'vmdk';
+
 export interface DerivedArtifact {
-  kind: 'binary' | 'checksum' | 'archive' | 'other';
+  kind: 'binary' | 'checksum' | 'archive' | 'appliance' | 'other';
   platform?: string;
+  arch?: string;
+  format?: ApplianceFormat;
   label: string;
   filename: string;
   url: string;
@@ -104,12 +108,41 @@ const PLATFORM_PATTERNS: Array<[RegExp, string, string]> = [
   [/darwin[-_]?amd64|macos[-_]?amd64/i,     'darwin/amd64', 'macOS · Intel'],
   [/darwin[-_]?arm64|macos[-_]?arm64/i,     'darwin/arm64', 'macOS · Apple Silicon'],
   [/windows[-_]?amd64|win[-_]?amd64/i,      'windows/amd64', 'Windows · amd64'],
+  [/windows[-_]?arm64|win[-_]?arm64/i,      'windows/arm64', 'Windows · arm64'],
   [/freebsd[-_]?amd64/i,                    'freebsd/amd64', 'FreeBSD · amd64'],
 ];
+
+const APPLIANCE_PATTERN = /^bootimus-appliance-.+-(amd64|arm64)\.(img\.xz|qcow2|vmdk)$/i;
+
+const APPLIANCE_FORMATS: Record<string, [ApplianceFormat, string]> = {
+  'img.xz': ['raw', 'USB stick / bare metal (raw image)'],
+  qcow2: ['qcow2', 'Proxmox VE / KVM (QCOW2)'],
+  vmdk: ['vmdk', 'VMware / VirtualBox (VMDK)'],
+};
+
+export const APPLIANCE_FORMAT_ORDER: ApplianceFormat[] = ['raw', 'qcow2', 'vmdk'];
+export const APPLIANCE_ARCH_ORDER = ['amd64', 'arm64'];
 
 export function deriveArtifact(a: GhAsset): DerivedArtifact {
   const name = a.name;
   const lower = name.toLowerCase();
+
+  const appliance = APPLIANCE_PATTERN.exec(lower);
+  if (appliance) {
+    const [, arch, ext] = appliance;
+    const [format, label] = APPLIANCE_FORMATS[ext];
+    return {
+      kind: 'appliance',
+      platform: `appliance/${arch}`,
+      arch,
+      format,
+      label: `Appliance · ${label} · ${arch}`,
+      filename: name,
+      url: a.browser_download_url,
+      size: formatBytes(a.size),
+      sha256: a.digest?.replace(/^sha256:/, ''),
+    };
+  }
 
   if (/sha256|sha512|checksum|sums/i.test(name)) {
     return {

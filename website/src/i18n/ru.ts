@@ -224,6 +224,17 @@ const ru = {
     mirror: 'зеркало ↓',
     upstream: 'апстрим ↗',
     get: 'скачать ↓',
+    sectionAppliance: 'образы appliance',
+    applianceLede: 'Alpine Linux с предустановленным Bootimus: запишите образ на USB-флешку или запустите как виртуальную машину. Сначала выберите формат под среду запуска, затем архитектуру: amd64 для машин на Intel и AMD, arm64 для 64-битных ARM. Образы загружаются с UEFI-прошивкой.',
+    applianceGuide: 'руководство по appliance →',
+    applianceRaw: 'USB-флешка или железо',
+    applianceRawNotes: 'Сырой образ диска, сжатый xz. Запишите его через balenaEtcher или распакуйте и используйте dd.',
+    applianceQcow2: 'Proxmox VE, KVM или QEMU',
+    applianceQcow2Notes: 'Диск QCOW2. Импортируйте его как загрузочный диск новой виртуальной машины с UEFI-прошивкой (OVMF).',
+    applianceVmdk: 'VMware или VirtualBox',
+    applianceVmdkNotes: 'Диск VMDK. Подключите его к новой виртуальной машине с включённым EFI.',
+    applianceEmptyTitle: 'В этом релизе нет образов appliance',
+    applianceEmptyBody: 'Образы appliance прикрепляются к GitHub-релизам вместе с бинарниками. Пока их здесь нет, соберите свой через make appliance.',
   },
 
   docs: {

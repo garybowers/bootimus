@@ -4,7 +4,15 @@ import Nav from '../Nav.astro';
 import Footer from '../Footer.astro';
 import Terminal from '../Terminal.astro';
 import { dockerImage, tools } from '../../data/manifest';
-import { getLatestRelease, deriveArtifact, strV } from '../../lib/github';
+import {
+  getLatestRelease,
+  deriveArtifact,
+  strV,
+  APPLIANCE_ARCH_ORDER,
+  APPLIANCE_FORMAT_ORDER,
+  type ApplianceFormat,
+} from '../../lib/github';
+import { docUrl } from '../../lib/docs';
 import { useTranslations, getLocaleFromUrl } from '../../i18n';
 
 const lang = getLocaleFromUrl(Astro.url);
@@ -32,6 +40,26 @@ const ghChecksums = (release?.assets ?? [])
 const ghOther = (release?.assets ?? [])
   .map(deriveArtifact)
   .filter((a) => a.kind === 'archive' || a.kind === 'other');
+
+const applianceText: Record<ApplianceFormat, { title: string; notes: string }> = {
+  raw: { title: t('downloads.applianceRaw'), notes: t('downloads.applianceRawNotes') },
+  qcow2: { title: t('downloads.applianceQcow2'), notes: t('downloads.applianceQcow2Notes') },
+  vmdk: { title: t('downloads.applianceVmdk'), notes: t('downloads.applianceVmdkNotes') },
+};
+
+const ghAppliance = (release?.assets ?? [])
+  .map(deriveArtifact)
+  .filter((a) => a.kind === 'appliance')
+  .map((a) => {
+    const format = a.format ?? 'raw';
+    return { ...a, format, arch: a.arch ?? '', ...applianceText[format] };
+  })
+  .sort((a, b) =>
+    APPLIANCE_ARCH_ORDER.indexOf(a.arch) - APPLIANCE_ARCH_ORDER.indexOf(b.arch) ||
+    APPLIANCE_FORMAT_ORDER.indexOf(a.format) - APPLIANCE_FORMAT_ORDER.indexOf(b.format),
+  );
+
+const applianceGuideUrl = docUrl(lang, 'appliance');
 ---
 <Base title={t('meta.downloadsTitle')} description={t('meta.downloadsDescription')}>
   <Nav />
@@ -124,6 +152,39 @@ const ghOther = (release?.assets ?? [])
         ))}
       </div>
 
+      <h2 class="group-title group-title-next"><span class="text-amber">#</span> {t('downloads.sectionAppliance')}</h2>
+      <p class="text-dim group-lede">
+        {t('downloads.applianceLede')} <a href={applianceGuideUrl}>{t('downloads.applianceGuide')}</a>
+      </p>
+
+      <div class="art-grid art-grid-appliance">
+        {ghAppliance.length > 0 ? ghAppliance.map((a) => (
+          <a class="art" href={a.url} target="_blank" rel="noopener">
+            <div class="art-top">
+              <span class="art-kind text-faint">{a.kind} · {a.arch}</span>
+              <span class="art-size">{a.size}</span>
+            </div>
+            <div class="art-label">{a.title}</div>
+            <div class="art-file text-dim">{a.filename}</div>
+            <div class="art-notes text-faint">{a.notes}</div>
+            {a.sha256 && (
+              <div class="art-hash">
+                <span class="text-faint">sha256</span>
+                <code>{a.sha256.slice(0, 12)}…{a.sha256.slice(-8)}</code>
+              </div>
+            )}
+            <div class="art-cta"><span>{t('downloads.get')}</span></div>
+          </a>
+        )) : (
+          <div class="art art-empty">
+            <div class="art-top"><span class="art-kind text-faint">appliance · pending</span></div>
+            <div class="art-label">{t('downloads.applianceEmptyTitle')}</div>
+            <div class="art-notes text-faint">{t('downloads.applianceEmptyBody')}</div>
+            <div class="art-cta"><a href={applianceGuideUrl}>{t('downloads.applianceGuide')}</a></div>
+          </div>
+        )}
+      </div>
+
       <div class="verify">
         <Terminal title={`${t('downloads.verifyTitle')} ${version ? `v${version}` : ''}`.trim()}>
           <pre><span class="comment"># Fetch + verify (latest release tag)</span>
@@ -178,7 +239,7 @@ const ghOther = (release?.assets ?? [])
       <Terminal title={t('downloads.apiTitle')}>
         <pre><span class="prompt">$</span> curl -s https://bootimus.com/api/manifest.json | jq '.release.version, (.release.artifacts | length)'
 <span class="ok">"{version ?? '0.0.0'}"</span>
-<span class="ok">{(ghBinaries.length + ghChecksums.length + ghOther.length + 1)}</span>
+<span class="ok">{(ghBinaries.length + ghAppliance.length + ghChecksums.length + ghOther.length + 1)}</span>
 
 <span class="prompt">$</span> curl -s https://bootimus.com/api/manifest.json | jq -r '.tools[] | [.name, .upstream] | @tsv'
 {tools.map(tool => `${tool.name}\t${tool.upstream}`).join('\n')}<span class="cursor"></span></pre>
@@ -334,6 +395,16 @@ const ghOther = (release?.assets ?? [])
     transition: color 160ms ease;
   }
   .art:hover .art-cta { color: var(--amber); }
+
+  .group-title-next { margin-top: 3rem; }
+  .group-lede {
+    max-width: 64ch;
+    line-height: 1.65;
+    margin-bottom: 1.5rem;
+  }
+  .art-grid-appliance {
+    grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 2rem) / 3)), 1fr));
+  }
 
   .verify { max-width: 780px; margin-top: 2rem; }
 

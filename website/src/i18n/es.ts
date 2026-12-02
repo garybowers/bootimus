@@ -224,6 +224,17 @@ const es = {
     mirror: 'mirror ↓',
     upstream: 'upstream ↗',
     get: 'bajar ↓',
+    sectionAppliance: 'imágenes appliance',
+    applianceLede: 'Una imagen de Alpine Linux con Bootimus preinstalado: grábala en un USB o arráncala como máquina virtual. Elige primero el formato según dónde vaya a correr y luego la arquitectura: amd64 para equipos Intel y AMD, arm64 para ARM de 64 bits. Las imágenes arrancan con firmware UEFI.',
+    applianceGuide: 'guía del appliance →',
+    applianceRaw: 'USB o bare metal',
+    applianceRawNotes: 'Imagen de disco raw comprimida con xz. Grábala con balenaEtcher, o descomprímela y usa dd.',
+    applianceQcow2: 'Proxmox VE, KVM o QEMU',
+    applianceQcow2Notes: 'Disco QCOW2. Impórtalo como disco de arranque de una máquina virtual nueva con firmware UEFI (OVMF).',
+    applianceVmdk: 'VMware o VirtualBox',
+    applianceVmdkNotes: 'Disco VMDK. Conéctalo a una máquina virtual nueva con EFI activado.',
+    applianceEmptyTitle: 'Este release no incluye imágenes appliance',
+    applianceEmptyBody: 'Las imágenes appliance se adjuntan a los releases de GitHub junto con los binarios. Mientras no aparezca ninguna aquí, compila la tuya con make appliance.',
   },
 
   docs: {

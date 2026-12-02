@@ -224,6 +224,17 @@ const zhCN = {
     mirror: '镜像 ↓',
     upstream: '上游 ↗',
     get: '下载 ↓',
+    sectionAppliance: 'appliance 镜像',
+    applianceLede: '预装 Bootimus 的 Alpine Linux:可写入 U 盘,也可作为虚拟机启动。先按运行环境选择格式,再选择架构:amd64 适用于 Intel 和 AMD 机器,arm64 适用于 64 位 ARM。镜像通过 UEFI 固件启动。',
+    applianceGuide: 'appliance 指南 →',
+    applianceRaw: 'U 盘或物理机',
+    applianceRawNotes: 'xz 压缩的原始磁盘镜像。用 balenaEtcher 写入,或解压后用 dd 写入。',
+    applianceQcow2: 'Proxmox VE、KVM 或 QEMU',
+    applianceQcow2Notes: 'QCOW2 磁盘。导入为新虚拟机的启动盘,并使用 UEFI (OVMF) 固件。',
+    applianceVmdk: 'VMware 或 VirtualBox',
+    applianceVmdkNotes: 'VMDK 磁盘。挂载到启用 EFI 的新虚拟机上。',
+    applianceEmptyTitle: '此版本没有 appliance 镜像',
+    applianceEmptyBody: 'appliance 镜像会与二进制一起附加到 GitHub release。在这里出现之前,可以用 make appliance 自行构建。',
   },
 
   docs: {
