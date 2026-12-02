@@ -194,7 +194,7 @@ At start-up the appliance tells Bootimus which address to advertise to PXE clien
 | `BOOTIMUS_BIND_INTERFACE` | unset | Bind every listener to one interface |
 | `BOOTIMUS_ADMIN_TLS_ENABLED` | unset | Serve the admin UI over HTTPS with a self-signed certificate |
 
-Apply changes with `rc-service bootimus restart`. The service runs under `supervise-daemon`, which restarts Bootimus if it exits, and logs to `/var/log/bootimus.log` (rotated to `bootimus.log.1` at 10 MiB).
+Apply changes with `rc-service bootimus restart`. The service runs under `supervise-daemon`, which restarts Bootimus if it exits, and logs to `/var/log/bootimus.log` (moved to `bootimus.log.1` when the service starts and the log is over 10 MiB).
 
 ## Windows installs over SMB
 
@@ -238,7 +238,7 @@ Settings for `appliance/build.sh`, passed as environment variables:
 | `ALPINE_MIRROR` | `https://dl-cdn.alpinelinux.org/alpine` | Alpine mirror; must be `https://` |
 | `VERSION` | contents of `VERSION` | Version embedded in the binary and the file names |
 
-To try an amd64 image in QEMU, run `make test-appliance` (UEFI; add `APPLIANCE_FIRMWARE=bios` for SeaBIOS). It boots on a 16 GiB copy-on-write disk so the built image is left untouched, and forwards the admin UI to `http://localhost:18081`. `make test-appliance-boot` runs the headless check that CI runs on every change to the appliance: it boots the raw image under UEFI and the qcow2 under BIOS on enlarged disks, signs in with the password from the console banner and checks that the root filesystem grew.
+To try an amd64 image in QEMU, run `make test-appliance` (UEFI; add `APPLIANCE_FIRMWARE=bios` for SeaBIOS). It boots on a 16 GiB copy-on-write disk so the built image is left untouched, and forwards the admin UI to `http://localhost:18081`. `make test-appliance-boot` runs the headless check that CI runs on every change to the appliance: it boots the raw image under UEFI and the qcow2 under BIOS, each twice: first on an 8 GiB disk, then again after enlarging that disk to 12 GiB. Every boot signs in with the password from the console banner and checks that the root filesystem grew. CI also builds the arm64 image and boots it the same way under UEFI.
 
 ## Customising
 
