@@ -12,7 +12,7 @@ root_size_mib() {
 }
 
 start() {
-	local majmin sys part disk partnum disk_sectors part_start part_sectors free_sectors block_count block_size fs_sectors rc
+	local majmin sys part disk partnum disk_sectors part_start part_sectors free_sectors block_count block_size fs_sectors rc out
 
 	majmin=$(mountpoint -d /) || return 0
 	sys=$(readlink -f "/sys/dev/block/$majmin")
@@ -31,10 +31,13 @@ start() {
 
 	if [ "$free_sectors" -gt 4096 ]; then
 		ebegin "Growing /dev/$part into $((free_sectors / 2048)) MiB of unused space on /dev/$disk"
-		growpart "/dev/$disk" "$partnum" >/dev/null
+		out=$(growpart "/dev/$disk" "$partnum" 2>&1)
 		rc=$?
 		[ "$rc" -eq 1 ] && rc=0
-		eend "$rc" "growpart failed for /dev/$disk partition $partnum" || return 0
+		if ! eend "$rc" "growpart failed for /dev/$disk partition $partnum"; then
+			printf '%s\n' "$out" >&2
+			return 0
+		fi
 		part_sectors=$(cat "$sys/size")
 	fi
 
@@ -48,8 +51,12 @@ start() {
 
 	if [ $((part_sectors - fs_sectors)) -gt 4096 ]; then
 		ebegin "Growing the root filesystem on /dev/$part"
-		resize2fs "/dev/$part" >/dev/null 2>&1
-		eend $? "resize2fs failed for /dev/$part" || return 0
+		out=$(resize2fs "/dev/$part" 2>&1)
+		rc=$?
+		if ! eend "$rc" "resize2fs failed for /dev/$part"; then
+			printf '%s\n' "$out" >&2
+			return 0
+		fi
 	fi
 
 	einfo "Root filesystem size: $(root_size_mib) MiB"

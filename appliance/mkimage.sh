@@ -79,7 +79,7 @@ install -D -m 0644 /stage/etc/update-grub.conf "$ROOT/etc/update-grub.conf"
 set -- alpine-base linux-lts mkinitfs ifupdown-ng \
 	linux-firmware-rtl_nic linux-firmware-bnx2 linux-firmware-bnx2x linux-firmware-tigon \
 	ca-certificates curl iproute2 openssh tzdata bash nano htop \
-	e2fsprogs e2fsprogs-extra cloud-utils-growpart sfdisk sgdisk partx \
+	dosfstools e2fsprogs e2fsprogs-extra cloud-utils-growpart sfdisk sgdisk partx \
 	samba-server samba-common-tools wimlib libarchive-tools 7zip ipmitool \
 	grub grub-efi
 if [ "$ALPINE_ARCH" = "x86_64" ]; then
