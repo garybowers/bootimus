@@ -80,7 +80,7 @@ case "$ARCH:$FIRMWARE" in
             -drive "if=pflash,format=raw,readonly=on,file=$FIRMWARE_CODE"
             -drive "if=pflash,format=raw,file=$RUN_DIR/firmware-vars.fd"
             -drive "file=$DISK,format=qcow2,if=virtio"
-            -device "virtio-net-pci,netdev=n0")
+            -device "virtio-net-pci,netdev=n0,romfile=")
         ;;
     *)
         echo "Unsupported combination: $ARCH with $FIRMWARE firmware"
