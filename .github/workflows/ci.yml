@@ -280,5 +280,57 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: appliance-serial-logs
-          path: appliance/build/boot-test-*/serial.log
+          path: appliance/build/boot-test-*/serial-*.log
+          if-no-files-found: ignore
+
+  appliance-arm64:
+    name: Appliance image boot in QEMU (arm64)
+    needs: appliance-changes
+    if: needs.appliance-changes.outputs.appliance == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install QEMU, AAVMF and jq
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils jq
+
+      - name: Enable KVM for the runner user
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
+
+      - name: Build the arm64 appliance
+        run: make appliance-arm64
+
+      - name: Check the virtual disk images
+        run: |
+          base="appliance/build/bootimus-appliance-$(cat VERSION)-arm64"
+          ls -l "$base".img "$base".qcow2 "$base".vmdk
+          qemu-img check "$base.qcow2"
+          qemu-img check "$base.vmdk"
+          qemu-img compare -f raw -F qcow2 "$base.img" "$base.qcow2"
+          qemu-img compare -f raw -F vmdk "$base.img" "$base.vmdk"
+
+      - name: Boot the qcow2 image under UEFI on an enlarged disk
+        env:
+          ARCH: arm64
+          BOOT_TIMEOUT: "1500"
+        run: ./appliance/boot-test.sh uefi "appliance/build/bootimus-appliance-$(cat VERSION)-arm64.qcow2"
+
+      - name: Upload serial console logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appliance-arm64-serial-logs
+          path: appliance/build/boot-test-*/serial-*.log
           if-no-files-found: ignore
