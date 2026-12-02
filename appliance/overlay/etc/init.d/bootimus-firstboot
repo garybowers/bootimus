@@ -1,0 +1,57 @@
+#!/sbin/openrc-run
+
+description="Grow the Bootimus appliance root partition and filesystem to fill the disk"
+
+depend() {
+	need localmount
+	before bootimus
+}
+
+root_size_mib() {
+	df -Pm / | awk 'NR == 2 { print $2 }'
+}
+
+start() {
+	local majmin sys part disk partnum disk_sectors part_start part_sectors free_sectors block_count block_size fs_sectors rc
+
+	majmin=$(mountpoint -d /) || return 0
+	sys=$(readlink -f "/sys/dev/block/$majmin")
+	if [ ! -e "$sys/partition" ]; then
+		ewarn "The root filesystem is not on a partition; not resizing"
+		return 0
+	fi
+
+	part=$(basename "$sys")
+	disk=$(basename "$(dirname "$sys")")
+	partnum=$(cat "$sys/partition")
+	disk_sectors=$(cat "/sys/block/$disk/size")
+	part_start=$(cat "$sys/start")
+	part_sectors=$(cat "$sys/size")
+	free_sectors=$((disk_sectors - part_start - part_sectors))
+
+	if [ "$free_sectors" -gt 4096 ]; then
+		ebegin "Growing /dev/$part into $((free_sectors / 2048)) MiB of unused space on /dev/$disk"
+		growpart "/dev/$disk" "$partnum" >/dev/null
+		rc=$?
+		[ "$rc" -eq 1 ] && rc=0
+		eend "$rc" "growpart failed for /dev/$disk partition $partnum" || return 0
+		part_sectors=$(cat "$sys/size")
+	fi
+
+	block_count=$(dumpe2fs -h "/dev/$part" 2>/dev/null | awk -F: '/^Block count/ { gsub(/ /, "", $2); print $2 }')
+	block_size=$(dumpe2fs -h "/dev/$part" 2>/dev/null | awk -F: '/^Block size/ { gsub(/ /, "", $2); print $2 }')
+	if [ -z "$block_count" ] || [ -z "$block_size" ]; then
+		ewarn "Could not read the size of the filesystem on /dev/$part"
+		return 0
+	fi
+	fs_sectors=$((block_count * (block_size / 512)))
+
+	if [ $((part_sectors - fs_sectors)) -gt 4096 ]; then
+		ebegin "Growing the root filesystem on /dev/$part"
+		resize2fs "/dev/$part" >/dev/null 2>&1
+		eend $? "resize2fs failed for /dev/$part" || return 0
+	fi
+
+	einfo "Root filesystem size: $(root_size_mib) MiB"
+	return 0
+}

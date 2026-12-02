@@ -1,0 +1,87 @@
+#!/sbin/openrc-run
+
+name="Bootimus"
+description="Bootimus PXE and HTTP boot server"
+
+: "${BOOTIMUS_DATA_DIR:=/var/lib/bootimus}"
+
+command="/usr/local/bin/bootimus"
+command_args="serve"
+supervisor="supervise-daemon"
+respawn_delay=5
+respawn_max=0
+directory="$BOOTIMUS_DATA_DIR"
+output_log="/var/log/bootimus.log"
+error_log="/var/log/bootimus.log"
+
+password_file="$BOOTIMUS_DATA_DIR/admin-password.txt"
+password_marker="$BOOTIMUS_DATA_DIR/.admin-password-captured"
+
+depend() {
+	need net localmount
+	use dns
+	after bootimus-firstboot ntpd
+}
+
+start_pre() {
+	set -a
+	. /etc/conf.d/bootimus
+	set +a
+	export BOOTIMUS_DATA_DIR
+
+	checkpath -d -m 0755 "$BOOTIMUS_DATA_DIR" "$BOOTIMUS_DATA_DIR/isos"
+
+	if [ -f "$output_log" ] && [ "$(stat -c %s "$output_log")" -gt 10485760 ]; then
+		mv -f "$output_log" "$output_log.1"
+	fi
+
+	if [ -z "${BOOTIMUS_SERVER_ADDR:-}" ] && [ -z "${BOOTIMUS_BIND_INTERFACE:-}" ]; then
+		local addr="" tries=0
+		while [ "$tries" -lt 30 ]; do
+			addr=$(/usr/local/bin/bootimus-info --address)
+			[ -n "$addr" ] && break
+			tries=$((tries + 1))
+			sleep 1
+		done
+		if [ -n "$addr" ]; then
+			export BOOTIMUS_SERVER_ADDR="$addr"
+			einfo "Advertising $addr to PXE clients"
+		else
+			ewarn "No IPv4 address found; set BOOTIMUS_SERVER_ADDR in /etc/conf.d/bootimus"
+		fi
+	fi
+}
+
+capture_admin_password() {
+	[ -e "$password_marker" ] && return 0
+
+	local tries=0 password=""
+	while [ "$tries" -lt 90 ]; do
+		password=$(awk '
+			/ADMIN PASSWORD GENERATED/ { found = 1 }
+			found && / Password: / {
+				for (i = 1; i < NF; i++) if ($i == "Password:") { print $(i + 1); exit }
+			}' "$output_log" 2>/dev/null)
+		if [ -n "$password" ]; then
+			( umask 077 && printf '%s\n' "$password" > "$password_file" )
+			touch "$password_marker"
+			return 0
+		fi
+		if grep -q "Admin authentication enabled" "$output_log" 2>/dev/null; then
+			touch "$password_marker"
+			return 0
+		fi
+		tries=$((tries + 1))
+		sleep 1
+	done
+	ewarn "Could not find the generated admin password in $output_log"
+}
+
+start_post() {
+	capture_admin_password
+
+	local banner
+	banner=$(/usr/local/bin/bootimus-info)
+	printf '%s\n' "$banner" | sed 's/[\\%]/\\&/g' > /etc/issue
+	printf '%s\n\n' "$banner"
+}

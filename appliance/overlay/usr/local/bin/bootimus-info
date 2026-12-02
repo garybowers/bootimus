@@ -1,0 +1,72 @@
+#!/bin/sh
+
+[ -r /etc/conf.d/bootimus ] && . /etc/conf.d/bootimus
+
+data_dir="${BOOTIMUS_DATA_DIR:-/var/lib/bootimus}"
+
+first_global_ipv4() {
+	ip -4 -o addr show "$@" scope global 2>/dev/null | awk '{ split($4, a, "/"); print a[1]; exit }'
+}
+
+detect_address() {
+	if [ -n "${BOOTIMUS_SERVER_ADDR:-}" ]; then
+		echo "$BOOTIMUS_SERVER_ADDR"
+		return
+	fi
+	if [ -n "${BOOTIMUS_BIND_INTERFACE:-}" ]; then
+		first_global_ipv4 dev "$BOOTIMUS_BIND_INTERFACE"
+		return
+	fi
+	addr=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)
+	[ -n "$addr" ] || addr=$(first_global_ipv4)
+	echo "$addr"
+}
+
+is_true() {
+	case "$1" in
+		[Tt][Rr][Uu][Ee] | 1 | [Yy][Ee][Ss] | [Oo][Nn]) return 0 ;;
+	esac
+	return 1
+}
+
+if [ "${1:-}" = "--address" ]; then
+	detect_address
+	exit 0
+fi
+
+addr=$(detect_address)
+[ -n "$addr" ] || addr="no-ipv4-address"
+version=$(/usr/local/bin/bootimus version 2>/dev/null)
+
+scheme=http
+is_true "${BOOTIMUS_ADMIN_TLS_ENABLED:-false}" && scheme=https
+
+proxy="off"
+is_true "${BOOTIMUS_PROXY_DHCP_ENABLED:-false}" && proxy="on"
+
+cat <<'LOGO'
+
+   ____              __  _
+  / __ )____  ____  / /_(_)___ ___  __  _______
+ / __  / __ \/ __ \/ __/ / __ `__ \/ / / / ___/
+/ /_/ / /_/ / /_/ / /_/ / / / / / / /_/ (__  )
+\____/\____/\____/\__/_/_/ /_/ /_/\__,_/____/
+
+LOGO
+
+printf '  Appliance: bootimus %s\n' "${version:-unknown}"
+printf '  Admin UI:  %s://%s:%s\n' "$scheme" "$addr" "${BOOTIMUS_ADMIN_PORT:-8081}"
+printf '  PXE HTTP:  http://%s:%s\n' "$addr" "${BOOTIMUS_HTTP_PORT:-8080}"
+printf '  TFTP:      %s:%s (proxyDHCP %s)\n' "$addr" "${BOOTIMUS_TFTP_PORT:-69}" "$proxy"
+if is_true "${BOOTIMUS_WINDOWS_SMB_ENABLED:-false}"; then
+	printf '  SMB:       \\\\%s\\ (read-only guest share per image after Images -> Patch SMB)\n' "$addr"
+else
+	printf '  SMB:       off\n'
+fi
+df -Ph "$data_dir" 2>/dev/null | awk 'NR == 2 { printf "  Storage:   %s free of %s for ISOs\n", $4, $2 }'
+
+if [ -s "$data_dir/admin-password.txt" ] && [ -r "$data_dir/admin-password.txt" ]; then
+	printf '\n  Initial admin password: %s  (username: admin)\n' "$(head -n 1 "$data_dir/admin-password.txt")"
+	printf '  Delete %s once you have saved it.\n' "$data_dir/admin-password.txt"
+fi
+printf '\n'
