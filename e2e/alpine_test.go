@@ -182,6 +182,7 @@ func (h *harness) alpineStage(b *bootimus) {
 
 	bootParams := strings.Join([]string{
 		"modules=loop,squashfs,sd-mod,usb-storage",
+		"earlyprintk=serial,ttyS0,115200",
 		"console=ttyS0,115200",
 		"ip=dhcp",
 		fmt.Sprintf("modloop=%s/boot/%s/iso/boot/modloop-virt", b.guestURL, alpineCacheDir),
