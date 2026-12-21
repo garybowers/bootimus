@@ -1237,6 +1237,16 @@ func (s *Server) startTFTPServer(conn *net.UDPConn) error {
 	return nil
 }
 
+func pathWithin(root, rel string) (string, bool) {
+	root = filepath.Clean(root)
+	full := filepath.Join(root, rel)
+	inside, err := filepath.Rel(root, full)
+	if err != nil || inside == ".." || strings.HasPrefix(inside, ".."+string(os.PathSeparator)) {
+		return "", false
+	}
+	return full, true
+}
+
 func (s *Server) startHTTPServer(listener net.Listener) error {
 	defer listener.Close()
 	log.Printf("Starting HTTP server on port %d...", s.config.HTTPPort)
@@ -1304,10 +1314,8 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 			macAddress = strings.ToLower(strings.ReplaceAll(macAddress, "-", ":"))
 		}
 
-		fullPath := filepath.Join(s.config.ISODir, decodedFilename)
-
-		cleanPath := filepath.Clean(fullPath)
-		if !strings.HasPrefix(cleanPath, filepath.Clean(s.config.ISODir)) {
+		fullPath, contained := pathWithin(s.config.ISODir, decodedFilename)
+		if !contained {
 			s.logAndBroadcast("ISO: Path traversal attempt from MAC %s (IP: %s): %s", macAddress, r.RemoteAddr, decodedFilename)
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
@@ -1367,10 +1375,8 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 			macAddress = strings.ToLower(strings.ReplaceAll(macAddress, "-", ":"))
 		}
 
-		fullPath := filepath.Join(s.config.ISODir, decodedPath)
-
-		cleanPath := filepath.Clean(fullPath)
-		if !strings.HasPrefix(cleanPath, filepath.Clean(s.config.ISODir)) {
+		fullPath, contained := pathWithin(s.config.ISODir, decodedPath)
+		if !contained {
 			s.logAndBroadcast("Boot: Path traversal attempt from MAC %s (IP: %s): %s", macAddress, r.RemoteAddr, decodedPath)
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
