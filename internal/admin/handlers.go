@@ -1,9 +1,7 @@
 package admin
 
 import (
-	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/csv"
@@ -5032,33 +5030,9 @@ func (h *Handler) ExportBackup(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="bootimus-backup-%s.tar.gz"`, ts))
 
-	gz := gzip.NewWriter(w)
-	defer gz.Close()
-	tw := tar.NewWriter(gz)
-	defer tw.Close()
-
-	dbHdr := &tar.Header{
-		Name:    dbName,
-		Mode:    0o600,
-		Size:    int64(dbBuf.Len()),
-		ModTime: time.Now(),
-	}
-	if err := tw.WriteHeader(dbHdr); err != nil {
-		log.Printf("Backup export failed writing db header: %v", err)
-		return
-	}
-	if _, err := io.Copy(tw, &dbBuf); err != nil {
-		log.Printf("Backup export failed writing db body: %v", err)
-		return
-	}
-
-	err = writeBackupTree(tw, dataDir, "", backupSkipper(dataDir, h.isoDir, h.bootDir))
-	if err == nil && bootloadersOutsideDefault(dataDir, h.bootDir) {
-		err = writeBackupTree(tw, h.bootDir, storage.BackupBootloadersDir, nil)
-	}
-	if err != nil {
-		log.Printf("Backup export failed mid-stream: %v", err)
-		return
+	if err := writeBackupArchive(w, dbName, dbBuf.Bytes(), dataDir, h.isoDir, h.bootDir); err != nil {
+		log.Printf("Backup export failed mid-stream, aborting the response: %v", err)
+		panic(http.ErrAbortHandler)
 	}
 	log.Printf("Backup exported (%s) — db: %s (%d bytes)", ts, dbName, dbBuf.Len())
 }

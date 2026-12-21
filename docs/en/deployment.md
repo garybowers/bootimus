@@ -319,6 +319,8 @@ curl -H "Authorization: Bearer $TOKEN" -o bootimus-backup.tar.gz \
   http://localhost:8081/api/backup/export
 ```
 
+If the export fails part-way, for example because a file cannot be read, Bootimus aborts the transfer instead of finishing the archive. `curl` then exits with an error, and the partial file fails `gzip -t` and is rejected by restore, so check the exit status in backup scripts. A file that grows while it is read is saved at the length it had when the export reached it.
+
 ### Restoring a backup
 
 Upload a backup from **Settings → Backup → Upload and Restore**, or with the API:

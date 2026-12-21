@@ -319,6 +319,8 @@ curl -H "Authorization: Bearer $TOKEN" -o bootimus-backup.tar.gz \
   http://localhost:8081/api/backup/export
 ```
 
+Si l'export échoue en cours de route, par exemple parce qu'un fichier ne peut pas être lu, Bootimus interrompt le transfert au lieu de terminer l'archive. `curl` se termine alors avec une erreur, et le fichier partiel échoue à `gzip -t` et est refusé par la restauration ; vérifiez donc le code de sortie dans vos scripts de sauvegarde. Un fichier qui grossit pendant sa lecture est enregistré avec la longueur qu'il avait lorsque l'export l'a atteint.
+
 ### Restaurer une sauvegarde
 
 Téléverse une sauvegarde depuis **Settings → Backup → Upload and Restore**, ou avec l'API :
