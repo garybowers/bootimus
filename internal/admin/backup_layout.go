@@ -2,11 +2,14 @@ package admin
 
 import (
 	"archive/tar"
+	"compress/gzip"
+	"fmt"
 	"io"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"bootimus/internal/storage"
 )
@@ -103,7 +106,45 @@ func writeBackupTree(tw *tar.Writer, root, prefix string, skip func(fullPath, re
 			return openErr
 		}
 		defer f.Close()
-		_, copyErr := io.Copy(tw, f)
+		written, copyErr := io.CopyN(tw, f, hdr.Size)
+		if copyErr == io.EOF {
+			return fmt.Errorf("%s shrank from %d to %d bytes while it was being backed up", fullPath, hdr.Size, written)
+		}
 		return copyErr
 	})
+}
+
+func writeBackupArchive(w io.Writer, dbName string, db []byte, dataDir, isoDir, bootDir string) error {
+	gz := gzip.NewWriter(w)
+	tw := tar.NewWriter(gz)
+
+	dbHdr := &tar.Header{
+		Name:    dbName,
+		Mode:    0o600,
+		Size:    int64(len(db)),
+		ModTime: time.Now(),
+	}
+	if err := tw.WriteHeader(dbHdr); err != nil {
+		return fmt.Errorf("write database header: %w", err)
+	}
+	if _, err := tw.Write(db); err != nil {
+		return fmt.Errorf("write database: %w", err)
+	}
+
+	if err := writeBackupTree(tw, dataDir, "", backupSkipper(dataDir, isoDir, bootDir)); err != nil {
+		return err
+	}
+	if bootloadersOutsideDefault(dataDir, bootDir) {
+		if err := writeBackupTree(tw, bootDir, storage.BackupBootloadersDir, nil); err != nil {
+			return err
+		}
+	}
+
+	if err := tw.Close(); err != nil {
+		return fmt.Errorf("finish archive: %w", err)
+	}
+	if err := gz.Close(); err != nil {
+		return fmt.Errorf("finish compression: %w", err)
+	}
+	return nil
 }

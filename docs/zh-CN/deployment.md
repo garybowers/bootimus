@@ -319,6 +319,8 @@ curl -H "Authorization: Bearer $TOKEN" -o bootimus-backup.tar.gz \
   http://localhost:8081/api/backup/export
 ```
 
+如果导出中途失败(例如某个文件无法读取),Bootimus 会中止传输,而不是把归档正常收尾。此时 `curl` 会以错误退出,不完整的文件无法通过 `gzip -t`,恢复时也会被拒绝,因此请在备份脚本中检查退出状态。读取期间变大的文件,会按导出到达它时的长度保存。
+
 ### 恢复备份
 
 从 **Settings → Backup → Upload and Restore** 上传备份,或使用 API:

@@ -64,6 +64,9 @@ func panicRecoveryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if err := recover(); err != nil {
+				if err == http.ErrAbortHandler {
+					panic(err)
+				}
 				log.Printf("PANIC RECOVERED: %v", err)
 				log.Printf("Request: %s %s from %s", r.Method, r.URL.Path, r.RemoteAddr)
 
