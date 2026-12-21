@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
+import { unified } from '@astrojs/markdown-remark';
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
 import { visit } from 'unist-util-visit';
@@ -41,23 +42,31 @@ export default defineConfig({
     inlineStylesheets: 'auto',
   },
 
+  vite: {
+    build: {
+      cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
+    },
+  },
+
   markdown: {
     shikiConfig: {
       themes: { light: 'vitesse-light', dark: 'vitesse-dark' },
       defaultColor: false,
       wrap: true,
     },
-    rehypePlugins: [
-      rehypeStripDocMdLinks,
-      rehypeSlug,
-      [
-        rehypeAutolinkHeadings,
-        {
-          behavior: 'append',
-          properties: { className: ['heading-anchor'], 'aria-label': 'Permalink' },
-          content: { type: 'text', value: '#' },
-        },
+    processor: unified({
+      rehypePlugins: [
+        rehypeStripDocMdLinks,
+        rehypeSlug,
+        [
+          rehypeAutolinkHeadings,
+          {
+            behavior: 'append',
+            properties: { className: ['heading-anchor'], 'aria-label': 'Permalink' },
+            content: { type: 'text', value: '#' },
+          },
+        ],
       ],
-    ],
+    }),
   },
 });
