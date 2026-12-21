@@ -59,12 +59,12 @@ Les installs Windows bootent via le `wimboot` officiel signé Microsoft, inclus 
 | Installeur Windows (wimboot) | ✅ Marche |
 | Distros qui ne supportent pas Secure Boot sur leurs propres médias (Arch, Alpine, Void, …) | ❌ Leurs kernels ne sont pas signés — pareil qu'en bootant leur clé USB. Désactive Secure Boot pour celles-là. |
 | Boot `sanboot` (ISO entier) | ❌ Utilise le boot extrait à la place |
-| Méthodes de boot NBD / NFS | ❌ Elles bootent le kernel non signé de Bootimus — voir [plus bas](#avancé--bootloaders-auto-signés-pour-nbdnfs) |
+| Méthodes de boot NBD / NFS | ❌ NBD boote le kernel non signé de Bootimus ; NFS boote le kernel de l'image sans son shim — voir [plus bas](#avancé--bootloaders-auto-signés-pour-nbdnfs) |
 | Images d'outils (ShredOS, memtest, …) | ❌ Kernels non signés |
 
 ## Avancé : bootloaders auto-signés pour NBD/NFS
 
-Les méthodes de boot NBD et NFS chargent le kernel de l'environnement de boot de Bootimus, qu'aucune CA publique ne signera. Si tu en as besoin sous Secure Boot, construis un set auto-signé et enrôle ton certificat une fois sur chaque client :
+La méthode de boot NBD charge le kernel de l'environnement de boot de Bootimus, qu'aucune CA publique ne signera. La méthode de boot NFS charge le kernel extrait de l'image elle-même, mais sans l'étape shim qu'utilise le boot kernel/initrd ; elle reste donc non supportée sous Secure Boot. Si tu en as besoin sous Secure Boot, construis un set auto-signé et enrôle ton certificat une fois sur chaque client :
 
 ```bash
 scripts/generate-signing-key.sh

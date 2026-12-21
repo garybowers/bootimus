@@ -482,6 +482,12 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT http://localhost:8081/api/images?f
   -d '{"public": true, "enabled": true}'
 ```
 
+### Live ISO Stops with "No space left on device"
+
+Ubuntu, Linux Mint and other casper-based live ISOs are downloaded into the client's RAM during boot. When the image's kernel command line has no `root=` argument, that download goes into a tmpfs limited to half of the machine's memory, and `wget` fails part-way through with this message. Images extracted with Bootimus v0.1.27 to v0.1.82 are affected.
+
+**Fix**: add `root=/dev/ram0` to the image's boot parameters, or update Bootimus and click **Re-detect** in the image properties. If the client does not have the RAM to hold the ISO at all, start Bootimus with `--nfs-enabled` and set the image's boot method to **NFS Mount**. See [Memory Requirements for Casper Live ISOs](docs/en/images.md#memory-requirements-for-casper-live-isos).
+
 ### UEFI Secure Boot Enabled on Target
 
 Bootimus ships a built-in `secureboot-official` bootloader set — a Microsoft-signed shim chain that stock Secure Boot firmware trusts out of the box, with no certificate enrolment on clients.

@@ -12,7 +12,7 @@
 - [自定义引导脚本](#自定义引导脚本)
 - [Kernel 提取](#kernel-提取)
 - [Netboot 支持](#netboot-支持)
-- [Ubuntu Desktop 优化](#ubuntu-desktop-优化)
+- [Casper Live ISO 的内存要求](#casper-live-iso-的内存要求)
 - [已支持的发行版](#已支持的发行版)
 - [故障排查](#故障排查)
 
@@ -221,6 +221,8 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 - **网络安装**:为 Debian/Ubuntu 安装器使用 netboot 文件
 - **UEFI Secure Boot**:提取会检测 ISO 的已签名 shim,让 Secure Boot 客户端能够校验 kernel — 参见 [Secure Boot 指南](secure-boot.md)
 
+基于 casper 的 live ISO(Ubuntu、Linux Mint 等)是第一条的例外:提取后客户端仍会把整个 ISO 下载到内存中。参见 [Casper Live ISO 的内存要求](#casper-live-iso-的内存要求)。
+
 ### 如何提取
 
 **通过 Web 界面**:
@@ -289,8 +291,8 @@ Bootimus 自动检测发行版并提取:
 
 | 发行版 | 引导方法 | 下载量 |
 |--------------|-------------|-----------|
-| Ubuntu Desktop(已提取) | `fetch=` | ~2.8GB(仅 squashfs) |
-| Ubuntu Desktop(未提取) | `url=` | ~18GB(ISO × 3) |
+| Ubuntu、Linux Mint 及其他 casper live ISO | Kernel/initrd 搭配 `iso-url=` | 整个 ISO,下载到内存(参见 [Casper Live ISO 的内存要求](#casper-live-iso-的内存要求)) |
+| Debian Live | Kernel/initrd 搭配 `fetch=` | 仅 squashfs |
 | Ubuntu Server(netboot) | Netboot | ~50MB(netboot 文件) |
 | Debian Installer(netboot) | Netboot | ~30MB(netboot 文件) |
 | Arch Linux | HTTP boot | ~100MB(kernel/initrd) |
@@ -397,13 +399,12 @@ ISO structure:
 
 | 类型 | ISO 名称模式 | 目录 | 引导方法 | Netboot? |
 |------|------------------|-----------|-------------|----------|
-| **Desktop/Live** | `ubuntu-*-desktop-*.iso` | `/casper/` | `fetch=` 或 `url=` |  否 |
+| **Desktop/Live** | `ubuntu-*-desktop-*.iso` | `/casper/` | casper 搭配 `iso-url=` |  否 |
 | **Server Installer** | `ubuntu-*-live-server-*.iso`(带 `/install/`) | `/install/` | Netboot |  是 |
 
 **Ubuntu Desktop** (`/casper/`):
 - 包含完整的 live OS
-- 使用 casper 引导,搭配 `fetch=` 或 `url=`
-- 提取 kernel 以使用 `fetch=`(只下载 squashfs)
+- 使用 casper 引导,搭配 `iso-url=`,整个 ISO 会被下载到客户端内存中(参见 [Casper Live ISO 的内存要求](#casper-live-iso-的内存要求))
 - 不支持 netboot
 
 **Ubuntu Server Installer** (`/install/`):
@@ -412,72 +413,110 @@ ISO structure:
 - 安装期间下载软件包
 - 效率高得多
 
-## Ubuntu Desktop 优化
+## Casper Live ISO 的内存要求
 
-Ubuntu Desktop ISO 使用 casper live 引导系统。不做优化的话,它们会下载整个 ISO **三次**(6GB ISO 约 18GB)。
+Ubuntu Desktop 及其各衍生版本、Ubuntu Server live 安装器、Linux Mint、Pop!_OS、elementary OS 和 Zorin OS 都通过 casper(Ubuntu 的 live 引导系统)启动。通过网络引导时,这些镜像需要客户端有大量内存,因为整个 ISO 会被下载到内存中。
 
-###  问题:ISO 三次下载
+### Casper 镜像默认如何引导
 
-**默认行为**(未提取):
+提取后,casper 镜像使用 **Kernel/Initrd** 引导方法,其发行版 profile 提供如下命令行:
+
 ```
-Boot parameter: url=http://server/ubuntu.iso
-
-Result:
-- Download 1: Kernel verifies ISO (6GB)
-- Download 2: Initrd verifies ISO (6GB)
-- Download 3: Casper mounts ISO (6GB)
-Total: ~18GB downloaded
+boot=casper initrd=initrd ds=nocloud ip=dhcp root=/dev/ram0 iso-url=http://<server>:8080/isos/<image>.iso
 ```
 
-###  方案 1:提取并使用 `fetch=` 参数
+1. iPXE 从 Bootimus 加载提取出的 kernel 和 initrd。
+2. casper 在 initrd 中运行,用一次 `wget` 下载完整的 ISO,并把它保存在 initramfs 的根文件系统中,而该文件系统位于内存里。
+3. casper 以 loop 方式挂载下载的文件,并从中启动 live 系统。在整个 live 会话或安装期间,ISO 一直保留在内存中。
 
-**提取后**:
+提取并不会减小这次下载:客户端仍会下载整个 ISO,且只下载一次。
+
+`root=/dev/ram0` 正是为这次下载而加的。命令行中带有 `root=` 参数时,kernel 会把 initramfs 的根文件系统建成 ramfs,它没有大小限制。没有该参数时则使用 tmpfs,其上限是机器内存的一半。Ubuntu 官方的 netboot 说明也传入同样的参数。它们还加了 `ramdisk_size=`,该参数只影响旧式的 RAM disk 块设备,这里并不需要。
+
+### 客户端需要多少内存
+
+在整个会话期间,ISO 都以完整大小占用内存,此外还有解压后的 initrd,以及 live 系统或安装器自身所需的一切。这里没有精确的公式,因为最后一部分取决于发行版以及你在会话中做什么。作为起点,客户端的内存应不少于 ISO 的大小加上该发行版运行 live 模式所要求的内存。
+
+[issue #283](https://github.com/garybowers/bootimus/issues/283) 中的情况是在 8 GB 内存的机器上引导 3.3 GB 的 Linux Mint ISO,这会给 live 系统留下约 4 GB,预计可以放下。
+
+如果 ISO 放不下,客户端会在下载过程中或之后的会话中耗尽内存,而且不一定会说明原因。可以为客户端或虚拟机增加内存,引导更小的 ISO,或使用下文所述的 [NFS 引导方法](#iso-放不进内存时nfs-引导方法)。
+
+### 症状:"No space left on device"
+
+客户端正常加载 kernel 和 initrd。随后 `wget` 在下载 ISO 时显示进度,并在中途停止,报错:
+
 ```
-Boot parameter: fetch=http://server/ubuntu/casper/filesystem.squashfs
-
-Result:
-- Download: Only squashfs (~2.8GB)
-Total: ~2.8GB downloaded
-```
-
-**如何启用**:
-1. 从 ISO 提取 kernel/initrd
-2. Bootimus 自动使用 `fetch=` 参数
-3. 仅下载 squashfs(不下载整个 ISO)
-
-**节省**:减少 85%(18GB → 2.8GB)
-
-###  方案 2:改用 Ubuntu Server Netboot
-
-对于服务器部署,使用 Ubuntu Server 安装器搭配 netboot:
-
-**Netboot 方法**:
-```
-1. Upload ubuntu-server.iso
-2. Extract kernel/initrd
-3. Download netboot files
-4. Boot with netboot (~50MB download)
-5. Install from Ubuntu repositories
+No space left on device
 ```
 
-**节省**:减少 99%(18GB → 50MB)
+live 系统不会启动。在 issue #283 中,这发生在 8 GB 内存的机器下载 3.3 GB ISO 到 94% 的时候。该消息并不表示客户端或 Bootimus 服务器的磁盘已满。
 
-### 引导参数参考
+**原因**:kernel 命令行中没有 `root=` 参数。因此 initramfs 的根文件系统是一个上限为客户端内存一半的 tmpfs,ISO 加上解压后的 initrd 放不进这一半。出现这种情况有两种途径:
 
-**Ubuntu Desktop (casper)**:
+- 镜像是用 v0.1.27 到 v0.1.82 之间的 Bootimus 版本提取的。这些版本的 casper profile 缺少 `root=/dev/ram0`。Bootimus 在提取时把 profile 的这一行保存到镜像的**引导参数**中,之后一直使用保存下来的这一行,所以升级 Bootimus 不会改变已经提取的镜像。
+- 镜像设置了不含 `root=` 参数的自定义**引导参数**。
+
+**解决方案**:把 `root=/dev/ram0` 加入镜像的命令行。以下两种方式都可以:
+
+- 点击镜像打开其属性,把 **Boot Parameters** 设为下面这一行,然后点击 **Save Properties**。任何版本都适用。
+
+  ```
+  boot=casper initrd=initrd ds=nocloud ip=dhcp root=/dev/ram0 iso-url={{BASE_URL}}/isos/{{FILENAME}}
+  ```
+
+- 把 Bootimus 或仅把发行版 profile(参见[更新 Profile](distro-profiles.md#更新-profile))升级到 casper profile 已包含 `root=/dev/ram0` 的版本。然后打开镜像属性,点击 **Boot Parameters** 旁边的 **Re-detect**,或者重新提取镜像。两者都会用 profile 当前的这一行替换已保存的内容,并丢弃自定义的引导参数。通过 API:
+
+  ```bash
+  curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/images/redetect?filename=ubuntu-24.04.4-desktop-amd64.iso"
+  ```
+
+### ISO 放不进内存时:NFS 引导方法
+
+使用 **NFS Mount** 引导方法时,客户端仍然通过 HTTP 加载镜像提取出的 kernel 和 initrd,但随后 casper 不再下载 ISO,而是从 Bootimus 内置的 NFS 服务器挂载已提取的 ISO 内容。live 系统需要哪些文件,就从服务器读取哪些文件,因此 ISO 不会被复制到客户端内存中。Bootimus 使用以下参数引导镜像:
+
+```
+initrd=initrd root=/dev/nfs boot=casper netboot=nfs nfsroot=<server>:/<image name>/iso,vers=3,tcp,port=2049,mountport=2049,nolock ip=dhcp
+```
+
+**前提条件**:
+- 已启用内置 NFS 服务器。它默认关闭:以 `--nfs-enabled` 启动 Bootimus,或在 `bootimus.yaml` 中设置 `nfs_enabled: true`。
+- 除常规的 TFTP 和 HTTP 端口外,客户端还能访问 NFS 端口,默认是 `2049/tcp`,可用 `--nfs-port`(`bootimus.yaml` 中的 `nfs_port`)修改。
+- 镜像已提取。提取会把 ISO 的全部内容解包到 ISO 旁边的 `<image name>/iso/` 目录,客户端挂载的正是这个目录,因此服务器需要为它留出磁盘空间。
+
+**步骤**:
+1. 启用 NFS 服务器后重启 Bootimus。
+2. 在 **Images** 标签页中提取镜像(如果尚未提取)。
+3. 点击镜像打开其属性,把 **Boot Method** 设为 **NFS Mount**(中文界面中为 **引导方式** 和 **NFS 挂载**),然后点击 **Save Properties**(**保存属性**)。
+4. 引导客户端。镜像以这种方式启动时,iPXE 会输出 `Using NFS root (streamed, low memory)...`。
+
+也可以通过 API 设置引导方法:
+
 ```bash
-# Default (no extraction) - downloads ISO 3 times
-boot=casper root=/dev/ram0 ramdisk_size=1500000 cloud-init=disabled ip=dhcp url=http://server/ubuntu.iso
-
-# Optimised (with extraction) - downloads squashfs once
-boot=casper root=/dev/ram0 ramdisk_size=1500000 cloud-init=disabled ip=dhcp fetch=http://server/ubuntu/casper/filesystem.squashfs
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/boot-method \
+  -H "Content-Type: application/json" \
+  -d '{"filename": "ubuntu-24.04.4-desktop-amd64.iso", "boot_method": "nfs"}'
 ```
 
-**Ubuntu Server (netboot)**:
-```bash
-# Netboot - minimal download
-ip=dhcp
+**限制**:
+- NFS 引导方法始终使用 `boot=casper` 引导,因此只适用于 casper 镜像。它尚未在 Linux Mint 上测试过;在依赖它之前,请先在一台机器上试用。
+- 只要 live 系统在运行,客户端就会持续从服务器读取数据。因此服务器必须在整个会话期间保持可达,而不仅仅是在引导阶段。
+- 上面的命令行是固定的。使用这种引导方法时,镜像的**引导参数**以及为它指定的自动安装文件都不会生效。
+- 该共享是只读的,但没有身份验证:一旦启用 NFS 服务器,任何能访问该端口的主机都可以读取 ISO 存储目录。
+- 不支持启用 Secure Boot 的客户端。参见 [Secure Boot 指南](secure-boot.md)。
+
+### `fetch=` 适用于 Debian Live,不适用于 casper
+
+casper 没有 `fetch=` 参数。它的网络来源是 `url=` 和 `iso-url=`(两者行为相同,都会如上所述下载整个 ISO),以及 NFS 或 CIFS 挂载。
+
+`fetch=` 属于 Debian 的 live-boot(`boot=live`)。Debian、Kali Linux、Parrot OS 和 Tails 的 profile 使用它。当提取过程找到镜像的 squashfs 时,这些镜像使用以下参数引导:
+
 ```
+initrd=initrd boot=live priority=critical fetch={{SQUASHFS}}
+```
+
+`{{SQUASHFS}}` 会展开为已提取的 `filesystem.squashfs` 的 URL(参见[占位符](distro-profiles.md#占位符)),因此客户端下载的是 squashfs,而不是整个 ISO。
+
+v0.1.62 之前的 Bootimus 版本也为 casper profile 提供过一行 `fetch=`。casper 会忽略它,这一行已被移除。如果用这类版本提取的镜像在其**引导参数**中仍然显示 `fetch=`,请按上文 "No space left on device" 一节所述替换它们。
 
 ## 已支持的发行版
 
@@ -490,7 +529,7 @@ ip=dhcp
 | **Rocky Linux** |  是 |  N/A | `/isolinux/vmlinuz` |
 | **Debian(installer)** |  是 |  是 | `/install/vmlinuz` + netboot |
 | **Debian Live** |  是 |  否 | `/live/vmlinuz` |
-| **Ubuntu Desktop** |  是 |  否 | `/casper/vmlinuz` + fetch 优化 |
+| **Ubuntu Desktop** |  是 |  否 | `/casper/vmlinuz`,整个 ISO 下载到内存 |
 | **Ubuntu Server** |  是 |  是 | `/install/vmlinuz` + netboot |
 | **Pop!_OS** |  是 |  否 | `/casper/vmlinuz` |
 | **TrueNAS SCALE** |  是 |  否 | 25.10.2.1：UEFI QEMU 安装及磁盘启动；下载完整 ISO |
@@ -621,26 +660,17 @@ curl -u admin:password -X POST http://localhost:8081/api/images/extract \
 curl -u admin:password -X POST http://localhost:8081/api/scan
 ```
 
-### 客户端多次下载 ISO
+### Live ISO 引导因 "No space left on device" 中止
 
-**症状**:Ubuntu Desktop ISO 被下载 3 次
+**症状**:Ubuntu、Linux Mint 或其他基于 casper 的 live ISO 加载了 kernel 和 initrd,随后 `wget` 在下载 ISO 的中途失败,报错 "No space left on device"
 
-**原因**:在未提取的情况下使用了 `url=` 参数
+**原因**:镜像的 kernel 命令行中没有 `root=` 参数。因此 casper 下载 ISO 所用的 initramfs 根文件系统是一个上限为客户端内存一半的 tmpfs。用 Bootimus v0.1.27 到 v0.1.82 提取的镜像,以及不含 `root=` 的自定义引导参数,都会受到影响。该消息与服务器的磁盘空间无关。
 
 **解决方案**:
-1. 从 ISO 提取 kernel/initrd
-2. Bootimus 会自动使用 `fetch=` 参数
-3. 仅下载 squashfs(不下载整个 ISO)
+1. 在镜像的**引导参数**中加入 `root=/dev/ram0`,或者升级 Bootimus 后在镜像属性中点击 **Re-detect**,载入 profile 当前的这一行
+2. 如果客户端的内存根本装不下 ISO,请把镜像切换到 **NFS Mount** 引导方法
 
-**验证**:
-```bash
-# Check if extracted
-ls -la /data/isos/ubuntu-24.04/casper/filesystem.squashfs
-
-# Check server logs during boot
-docker logs -f bootimus
-# Look for: "fetch=..." instead of "url=..."
-```
+详情参见 [Casper Live ISO 的内存要求](#casper-live-iso-的内存要求)。
 
 ### 显示需要 Netboot 但没有下载按钮
 
