@@ -717,7 +717,10 @@ func (s *Syncer) syncToolFiles(ctx context.Context, name string) error {
 	if err := s.primary.getJSON(ctx, "/api/sync/tool-files?name="+url.QueryEscape(name), &files); err != nil {
 		return err
 	}
-	dir := s.deps.ToolDir(name)
+	dir, err := s.deps.ToolDir(name)
+	if err != nil {
+		return err
+	}
 	for _, f := range files {
 		rel, err := safeRelative(f.Path)
 		if err != nil {

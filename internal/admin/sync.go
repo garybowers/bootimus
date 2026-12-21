@@ -199,7 +199,11 @@ func (h *Handler) SyncToolFiles(w http.ResponseWriter, r *http.Request) {
 		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Tool not found"})
 		return
 	}
-	root := h.toolsManager.ToolDir(name)
+	root, err := h.toolsManager.ToolDir(name)
+	if err != nil {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid tool name"})
+		return
+	}
 	files := []syncToolFile{}
 	walkErr := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -263,7 +267,12 @@ func (h *Handler) SyncAsset(w http.ResponseWriter, r *http.Request) {
 			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Tool not found"})
 			return
 		}
-		full, ok := containedPath(h.toolsManager.ToolDir(name), q.Get("path"))
+		toolDir, err := h.toolsManager.ToolDir(name)
+		if err != nil {
+			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid tool name"})
+			return
+		}
+		full, ok := containedPath(toolDir, q.Get("path"))
 		if !ok {
 			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid path"})
 			return

@@ -163,7 +163,7 @@ func newEnv(t *testing.T, syncISOs bool) *env {
 			return nil
 		},
 		BootloaderSetExists: func(name string) bool { return name == "" || name == "ipxe-custom" },
-		ToolDir:             func(name string) string { return filepath.Join(dataDir, "tools", name) },
+		ToolDir:             func(name string) (string, error) { return filepath.Join(dataDir, "tools", name), nil },
 	})
 	return e
 }

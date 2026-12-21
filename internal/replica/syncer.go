@@ -25,7 +25,7 @@ type Deps struct {
 	Extract             func(filename string) error
 	SelectBootloaderSet func(name string) error
 	BootloaderSetExists func(name string) bool
-	ToolDir             func(name string) string
+	ToolDir             func(name string) (string, error)
 }
 
 type Syncer struct {

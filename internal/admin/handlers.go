@@ -2826,6 +2826,11 @@ func (h *Handler) DownloadTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !tools.ValidName(name) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid tool name"})
+		return
+	}
+
 	tool, err := h.storage.GetBootTool(name)
 	if err != nil || tool == nil {
 		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Unknown tool"})
@@ -2862,6 +2867,15 @@ func (h *Handler) DeleteTool(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Query().Get("name")
 	if name == "" {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Tool name required"})
+		return
+	}
+
+	if !tools.ValidName(name) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid tool name"})
+		return
+	}
+	if _, err := h.storage.GetBootTool(name); err != nil {
+		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Tool not found"})
 		return
 	}
 
@@ -2931,6 +2945,19 @@ func (h *Handler) CreateCustomTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !tools.ValidName(req.Name) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Tool name must be a plain name without slashes"})
+		return
+	}
+	if req.KernelPath != "" && !tools.ValidPath(req.KernelPath) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Kernel path must be a relative path inside the tool directory"})
+		return
+	}
+	if req.InitrdPath != "" && !tools.ValidPath(req.InitrdPath) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Initrd path must be a relative path inside the tool directory"})
+		return
+	}
+
 	if req.BootMethod == "" {
 		req.BootMethod = "kernel"
 	}
@@ -2986,7 +3013,9 @@ func (h *Handler) DeleteCustomTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.toolsManager.Delete(name)
+	if err := h.toolsManager.Delete(name); err != nil {
+		log.Printf("Admin: Files of custom tool %q were not removed: %v", name, err)
+	}
 
 	if err := h.storage.DeleteBootTool(name); err != nil {
 		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
