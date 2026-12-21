@@ -2562,7 +2562,7 @@ func (h *Handler) UploadBootloader(w http.ResponseWriter, r *http.Request) {
 	if h.bootDir == "" {
 		h.sendJSON(w, http.StatusBadRequest, Response{
 			Success: false,
-			Error:   "Boot directory not configured. Set boot_dir in config to enable custom bootloader uploads.",
+			Error:   "Bootloaders directory not configured. Set bootloaders_dir in the configuration to enable custom bootloader uploads.",
 		})
 		return
 	}
@@ -3005,7 +3005,7 @@ func (h *Handler) GetServerInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	monitoredPaths := sysstats.GetMonitoredPaths(h.dataDir)
+	monitoredPaths := sysstats.GetMonitoredPaths(h.dataDir, h.isoDir, h.bootDir)
 	sysStats, err := sysstats.GetStats(monitoredPaths)
 	if err != nil {
 		log.Printf("Failed to get system stats: %v", err)
@@ -4897,7 +4897,7 @@ func (h *Handler) housekeepingView() (*housekeepingView, error) {
 	view := &housekeepingView{Settings: settings, LastReport: housekeeping.ParseReport(settings.LastReport)}
 	settings.LastReport = ""
 	if h.dataDir != "" {
-		if usage, usageErr := housekeeping.DataDirUsage(h.dataDir); usageErr != nil {
+		if usage, usageErr := housekeeping.DataDirUsage(h.dataDir, h.isoDir, h.bootDir); usageErr != nil {
 			view.UsageError = usageErr.Error()
 		} else {
 			view.Usage = usage
@@ -5016,63 +5016,10 @@ func (h *Handler) ExportBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	skipDirs := map[string]bool{
-		"isos":             true,
-		"tools":            true,
-		".restore-pending": true,
-		".restore-failed":  true,
+	err = writeBackupTree(tw, dataDir, "", backupSkipper(dataDir, h.isoDir, h.bootDir))
+	if err == nil && bootloadersOutsideDefault(dataDir, h.bootDir) {
+		err = writeBackupTree(tw, h.bootDir, storage.BackupBootloadersDir, nil)
 	}
-	skipFiles := map[string]bool{
-		"bootimus.db":         true,
-		"bootimus.db-wal":     true,
-		"bootimus.db-shm":     true,
-		"bootimus.db-journal": true,
-	}
-
-	err = filepath.Walk(dataDir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, relErr := filepath.Rel(dataDir, path)
-		if relErr != nil {
-			return relErr
-		}
-		if rel == "." {
-			return nil
-		}
-		topLevel := rel
-		if i := strings.Index(topLevel, string(os.PathSeparator)); i >= 0 {
-			topLevel = topLevel[:i]
-		}
-		if skipDirs[topLevel] {
-			if info.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !info.IsDir() && skipFiles[filepath.Base(rel)] {
-			return nil
-		}
-
-		hdr, hdrErr := tar.FileInfoHeader(info, "")
-		if hdrErr != nil {
-			return hdrErr
-		}
-		hdr.Name = filepath.ToSlash(rel)
-		if err := tw.WriteHeader(hdr); err != nil {
-			return err
-		}
-		if info.IsDir() || !info.Mode().IsRegular() {
-			return nil
-		}
-		f, openErr := os.Open(path)
-		if openErr != nil {
-			return openErr
-		}
-		defer f.Close()
-		_, copyErr := io.Copy(tw, f)
-		return copyErr
-	})
 	if err != nil {
 		log.Printf("Backup export failed mid-stream: %v", err)
 		return

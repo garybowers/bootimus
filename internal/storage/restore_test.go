@@ -268,3 +268,42 @@ func TestFailRestoreMovesStagingAsideAndRecordsError(t *testing.T) {
 		t.Fatalf("failure should be cleared, got %v", err)
 	}
 }
+
+func TestApplyPendingRestorePutsBootloadersInConfiguredDir(t *testing.T) {
+	dataDir := t.TempDir()
+	bootloadersDir := filepath.Join(t.TempDir(), "loaders")
+	if err := os.WriteFile(filepath.Join(dataDir, "bootimus.db"), []byte("old-db"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	archive := buildArchive(t, []archiveEntry{
+		{name: "bootimus.db", body: "new-db"},
+		{name: "bootloaders/", typeflag: tar.TypeDir},
+		{name: "bootloaders/custom/ipxe.efi", body: "efi"},
+		{name: "bootloaders-notes/readme.txt", body: "notes"},
+		{name: "files/keep.txt", body: "keep"},
+	})
+	if _, err := StageRestore(dataDir, archive); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApplyPendingRestoreWithLayout(dataDir, bootloadersDir, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	for path, want := range map[string]string{
+		filepath.Join(bootloadersDir, "custom", "ipxe.efi"):       "efi",
+		filepath.Join(dataDir, "bootloaders-notes", "readme.txt"): "notes",
+		filepath.Join(dataDir, "files", "keep.txt"):               "keep",
+	} {
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(body) != want {
+			t.Errorf("%s = %q, want %q", path, body, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "bootloaders")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("bootloaders were also restored into the data directory: %v", err)
+	}
+}

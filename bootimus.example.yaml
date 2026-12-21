@@ -39,8 +39,9 @@ admin_tls:
   key_file: ""
   self_signed: false
   redirect_port: 0
-boot_dir: ""  # Optional - iPXE bootloaders are embedded in binary
-data_dir: ./data  # Required - contains ISO files
+data_dir: ./data  # Required - database, tools, files and, unless set below, isos/ and bootloaders/
+iso_dir: ""  # Optional - ISO images and extracted boot files (default: <data_dir>/isos)
+bootloaders_dir: ""  # Optional - custom bootloader sets (default: <data_dir>/bootloaders); iPXE bootloaders are embedded in the binary
 server_addr: ""  # Auto-detected if empty
 bind_interface: ""  # Tie all listeners (TFTP, HTTP, admin, NBD, NFS, proxyDHCP) to one NIC, e.g. eth0 (Linux only; all interfaces if empty). When server_addr is empty, the IP is taken from this interface.
 

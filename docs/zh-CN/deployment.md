@@ -275,6 +275,25 @@ sudo journalctl -u bootimus -f
 └── .admin_password                 # Generated admin password
 ```
 
+### 单独的 ISO 目录和引导加载程序目录
+
+默认情况下,ISO 镜像和自定义引导加载程序集位于数据目录下的 `isos/` 和 `bootloaders/`。两者都可以放到其他位置,例如把 ISO 存放在更大的卷上:
+
+| 设置 | 命令行参数 | 环境变量 | 默认值 |
+|---------|------|----------------------|---------|
+| `iso_dir` | `--iso-dir` | `BOOTIMUS_ISO_DIR` | `<data_dir>/isos` |
+| `bootloaders_dir` | `--bootloaders-dir` | `BOOTIMUS_BOOTLOADERS_DIR` | `<data_dir>/bootloaders` |
+
+```bash
+bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
+```
+
+- 目录不存在时 Bootimus 会自动创建。它不会移动已有文件:要迁移现有安装,请先停止 Bootimus,移动目录内容,然后用新设置重新启动。
+- NFS、NBD 和 SMB 服务以及 `/isos/` 和 `/boot/` URL 都从配置的 ISO 目录提供文件。URL 本身不变。
+- ISO 目录不能是数据目录本身,也不能包含数据目录;两个目录不能相同,也不能互相嵌套。遇到这样的布局,Bootimus 会拒绝启动。
+- 无论 ISO 目录位于何处,备份都不包含它。引导加载程序集在备份归档中始终保存为 `bootloaders/`,并恢复到配置的引导加载程序目录。
+- 在 Docker 中,挂载额外的卷并设置环境变量,例如 `-v /mnt/images:/images -e BOOTIMUS_ISO_DIR=/images`。
+
 ### 磁盘空间要求
 
 - **ISO**:每个 ISO 1-10GB
@@ -525,6 +544,8 @@ tftp_port: 69
 http_port: 8080
 admin_port: 8081
 data_dir: ./data          # Base data directory
+iso_dir: ""                # ISO images and extracted boot files (default: <data_dir>/isos)
+bootloaders_dir: ""        # Custom bootloader sets (default: <data_dir>/bootloaders)
 server_addr: ""           # Auto-detected if not specified
 bind_interface: ""        # 将所有监听绑定到单个网卡，例如 eth0（仅限 Linux；未指定时监听所有接口）
 
@@ -548,6 +569,8 @@ export BOOTIMUS_HTTP_PORT=8080
 export BOOTIMUS_ADMIN_PORT=8081
 export BOOTIMUS_ADMIN_TLS_ENABLED=true          # HTTPS admin interface, self-signed unless cert and key are set
 export BOOTIMUS_DATA_DIR=/var/lib/bootimus/data
+export BOOTIMUS_ISO_DIR=/mnt/images
+export BOOTIMUS_BOOTLOADERS_DIR=/var/lib/bootimus/bootloaders
 export BOOTIMUS_SERVER_ADDR=192.168.1.100
 
 # Database settings (PostgreSQL only)

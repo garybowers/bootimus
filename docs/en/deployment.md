@@ -275,6 +275,25 @@ sudo journalctl -u bootimus -f
 └── .admin_password                 # Generated admin password
 ```
 
+### Separate ISO and Bootloader Directories
+
+By default the ISO images and the custom bootloader sets live in `isos/` and `bootloaders/` inside the data directory. Either can be placed elsewhere, for example to keep ISOs on a larger volume:
+
+| Setting | Flag | Environment variable | Default |
+|---------|------|----------------------|---------|
+| `iso_dir` | `--iso-dir` | `BOOTIMUS_ISO_DIR` | `<data_dir>/isos` |
+| `bootloaders_dir` | `--bootloaders-dir` | `BOOTIMUS_BOOTLOADERS_DIR` | `<data_dir>/bootloaders` |
+
+```bash
+bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
+```
+
+- Bootimus creates the directories if they are missing. It does not move existing files: to relocate an install, stop Bootimus, move the directory's contents and start it again with the new setting.
+- The NFS, NBD and SMB services and the `/isos/` and `/boot/` URLs all serve from the configured ISO directory. The URLs themselves do not change.
+- The ISO directory must not be the data directory or contain it, and the two directories must not be the same or sit inside one another. Bootimus refuses to start with such a layout.
+- Backups leave out the ISO directory wherever it is. Bootloader sets are always stored in the archive as `bootloaders/` and are restored into the configured bootloaders directory.
+- In Docker, mount the extra volume and set the environment variable, for example `-v /mnt/images:/images -e BOOTIMUS_ISO_DIR=/images`.
+
 ### Disk Space Requirements
 
 - **ISOs**: 1-10GB per ISO
@@ -535,6 +554,8 @@ tftp_port: 69
 http_port: 8080
 admin_port: 8081
 data_dir: ./data          # Base data directory
+iso_dir: ""                # ISO images and extracted boot files (default: <data_dir>/isos)
+bootloaders_dir: ""        # Custom bootloader sets (default: <data_dir>/bootloaders)
 server_addr: ""           # Auto-detected if not specified
 bind_interface: ""        # Tie all listeners to one NIC, e.g. eth0 (Linux only; all interfaces if not specified)
 
@@ -558,6 +579,8 @@ export BOOTIMUS_HTTP_PORT=8080
 export BOOTIMUS_ADMIN_PORT=8081
 export BOOTIMUS_ADMIN_TLS_ENABLED=true          # HTTPS admin interface, self-signed unless cert and key are set
 export BOOTIMUS_DATA_DIR=/var/lib/bootimus/data
+export BOOTIMUS_ISO_DIR=/mnt/images
+export BOOTIMUS_BOOTLOADERS_DIR=/var/lib/bootimus/bootloaders
 export BOOTIMUS_SERVER_ADDR=192.168.1.100
 
 # Database settings (PostgreSQL only)

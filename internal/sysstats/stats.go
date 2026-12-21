@@ -3,7 +3,10 @@ package sysstats
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/shirou/gopsutil/v3/cpu"
@@ -139,14 +142,33 @@ func FormatBytes(bytes uint64) string {
 	return fmt.Sprintf("%.1f %ciB", float64(bytes)/float64(div), "KMGTPE"[exp])
 }
 
-func GetMonitoredPaths(dataDir string) []string {
+func GetMonitoredPaths(dataDir string, others ...string) []string {
 	paths := []string{"/"}
 
-	if dataDir != "" {
-		if _, err := os.Stat(dataDir); err == nil {
-			paths = append(paths, dataDir)
+	for _, dir := range append([]string{dataDir}, others...) {
+		if dir == "" {
+			continue
+		}
+		if _, err := os.Stat(dir); err != nil {
+			continue
+		}
+		if dir != dataDir && dataDir != "" && isInside(dataDir, dir) {
+			continue
+		}
+		if !slices.Contains(paths, dir) {
+			paths = append(paths, dir)
 		}
 	}
 
 	return paths
+}
+
+func isInside(parent, child string) bool {
+	parentAbs, errParent := filepath.Abs(parent)
+	childAbs, errChild := filepath.Abs(child)
+	if errParent != nil || errChild != nil {
+		return false
+	}
+	rel, err := filepath.Rel(parentAbs, childAbs)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

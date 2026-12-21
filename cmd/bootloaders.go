@@ -10,7 +10,6 @@ import (
 	"bootimus/bootloaders"
 
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 )
 
 type bootloaderConfig struct {
@@ -120,7 +119,7 @@ func allSets() ([]setEntry, error) {
 		seen[s] = true
 	}
 
-	bootDir := bootloadersDir()
+	bootDir := resolveBootloadersDir()
 	entries, err := os.ReadDir(bootDir)
 	if err == nil {
 		for _, e := range entries {
@@ -133,18 +132,6 @@ func allSets() ([]setEntry, error) {
 
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	return out, nil
-}
-
-func dataDir() string {
-	d := viper.GetString("data_dir")
-	if d == "" {
-		d = "./data"
-	}
-	return d
-}
-
-func bootloadersDir() string {
-	return filepath.Join(dataDir(), "bootloaders")
 }
 
 func configPath() string {
