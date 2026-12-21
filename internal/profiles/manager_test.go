@@ -2,6 +2,8 @@ package profiles
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 
 	"bootimus/internal/models"
@@ -146,5 +148,39 @@ func TestTrueNASProfile(t *testing.T) {
 	}
 	if _, err := matchProfile(profiles, "TrueNAS-13.0-U6.2.iso"); err == nil {
 		t.Fatal("FreeBSD-based CORE must not match the SCALE profile")
+	}
+}
+
+func TestCasperProfilesBootWithUncappedInitramfsRoot(t *testing.T) {
+	profiles := loadEmbeddedForTest(t)
+	byID := make(map[string]*models.DistroProfile, len(profiles))
+	for _, p := range profiles {
+		byID[p.ProfileID] = p
+	}
+
+	for _, id := range []string{"ubuntu", "mint", "popos", "elementary", "zorin"} {
+		p, ok := byID[id]
+		if !ok {
+			t.Errorf("profile %s is missing", id)
+			continue
+		}
+		fields := strings.Fields(p.DefaultBootParams)
+		if !slices.Contains(fields, "boot=casper") {
+			t.Errorf("%s: expected a casper profile, got %q", id, p.DefaultBootParams)
+		}
+		if !slices.Contains(fields, "root=/dev/ram0") {
+			t.Errorf("%s: casper downloads the ISO into the initramfs root, which is capped at half of RAM unless root= is set: %q", id, p.DefaultBootParams)
+		}
+	}
+
+	for _, p := range profiles {
+		fields := strings.Fields(p.DefaultBootParams)
+		if !slices.Contains(fields, "boot=casper") {
+			continue
+		}
+		hasRoot := slices.ContainsFunc(fields, func(f string) bool { return strings.HasPrefix(f, "root=") })
+		if !hasRoot {
+			t.Errorf("%s: casper profile without a root= argument: %q", p.ProfileID, p.DefaultBootParams)
+		}
 	}
 }
