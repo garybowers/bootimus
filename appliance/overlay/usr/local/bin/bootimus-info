@@ -29,22 +29,18 @@ is_true() {
 	return 1
 }
 
-if [ "${1:-}" = "--address" ]; then
-	detect_address
-	exit 0
-fi
+banner() {
+	addr=$(detect_address)
+	[ -n "$addr" ] || addr="no-ipv4-address"
+	version=$(/usr/local/bin/bootimus version 2>/dev/null)
 
-addr=$(detect_address)
-[ -n "$addr" ] || addr="no-ipv4-address"
-version=$(/usr/local/bin/bootimus version 2>/dev/null)
+	scheme=http
+	is_true "${BOOTIMUS_ADMIN_TLS_ENABLED:-false}" && scheme=https
 
-scheme=http
-is_true "${BOOTIMUS_ADMIN_TLS_ENABLED:-false}" && scheme=https
+	proxy="off"
+	is_true "${BOOTIMUS_PROXY_DHCP_ENABLED:-false}" && proxy="on"
 
-proxy="off"
-is_true "${BOOTIMUS_PROXY_DHCP_ENABLED:-false}" && proxy="on"
-
-cat <<'LOGO'
+	cat <<'LOGO'
 
    ____              __  _
   / __ )____  ____  / /_(_)___ ___  __  _______
@@ -54,19 +50,45 @@ cat <<'LOGO'
 
 LOGO
 
-printf '  Appliance: bootimus %s\n' "${version:-unknown}"
-printf '  Admin UI:  %s://%s:%s\n' "$scheme" "$addr" "${BOOTIMUS_ADMIN_PORT:-8081}"
-printf '  PXE HTTP:  http://%s:%s\n' "$addr" "${BOOTIMUS_HTTP_PORT:-8080}"
-printf '  TFTP:      %s:%s (proxyDHCP %s)\n' "$addr" "${BOOTIMUS_TFTP_PORT:-69}" "$proxy"
-if is_true "${BOOTIMUS_WINDOWS_SMB_ENABLED:-false}"; then
-	printf '  SMB:       \\\\%s\\ (read-only guest share per image after Images -> Patch SMB)\n' "$addr"
-else
-	printf '  SMB:       off\n'
-fi
-df -Ph "$data_dir" 2>/dev/null | awk 'NR == 2 { printf "  Storage:   %s free of %s for ISOs\n", $4, $2 }'
+	printf '  Appliance: bootimus %s\n' "${version:-unknown}"
+	printf '  Admin UI:  %s://%s:%s\n' "$scheme" "$addr" "${BOOTIMUS_ADMIN_PORT:-8081}"
+	printf '  PXE HTTP:  http://%s:%s\n' "$addr" "${BOOTIMUS_HTTP_PORT:-8080}"
+	printf '  TFTP:      %s:%s (proxyDHCP %s)\n' "$addr" "${BOOTIMUS_TFTP_PORT:-69}" "$proxy"
+	if is_true "${BOOTIMUS_WINDOWS_SMB_ENABLED:-false}"; then
+		printf '  SMB:       \\\\%s\\ (read-only guest share per image after Images -> Patch SMB)\n' "$addr"
+	else
+		printf '  SMB:       off\n'
+	fi
+	df -Ph "$data_dir" 2>/dev/null | awk 'NR == 2 { printf "  Storage:   %s free of %s for ISOs\n", $4, $2 }'
 
-if [ -s "$data_dir/admin-password.txt" ] && [ -r "$data_dir/admin-password.txt" ]; then
-	printf '\n  Initial admin password: %s  (username: admin)\n' "$(head -n 1 "$data_dir/admin-password.txt")"
-	printf '  Delete %s once you have saved it.\n' "$data_dir/admin-password.txt"
-fi
-printf '\n'
+	if [ -s "$data_dir/admin-password.txt" ] && [ -r "$data_dir/admin-password.txt" ]; then
+		printf '\n  Initial admin password: %s  (username: admin)\n' "$(head -n 1 "$data_dir/admin-password.txt")"
+		printf '  Run bootimus-info --forget-password once you have saved it.\n'
+	fi
+	printf '\n'
+}
+
+write_issue() {
+	banner | sed 's/[\\%]/\\&/g' > /etc/issue
+}
+
+case "${1:-}" in
+	--address)
+		detect_address
+		;;
+	--write-issue)
+		write_issue
+		;;
+	--forget-password)
+		rm -f "$data_dir/admin-password.txt"
+		write_issue
+		echo "Removed $data_dir/admin-password.txt and the password line from the console banner."
+		;;
+	"")
+		banner
+		;;
+	*)
+		echo "Usage: bootimus-info [--address|--write-issue|--forget-password]" >&2
+		exit 2
+		;;
+esac

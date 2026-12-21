@@ -292,6 +292,8 @@ jobs:
           qemu-img compare -f raw -F vmdk "$base.img" "$base.vmdk"
 
       - name: Boot the raw image under UEFI on an enlarged disk
+        env:
+          LATE_NETWORK: "1"
         run: ./appliance/boot-test.sh uefi "appliance/build/bootimus-appliance-$(cat VERSION)-amd64.img"
 
       - name: Boot the qcow2 image under BIOS on an enlarged disk

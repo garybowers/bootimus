@@ -183,7 +183,7 @@ test-appliance:
 
 test-appliance-boot:
 	@test -n "$(APPLIANCE_IMG)" || (echo "No amd64 appliance image found. Run 'make appliance-amd64' first." && exit 1)
-	./appliance/boot-test.sh uefi $(APPLIANCE_IMG)
+	LATE_NETWORK=1 ./appliance/boot-test.sh uefi $(APPLIANCE_IMG)
 	./appliance/boot-test.sh bios $(APPLIANCE_IMG:.img=.qcow2)
 
 ## Local (binary) -------------------------------------------------------------

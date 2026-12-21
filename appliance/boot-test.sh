@@ -18,6 +18,7 @@ MIN_RESIZED_ROOT_BYTES="${MIN_RESIZED_ROOT_BYTES:-10737418240}"
 BOOT_TIMEOUT="${BOOT_TIMEOUT:-600}"
 ADMIN_PORT="${ADMIN_PORT:-18081}"
 HTTP_PORT="${HTTP_PORT:-18080}"
+GUEST_ADDRESS="${GUEST_ADDRESS:-10.0.2.15}"
 RUN_DIR="${RUN_DIR:-$HERE/build/boot-test-$ARCH-$FIRMWARE}"
 
 case "$SOURCE" in
@@ -62,13 +63,13 @@ case "$ARCH:$FIRMWARE" in
             -drive "if=pflash,format=raw,readonly=on,file=$FIRMWARE_CODE"
             -drive "if=pflash,format=raw,file=$RUN_DIR/firmware-vars.fd"
             -drive "file=$DISK,format=qcow2,if=virtio"
-            -device "virtio-net-pci,netdev=n0")
+            -device "virtio-net-pci,netdev=n0,id=nic0")
         ;;
     amd64:bios)
         QEMU=qemu-system-x86_64
         QEMU_ARGS+=(-machine pc
             -drive "file=$DISK,format=qcow2,if=ide"
-            -device "e1000,netdev=n0")
+            -device "e1000,netdev=n0,id=nic0")
         ;;
     arm64:uefi)
         QEMU=qemu-system-aarch64
@@ -80,7 +81,7 @@ case "$ARCH:$FIRMWARE" in
             -drive "if=pflash,format=raw,readonly=on,file=$FIRMWARE_CODE"
             -drive "if=pflash,format=raw,file=$RUN_DIR/firmware-vars.fd"
             -drive "file=$DISK,format=qcow2,if=virtio"
-            -device "virtio-net-pci,netdev=n0,romfile=")
+            -device "virtio-net-pci,netdev=n0,id=nic0,romfile=")
         ;;
     *)
         echo "Unsupported combination: $ARCH with $FIRMWARE firmware"
@@ -173,10 +174,49 @@ check() {
     esac
 }
 
+monitor() {
+    python3 -c 'import socket, sys, time; s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall(("\n".join(sys.argv[2:]) + "\n").encode()); time.sleep(1)' "$MONITOR" "$@" \
+        || fail "could not reach the QEMU monitor"
+}
+
+boot_with_late_network() {
+    local autoexec=""
+    SERIAL_LOG="$RUN_DIR/serial-$1.log"
+    echo "Boot $1: $SOURCE ($SOURCE_FORMAT) under $ARCH $FIRMWARE with the network link down until the service has started"
+    "$QEMU" "${QEMU_ARGS[@]}" -S -serial "file:$SERIAL_LOG" &
+    QEMU_PID=$!
+    BOOT_STARTED=$SECONDS
+    DEADLINE=$((SECONDS + BOOT_TIMEOUT))
+    until [ -S "$MONITOR" ]; do
+        kill -0 "$QEMU_PID" 2>/dev/null || fail "QEMU exited before its monitor was ready"
+        [ "$SECONDS" -lt "$DEADLINE" ] || fail "the QEMU monitor did not appear"
+        sleep 1
+    done
+    monitor "set_link nic0 off" "cont"
+
+    until tr -d '\r' < "$SERIAL_LOG" 2>/dev/null | grep -q "no-ipv4-address"; do
+        kill -0 "$QEMU_PID" 2>/dev/null || fail "QEMU exited before the service started without an address"
+        [ "$SECONDS" -lt "$DEADLINE" ] || fail "the console banner never reported a missing IPv4 address"
+        sleep 3
+    done
+    echo "Service started without an IPv4 address after $((SECONDS - BOOT_STARTED))s; bringing the link up"
+    monitor "set_link nic0 on"
+
+    until autoexec=$(curl -sf "http://127.0.0.1:$HTTP_PORT/autoexec.ipxe") && [[ "$autoexec" == *"http://$GUEST_ADDRESS:"* ]]; do
+        kill -0 "$QEMU_PID" 2>/dev/null || fail "QEMU exited before the service picked up its address"
+        if [ "$SECONDS" -ge "$DEADLINE" ]; then
+            echo "$autoexec" | head -n 5
+            fail "PXE clients were not sent to $GUEST_ADDRESS after the appliance got its address"
+        fi
+        sleep 3
+    done
+    [[ "$autoexec" != *"127.0.0.1"* ]] || fail "autoexec.ipxe still sends PXE clients to 127.0.0.1"
+    echo "PXE clients are sent to $GUEST_ADDRESS $((SECONDS - BOOT_STARTED))s after power-on"
+}
+
 power_off() {
     echo "Requesting an ACPI shutdown"
-    python3 -c 'import socket, sys, time; s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall(b"system_powerdown\n"); time.sleep(1)' "$MONITOR" \
-        || fail "could not reach the QEMU monitor"
+    monitor "system_powerdown"
     local deadline=$((SECONDS + 120))
     while kill -0 "$QEMU_PID" 2>/dev/null; do
         [ "$SECONDS" -lt "$deadline" ] || fail "the appliance did not power off after an ACPI shutdown request"
@@ -202,5 +242,10 @@ wait_for_banner_password
 [ "$BANNER_PASSWORD" = "$PASSWORD" ] || fail "the banner showed a different password on the second boot"
 check "$MIN_RESIZED_ROOT_BYTES"
 power_off
+
+if [ "${LATE_NETWORK:-0}" = "1" ]; then
+    boot_with_late_network 3
+    power_off
+fi
 
 echo "PASS ($ARCH $FIRMWARE): booted, grew into the $DISK_SIZE disk, grew again after it was enlarged to $RESIZED_DISK_SIZE, and powered off cleanly"
