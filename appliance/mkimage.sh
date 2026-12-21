@@ -88,7 +88,25 @@ fi
 
 apk --root "$ROOT" --initdb --arch "$ALPINE_ARCH" --no-cache add "$@"
 
-cp -a /stage/. "$ROOT/"
+(cd /stage && find . -mindepth 1 -type d) | while IFS= read -r dir; do
+	[ -d "$ROOT/$dir" ] || install -d -m 0755 -o 0 -g 0 "$ROOT/$dir"
+done
+(cd /stage && find . -type f) | while IFS= read -r file; do
+	mode=0644
+	[ -x "/stage/$file" ] && mode=0755
+	install -m "$mode" -o 0 -g 0 "/stage/$file" "$ROOT/$file"
+done
+(cd /stage && find . -mindepth 1) | while IFS= read -r entry; do
+	owner=$(stat -c %u:%g "$ROOT/$entry")
+	if [ "$owner" != "0:0" ]; then
+		echo "$entry is owned by $owner in the image, expected 0:0" >&2
+		exit 1
+	fi
+done
+if [ "$(stat -c %u:%g:%a "$ROOT")" != "0:0:755" ]; then
+	echo "the image root directory is $(stat -c %u:%g:%a "$ROOT"), expected 0:0:755" >&2
+	exit 1
+fi
 
 cat > "$ROOT/etc/fstab" <<FSTAB
 UUID=$ROOT_UUID	/	ext4	rw,relatime	0 1
