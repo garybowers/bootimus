@@ -65,7 +65,7 @@ qm disk resize 9000 scsi0 64G
 qm start 9000
 ```
 
-Replace `9000`, `vmbr0` and `local-lvm` with a free VM ID, your LAN bridge and your storage. The default SeaBIOS firmware works. For UEFI, add `--bios ovmf --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0` to `qm create`, which keeps Secure Boot off. The console banner appears on the VGA console and on the serial console (`qm terminal 9000`).
+Replace `9000`, `vmbr0` and `local-lvm` with a free VM ID, your LAN bridge and your storage. The default SeaBIOS firmware works. For UEFI, add `--bios ovmf` to `qm create` and run `qm set 9000 --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0` after the `qm disk import` line, which keeps Secure Boot off. Adding the EFI disk only after the import leaves the imported image as `vm-9000-disk-0`, the name the next command expects. The console banner appears on the VGA console and on the serial console (`qm terminal 9000`).
 
 ### KVM with libvirt
 
@@ -131,13 +131,13 @@ Then attach `bootimus.vdi` in place of the `.vmdk`.
      Storage:   57.1G free of 62.4G for ISOs
 
      Initial admin password: 3kT!x9...  (username: admin)
-     Delete /var/lib/bootimus/admin-password.txt once you have saved it.
+     Run bootimus-info --forget-password once you have saved it.
    ```
 
 6. Open the admin UI from another machine on the network and sign in as `admin` with that password. Change it with **Reset Password** on the **Users** page.
 7. Upload or scan ISOs. They are stored under `/var/lib/bootimus/isos` and served to PXE clients straight away.
 
-The banner is regenerated at every boot and shown again after each console or SSH login (run `bootimus-info` to print it at any time). The password line appears for as long as `admin-password.txt` exists, so delete the file once you have stored the password somewhere safe. If you lose it, reset it from the console with `bootimus user set-password admin`.
+The banner is regenerated at every boot and shown again after each console or SSH login (run `bootimus-info` to print it at any time). The password line appears for as long as `admin-password.txt` exists. Once you have stored the password somewhere safe, run `bootimus-info --forget-password`, which deletes the file and takes the line off the console banner straight away. If you delete the file by hand, the line stays on the pre-login screen until the next boot or service restart. The generated password is also recorded in `/var/log/bootimus.log`, which only root can read, so change it after your first sign-in. If you lose it, reset it from the console with `bootimus user set-password admin`.
 
 ## Signing in to the appliance
 
@@ -176,7 +176,7 @@ iface eth0 inet static
 
 and put your DNS server in `/etc/resolv.conf`. Apply it with `rc-service networking restart && rc-service bootimus restart`.
 
-At start-up the appliance tells Bootimus which address to advertise to PXE clients: the IPv4 address of the interface holding the default route, or the first interface with an address when there is no default route. Set `BOOTIMUS_SERVER_ADDR` or `BOOTIMUS_BIND_INTERFACE` in `/etc/conf.d/bootimus` to choose it yourself on machines with more than one network.
+At start-up the appliance tells Bootimus which address to advertise to PXE clients: the IPv4 address of the interface holding the default route, or the first interface with an address when there is no default route. Set `BOOTIMUS_SERVER_ADDR` or `BOOTIMUS_BIND_INTERFACE` in `/etc/conf.d/bootimus` to choose it yourself on machines with more than one network. If the appliance has no IPv4 address when Bootimus starts, for example because the cable was plugged in late or the DHCP server was slow to answer, Bootimus restarts by itself as soon as an address appears.
 
 ## Settings
 

@@ -65,7 +65,7 @@ qm disk resize 9000 scsi0 64G
 qm start 9000
 ```
 
-Ersetze `9000`, `vmbr0` und `local-lvm` durch eine freie VM-ID, deine LAN-Bridge und deinen Speicher. Die Standard-Firmware SeaBIOS funktioniert. Für UEFI ergänze `qm create` um `--bios ovmf --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0`, wodurch Secure Boot aus bleibt. Das Konsolen-Banner erscheint auf der VGA-Konsole und auf der seriellen Konsole (`qm terminal 9000`).
+Ersetze `9000`, `vmbr0` und `local-lvm` durch eine freie VM-ID, deine LAN-Bridge und deinen Speicher. Die Standard-Firmware SeaBIOS funktioniert. Für UEFI ergänze `qm create` um `--bios ovmf` und führe nach der Zeile `qm disk import` `qm set 9000 --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0` aus, wodurch Secure Boot aus bleibt. Weil die EFI-Disk erst nach dem Import angelegt wird, bleibt das importierte Image `vm-9000-disk-0`, also der Name, den der nächste Befehl erwartet. Das Konsolen-Banner erscheint auf der VGA-Konsole und auf der seriellen Konsole (`qm terminal 9000`).
 
 ### KVM mit libvirt
 
@@ -131,13 +131,13 @@ Binde dann `bootimus.vdi` anstelle der `.vmdk` ein.
      Storage:   57.1G free of 62.4G for ISOs
 
      Initial admin password: 3kT!x9...  (username: admin)
-     Delete /var/lib/bootimus/admin-password.txt once you have saved it.
+     Run bootimus-info --forget-password once you have saved it.
    ```
 
 6. Öffne das Admin-UI von einem anderen Rechner im Netzwerk und melde dich als `admin` mit diesem Passwort an. Ändere es mit **Reset Password** auf der Seite **Users**.
 7. Lade ISOs hoch oder scanne sie ein. Sie werden unter `/var/lib/bootimus/isos` gespeichert und sofort an PXE-Clients ausgeliefert.
 
-Das Banner wird bei jedem Boot neu erzeugt und nach jedem Konsolen- oder SSH-Login erneut angezeigt (führe `bootimus-info` aus, um es jederzeit auszugeben). Die Passwortzeile erscheint, solange `admin-password.txt` existiert, also lösche die Datei, sobald du das Passwort an einem sicheren Ort abgelegt hast. Wenn du es verlierst, setze es an der Konsole mit `bootimus user set-password admin` zurück.
+Das Banner wird bei jedem Boot neu erzeugt und nach jedem Konsolen- oder SSH-Login erneut angezeigt (führe `bootimus-info` aus, um es jederzeit auszugeben). Die Passwortzeile erscheint, solange `admin-password.txt` existiert. Sobald du das Passwort an einem sicheren Ort abgelegt hast, führe `bootimus-info --forget-password` aus: Der Befehl löscht die Datei und entfernt die Zeile sofort aus dem Konsolen-Banner. Löschst du die Datei von Hand, bleibt die Zeile bis zum nächsten Boot oder Neustart des Dienstes auf dem Anmeldebildschirm stehen. Das erzeugte Passwort steht außerdem in `/var/log/bootimus.log`, das nur root lesen kann; ändere es deshalb nach der ersten Anmeldung. Wenn du es verlierst, setze es an der Konsole mit `bootimus user set-password admin` zurück.
 
 ## An der Appliance anmelden
 
@@ -176,7 +176,7 @@ iface eth0 inet static
 
 und trage deinen DNS-Server in `/etc/resolv.conf` ein. Übernimm die Änderung mit `rc-service networking restart && rc-service bootimus restart`.
 
-Beim Start teilt die Appliance Bootimus mit, welche Adresse es PXE-Clients ankündigen soll: die IPv4-Adresse der Schnittstelle mit der Default-Route oder, wenn es keine Default-Route gibt, die der ersten Schnittstelle mit einer Adresse. Setze `BOOTIMUS_SERVER_ADDR` oder `BOOTIMUS_BIND_INTERFACE` in `/etc/conf.d/bootimus`, um sie auf Rechnern mit mehr als einem Netzwerk selbst festzulegen.
+Beim Start teilt die Appliance Bootimus mit, welche Adresse es PXE-Clients ankündigen soll: die IPv4-Adresse der Schnittstelle mit der Default-Route oder, wenn es keine Default-Route gibt, die der ersten Schnittstelle mit einer Adresse. Setze `BOOTIMUS_SERVER_ADDR` oder `BOOTIMUS_BIND_INTERFACE` in `/etc/conf.d/bootimus`, um sie auf Rechnern mit mehr als einem Netzwerk selbst festzulegen. Hat die Appliance beim Start von Bootimus noch keine IPv4-Adresse, etwa weil das Kabel erst später eingesteckt wurde oder der DHCP-Server langsam geantwortet hat, startet Bootimus von selbst neu, sobald eine Adresse vorhanden ist.
 
 ## Einstellungen
 

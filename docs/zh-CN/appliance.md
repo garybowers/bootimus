@@ -65,7 +65,7 @@ qm disk resize 9000 scsi0 64G
 qm start 9000
 ```
 
-把 `9000`、`vmbr0` 和 `local-lvm` 替换为一个空闲的 VM ID、你的局域网网桥和你的存储。默认的 SeaBIOS 固件即可工作。如需 UEFI,在 `qm create` 中加上 `--bios ovmf --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0`,这样 Secure Boot 保持关闭。控制台横幅会显示在 VGA 控制台和串口控制台(`qm terminal 9000`)上。
+把 `9000`、`vmbr0` 和 `local-lvm` 替换为一个空闲的 VM ID、你的局域网网桥和你的存储。默认的 SeaBIOS 固件即可工作。如需 UEFI,在 `qm create` 中加上 `--bios ovmf`,并在 `qm disk import` 那一行之后运行 `qm set 9000 --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0`,这样 Secure Boot 保持关闭。EFI 磁盘在导入之后才添加,导入的镜像就仍然是 `vm-9000-disk-0`,也就是下一条命令使用的名称。控制台横幅会显示在 VGA 控制台和串口控制台(`qm terminal 9000`)上。
 
 ### KVM 与 libvirt
 
@@ -131,13 +131,13 @@ VBoxManage modifymedium disk bootimus.vdi --resize 65536
      Storage:   57.1G free of 62.4G for ISOs
 
      Initial admin password: 3kT!x9...  (username: admin)
-     Delete /var/lib/bootimus/admin-password.txt once you have saved it.
+     Run bootimus-info --forget-password once you have saved it.
    ```
 
 6. 在网络中的另一台机器上打开管理界面,用 `admin` 和该密码登录。在 **Users** 页面通过 **Reset Password** 修改密码。
 7. 上传或扫描 ISO。它们保存在 `/var/lib/bootimus/isos` 下,并立即提供给 PXE 客户端。
 
-横幅在每次启动时重新生成,并在每次控制台或 SSH 登录后再次显示(随时运行 `bootimus-info` 可打印它)。只要 `admin-password.txt` 存在,密码行就会一直显示,因此把密码保存到安全的地方后请删除该文件。如果密码丢失,可在控制台用 `bootimus user set-password admin` 重置。
+横幅在每次启动时重新生成,并在每次控制台或 SSH 登录后再次显示(随时运行 `bootimus-info` 可打印它)。只要 `admin-password.txt` 存在,密码行就会一直显示。把密码保存到安全的地方后,请运行 `bootimus-info --forget-password`,它会删除该文件并立即从控制台横幅中去掉这一行。如果手动删除该文件,这一行会留在登录前的屏幕上,直到下次启动或服务重启。生成的密码还记录在只有 root 可读的 `/var/log/bootimus.log` 中,因此请在首次登录后修改密码。如果密码丢失,可在控制台用 `bootimus user set-password admin` 重置。
 
 ## 登录设备镜像
 
@@ -176,7 +176,7 @@ iface eth0 inet static
 
 并把你的 DNS 服务器写入 `/etc/resolv.conf`。用 `rc-service networking restart && rc-service bootimus restart` 使其生效。
 
-启动时,设备镜像会告诉 Bootimus 向 PXE 客户端通告哪个地址:持有默认路由的接口的 IPv4 地址;没有默认路由时,则为第一个有地址的接口。在有多个网络的机器上,可在 `/etc/conf.d/bootimus` 中设置 `BOOTIMUS_SERVER_ADDR` 或 `BOOTIMUS_BIND_INTERFACE` 自行指定。
+启动时,设备镜像会告诉 Bootimus 向 PXE 客户端通告哪个地址:持有默认路由的接口的 IPv4 地址;没有默认路由时,则为第一个有地址的接口。在有多个网络的机器上,可在 `/etc/conf.d/bootimus` 中设置 `BOOTIMUS_SERVER_ADDR` 或 `BOOTIMUS_BIND_INTERFACE` 自行指定。如果 Bootimus 启动时设备还没有 IPv4 地址(例如网线插得晚,或 DHCP 服务器应答慢),一旦获得地址,Bootimus 会自行重启。
 
 ## 设置
 

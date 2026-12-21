@@ -65,7 +65,7 @@ qm disk resize 9000 scsi0 64G
 qm start 9000
 ```
 
-Remplace `9000`, `vmbr0` et `local-lvm` par un ID de VM libre, ton bridge LAN et ton stockage. Le firmware SeaBIOS par défaut fonctionne. Pour UEFI, ajoute `--bios ovmf --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0` à `qm create`, ce qui laisse Secure Boot désactivé. La bannière de console apparaît sur la console VGA et sur la console série (`qm terminal 9000`).
+Remplace `9000`, `vmbr0` et `local-lvm` par un ID de VM libre, ton bridge LAN et ton stockage. Le firmware SeaBIOS par défaut fonctionne. Pour UEFI, ajoute `--bios ovmf` à `qm create` et lance `qm set 9000 --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0` après la ligne `qm disk import`, ce qui laisse Secure Boot désactivé. Comme le disque EFI n'est ajouté qu'après l'import, l'image importée reste `vm-9000-disk-0`, le nom attendu par la commande suivante. La bannière de console apparaît sur la console VGA et sur la console série (`qm terminal 9000`).
 
 ### KVM avec libvirt
 
@@ -131,13 +131,13 @@ Attache ensuite `bootimus.vdi` à la place du `.vmdk`.
      Storage:   57.1G free of 62.4G for ISOs
 
      Initial admin password: 3kT!x9...  (username: admin)
-     Delete /var/lib/bootimus/admin-password.txt once you have saved it.
+     Run bootimus-info --forget-password once you have saved it.
    ```
 
 6. Ouvre l'UI admin depuis une autre machine du réseau et connecte-toi en tant que `admin` avec ce mot de passe. Change-le avec **Reset Password** sur la page **Users**.
 7. Upload ou scanne des ISOs. Ils sont stockés sous `/var/lib/bootimus/isos` et servis immédiatement aux clients PXE.
 
-La bannière est régénérée à chaque boot et réaffichée après chaque connexion en console ou en SSH (lance `bootimus-info` pour l'afficher à tout moment). La ligne du mot de passe apparaît tant que `admin-password.txt` existe, donc supprime le fichier une fois le mot de passe conservé en lieu sûr. Si tu le perds, réinitialise-le depuis la console avec `bootimus user set-password admin`.
+La bannière est régénérée à chaque boot et réaffichée après chaque connexion en console ou en SSH (lance `bootimus-info` pour l'afficher à tout moment). La ligne du mot de passe apparaît tant que `admin-password.txt` existe. Une fois le mot de passe conservé en lieu sûr, lance `bootimus-info --forget-password`, qui supprime le fichier et retire aussitôt la ligne de la bannière de console. Si tu supprimes le fichier à la main, la ligne reste sur l'écran d'avant connexion jusqu'au prochain boot ou redémarrage du service. Le mot de passe généré figure aussi dans `/var/log/bootimus.log`, lisible par root uniquement ; change-le donc après ta première connexion. Si tu le perds, réinitialise-le depuis la console avec `bootimus user set-password admin`.
 
 ## Se connecter à l'appliance
 
@@ -176,7 +176,7 @@ iface eth0 inet static
 
 et indique ton serveur DNS dans `/etc/resolv.conf`. Applique la configuration avec `rc-service networking restart && rc-service bootimus restart`.
 
-Au démarrage, l'appliance indique à Bootimus quelle adresse annoncer aux clients PXE : l'adresse IPv4 de l'interface qui porte la route par défaut, ou celle de la première interface ayant une adresse s'il n'y a pas de route par défaut. Définis `BOOTIMUS_SERVER_ADDR` ou `BOOTIMUS_BIND_INTERFACE` dans `/etc/conf.d/bootimus` pour la choisir toi-même sur les machines qui ont plus d'un réseau.
+Au démarrage, l'appliance indique à Bootimus quelle adresse annoncer aux clients PXE : l'adresse IPv4 de l'interface qui porte la route par défaut, ou celle de la première interface ayant une adresse s'il n'y a pas de route par défaut. Définis `BOOTIMUS_SERVER_ADDR` ou `BOOTIMUS_BIND_INTERFACE` dans `/etc/conf.d/bootimus` pour la choisir toi-même sur les machines qui ont plus d'un réseau. Si l'appliance n'a pas d'adresse IPv4 au démarrage de Bootimus, par exemple parce que le câble a été branché tard ou que le serveur DHCP a tardé à répondre, Bootimus redémarre de lui-même dès qu'une adresse apparaît.
 
 ## Paramètres
 
