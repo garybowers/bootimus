@@ -79,7 +79,7 @@ async function showLoginScreen() {
 function renderSSOButtons(backends) {
     const container = document.getElementById('login-sso-buttons');
     container.innerHTML = backends.map(b =>
-        `<a class="login-sso-button" href="${escapeHtml(b.url)}">${escapeHtml(t('login.signin_with', { name: b.name }))}</a>`
+        `<a class="login-sso-button" href="${escapeHtml(safeHref(b.url))}">${escapeHtml(t('login.signin_with', { name: b.name }))}</a>`
     ).join('');
     document.getElementById('login-sso').style.display = backends.length ? 'block' : 'none';
 }
@@ -234,9 +234,27 @@ function loadSavedTheme() {
 
 // Utility Functions
 function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    if (text === null || text === undefined) return '';
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function jsArg(value) {
+    const json = JSON.stringify(value);
+    return json === undefined ? 'undefined' : escapeHtml(json);
+}
+
+function safeHref(url) {
+    try {
+        const protocol = new URL(String(url), window.location.href).protocol;
+        return protocol === 'http:' || protocol === 'https:' ? String(url) : '#';
+    } catch (_) {
+        return '#';
+    }
 }
 
 function openModal(modalId) {
@@ -1631,8 +1649,8 @@ function clientRowHTML(client, includeGroupCell) {
                             }
                         </td>` : '';
     return `
-                    <tr class="row-clickable" onclick="showClientDetail('${client.mac_address}')">
-                        <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${selectedClientMacs.has(client.mac_address) ? 'checked' : ''} onchange="toggleClientSelection('${client.mac_address}', this.checked)"></td>
+                    <tr class="row-clickable" onclick="showClientDetail(${jsArg(client.mac_address)})">
+                        <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${selectedClientMacs.has(client.mac_address) ? 'checked' : ''} onchange="toggleClientSelection(${jsArg(client.mac_address)}, this.checked)"></td>
                         <td><code>${client.mac_address}</code></td>
                         <td>${client.name || '-'}${client.enrollment_state ? ' ' + enrollmentStateBadge(client.enrollment_state) : ''}${deploymentProfileBadge(client)}</td>
                         <td>
@@ -1651,7 +1669,7 @@ function clientRowHTML(client, includeGroupCell) {
                         </td>${groupCell}
                         <td>
                             ${(client.images || []).length > 0 ?
-                                `<span title="${(client.images || []).map(i => i.name).join(', ')}">${(client.images || []).length} images</span>` :
+                                `<span title="${escapeHtml((client.images || []).map(i => i.name).join(', '))}">${(client.images || []).length} images</span>` :
                                 '<span style="color: var(--text-secondary);">No images</span>'
                             }
                         </td>
@@ -1662,13 +1680,13 @@ function clientRowHTML(client, includeGroupCell) {
                         </td>
                         <td>${installStateBadge(client)}</td>
                         <td onclick="event.stopPropagation()">
-                            ${!client.static ? '<button class="btn btn-success btn-sm" onclick="promoteClient(\'' + client.mac_address + '\')">Make Static</button>' : ''}
-                            <button class="btn btn-success btn-sm" onclick="wakeClient('${client.mac_address}')">Wake</button>
-                            <button class="btn btn-primary btn-sm" onclick="showNextBoot('${client.mac_address}')">Next Boot</button>
-                            ${client.ipmi_host ? '<button class="btn btn-sm" onclick="openClientConsole(\'' + client.mac_address + '\')">Console</button>' : ''}
-                            <button class="btn btn-sm" onclick="previewBootMenu('${client.mac_address}')">Preview Menu</button>
-                            <button class="btn btn-sm" onclick="showCaptureDiskModal('${client.mac_address}')">Capture Disk</button>
-                            <button class="btn btn-sm" onclick="showDeployDiskModal({ mac: '${client.mac_address}' })">Deploy Image</button>
+                            ${!client.static ? '<button class="btn btn-success btn-sm" onclick="promoteClient(' + jsArg(client.mac_address) + ')">Make Static</button>' : ''}
+                            <button class="btn btn-success btn-sm" onclick="wakeClient(${jsArg(client.mac_address)})">Wake</button>
+                            <button class="btn btn-primary btn-sm" onclick="showNextBoot(${jsArg(client.mac_address)})">Next Boot</button>
+                            ${client.ipmi_host ? '<button class="btn btn-sm" onclick="openClientConsole(' + jsArg(client.mac_address) + ')">Console</button>' : ''}
+                            <button class="btn btn-sm" onclick="previewBootMenu(${jsArg(client.mac_address)})">Preview Menu</button>
+                            <button class="btn btn-sm" onclick="showCaptureDiskModal(${jsArg(client.mac_address)})">Capture Disk</button>
+                            <button class="btn btn-sm" onclick="showDeployDiskModal({ mac: ${jsArg(client.mac_address)} })">Deploy Image</button>
                         </td>
                     </tr>`;
 }
@@ -1912,24 +1930,24 @@ function renderClientDetailHeader(client) {
 }
 
 function renderClientDetailActions(client) {
-    const mac = jsAttrEscape(client.mac_address);
+    const mac = jsArg(client.mac_address);
     const buttons = [];
-    buttons.push(`<button class="btn btn-primary btn-sm" type="button" onclick="editClient('${mac}')">Edit</button>`);
-    if (!client.static) buttons.push(`<button class="btn btn-success btn-sm" type="button" onclick="promoteClient('${mac}')">Make Static</button>`);
-    buttons.push(`<button class="btn btn-success btn-sm" type="button" onclick="wakeClient('${mac}')">Wake</button>`);
-    buttons.push(`<button class="btn btn-sm" type="button" onclick="showNextBoot('${mac}')">Next Boot</button>`);
+    buttons.push(`<button class="btn btn-primary btn-sm" type="button" onclick="editClient(${mac})">Edit</button>`);
+    if (!client.static) buttons.push(`<button class="btn btn-success btn-sm" type="button" onclick="promoteClient(${mac})">Make Static</button>`);
+    buttons.push(`<button class="btn btn-success btn-sm" type="button" onclick="wakeClient(${mac})">Wake</button>`);
+    buttons.push(`<button class="btn btn-sm" type="button" onclick="showNextBoot(${mac})">Next Boot</button>`);
     if (client.ipmi_host) {
         buttons.push(`<button class="btn btn-sm" type="button" onclick="clientDetailPower('On')">Power On</button>`);
         buttons.push(`<button class="btn btn-sm" type="button" onclick="clientDetailPower('GracefulShutdown')">Graceful Off</button>`);
         buttons.push(`<button class="btn btn-danger btn-sm" type="button" onclick="clientDetailPower('ForceOff')">Force Off</button>`);
         buttons.push(`<button class="btn btn-sm" type="button" onclick="clientDetailPower('ForceRestart')">Restart</button>`);
         buttons.push(`<button class="btn btn-sm read-ok" type="button" onclick="clientDetailPowerStatus()">Power State</button>`);
-        buttons.push(`<button class="btn btn-sm" type="button" onclick="openClientConsole('${mac}')">Open Console</button>`);
+        buttons.push(`<button class="btn btn-sm" type="button" onclick="openClientConsole(${mac})">Open Console</button>`);
     }
-    buttons.push(`<button class="btn btn-sm read-ok" type="button" onclick="previewBootMenu('${mac}')">Preview Menu</button>`);
-    buttons.push(`<button class="btn btn-sm" type="button" onclick="showCaptureDiskModal('${mac}')">Capture Disk</button>`);
-    buttons.push(`<button class="btn btn-sm" type="button" onclick="showDeployDiskModal({ mac: '${mac}' })">Deploy Image</button>`);
-    buttons.push(`<button class="btn btn-danger btn-sm" type="button" onclick="deleteClient('${mac}')">Delete</button>`);
+    buttons.push(`<button class="btn btn-sm read-ok" type="button" onclick="previewBootMenu(${mac})">Preview Menu</button>`);
+    buttons.push(`<button class="btn btn-sm" type="button" onclick="showCaptureDiskModal(${mac})">Capture Disk</button>`);
+    buttons.push(`<button class="btn btn-sm" type="button" onclick="showDeployDiskModal({ mac: ${mac} })">Deploy Image</button>`);
+    buttons.push(`<button class="btn btn-danger btn-sm" type="button" onclick="deleteClient(${mac})">Delete</button>`);
     document.getElementById('client-detail-actions').innerHTML = buttons.join('');
     if (client.ipmi_host) clientDetailPowerStatus(true);
     else document.getElementById('client-detail-power-result').textContent = '';
@@ -2368,7 +2386,7 @@ async function editClient(mac) {
 
             select.innerHTML = images.map(img => {
                 const isSelected = allowedImages.includes(img.filename);
-                return `<option value="${img.filename}" ${isSelected ? 'selected' : ''}>${img.name}</option>`;
+                return `<option value="${escapeHtml(img.filename)}" ${isSelected ? 'selected' : ''}>${img.name}</option>`;
             }).join('');
 
             showModal('edit-client-modal');
@@ -2584,7 +2602,7 @@ async function showNextBoot(mac) {
     const select = document.getElementById('next-boot-image-select');
     await loadSANTargets(true);
     select.innerHTML = images.map(img =>
-        `<option value="${img.filename}">${img.name}</option>`
+        `<option value="${escapeHtml(img.filename)}">${img.name}</option>`
     ).join('') + sanTargets.map(t =>
         `<option value="san:${t.id}">Boot from SAN: ${escapeHtml(t.name)}</option>`
     ).join('');
@@ -3048,7 +3066,7 @@ function uploadRowHTML(u, includeGroupCell) {
     const errCls = u.error ? ' row-upload-error' : '';
     const statusText = u.error ? ('✗ ' + u.error) : (u.status || (u.progress.toFixed(1) + '%'));
     const dismissBtn = u.error
-        ? `<button class="btn btn-sm" onclick="dismissPendingUpload('${escapeHtml(u.filename)}')" title="Dismiss">×</button>`
+        ? `<button class="btn btn-sm" onclick="dismissPendingUpload(${jsArg(u.filename)})" title="Dismiss">×</button>`
         : '';
     return `
                     <tr class="row-uploading${errCls}" data-upload="${fnSafe}">
@@ -3110,8 +3128,8 @@ function imageRowHTML(img, includeGroupCell, depth = 0) {
     const rowTitle = health === 'ok' ? '' : ` title="${escapeHtml(health.reason)}"`;
     const checked = selectedImageFilenames.has(img.filename) ? 'checked' : '';
     return `
-                    <tr class="${rowClass}"${rowTitle} onclick="showImagePropertiesModal('${img.filename}')">
-                        <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${checked} onchange="toggleImageSelection('${img.filename}', this.checked)"></td>
+                    <tr class="${rowClass}"${rowTitle} onclick="showImagePropertiesModal(${jsArg(img.filename)})">
+                        <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${checked} onchange="toggleImageSelection(${jsArg(img.filename)}, this.checked)"></td>
                         <td class="col-logo">${distroLogoHTML(img.distro)}</td>
                         <td${namePadStyle}>${img.name}</td>
                         <td><code>${img.filename}</code></td>
@@ -3119,7 +3137,7 @@ function imageRowHTML(img, includeGroupCell, depth = 0) {
                         <td>
                             ${img.extracted ?
                                 (img.distro ? '<span class="badge badge-info">'+(img.distro === 'winpe' ? 'WinPE' : img.distro)+'</span>' : '<span class="badge badge-success">✓ Extracted</span>') :
-                                (img.extraction_error ? '<span class="badge badge-danger" title="'+img.extraction_error+'">Error</span>' : '')
+                                (img.extraction_error ? '<span class="badge badge-danger" title="'+escapeHtml(img.extraction_error)+'">Error</span>' : '')
                             }
                             ${img.smb_install_enabled ? ' <span class="badge badge-warning" title="boot.wim patched to auto-mount SMB share and launch setup.exe">SMB</span>' : ''}
                             ${img.update_available ? ' <span class="badge badge-warning" title="' + escapeHtml(img.update_filename || img.update_url || '') + '">Update available: ' + escapeHtml(img.update_version || 'newer release') + '</span>' : ''}
@@ -3147,7 +3165,7 @@ function imageRowHTML(img, includeGroupCell, depth = 0) {
                                 ''
                             }
                             ${img.extracted && img.boot_method === 'sanboot' ?
-                                ' <button class="btn btn-sm" onclick="setBootMethod(\''+img.filename+'\', \'kernel\')">→ Kernel</button>' :
+                                ' <button class="btn btn-sm" onclick="setBootMethod('+jsArg(img.filename)+', \'kernel\')">→ Kernel</button>' :
                                 ''
                             }
                         </td>
@@ -3927,7 +3945,7 @@ function renderAPIReference(filter) {
             if (e.optional.length) detail += ` Optional: ${e.optional.map(p => `<code>${escapeHtml(p.name)}</code>${p.description ? ' (' + escapeHtml(p.description) + ')' : ''}`).join(', ')}.`;
             html += `<div class="api-row">
                 <div class="api-row-head">
-                    <span class="api-method ${e.method.toLowerCase()}">${e.method}</span>
+                    <span class="api-method ${escapeHtml(e.method.toLowerCase())}">${e.method}</span>
                     <code class="api-path">${escapeHtml(filledPath)}${noAuthBadge}${readOnlyBadge}</code>
                     <span class="api-detail">${detail}</span>
                 </div>
@@ -4040,7 +4058,7 @@ async function loadProfiles() {
                 <td style="font-size:12px;max-width:250px;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(p.default_boot_params || '')}">${params}</td>
                 <td>${typeBadge}</td>
                 <td style="font-size:12px;">${escapeHtml(p.version || '-')}</td>
-                <td>${p.custom ? '<button class="btn btn-danger btn-sm" onclick="deleteProfile(\'' + escapeHtml(p.profile_id) + '\')">Delete</button>' : ''}</td>
+                <td>${p.custom ? '<button class="btn btn-danger btn-sm" onclick="deleteProfile(' + jsArg(p.profile_id) + ')">Delete</button>' : ''}</td>
             </tr>`;
         }
 
@@ -4175,25 +4193,25 @@ async function loadTools() {
             // Right: actions
             html += `<div style="display: flex; gap: 8px; align-items: center;">`;
             if (!tool.downloaded) {
-                html += `<div id="tool-progress-container-${tool.name}">`;
-                html += `<button class="btn btn-primary" id="tool-dl-btn-${tool.name}" onclick="downloadTool('${tool.name}')">Download</button>`;
-                html += `<div id="tool-progress-wrap-${tool.name}" style="display:none; min-width: 250px;">`;
-                html += `<div style="background: var(--border); border-radius: 4px; height: 8px; overflow: hidden; margin-bottom: 4px;"><div id="tool-progress-${tool.name}" style="height: 100%; width: 0%; background: var(--success); border-radius: 4px; transition: width 0.3s;"></div></div>`;
-                html += `<span id="tool-progress-text-${tool.name}" style="font-size: 13px; color: var(--text-secondary);">Starting...</span>`;
+                html += `<div id="tool-progress-container-${escapeHtml(tool.name)}">`;
+                html += `<button class="btn btn-primary" id="tool-dl-btn-${escapeHtml(tool.name)}" onclick="downloadTool(${jsArg(tool.name)})">Download</button>`;
+                html += `<div id="tool-progress-wrap-${escapeHtml(tool.name)}" style="display:none; min-width: 250px;">`;
+                html += `<div style="background: var(--border); border-radius: 4px; height: 8px; overflow: hidden; margin-bottom: 4px;"><div id="tool-progress-${escapeHtml(tool.name)}" style="height: 100%; width: 0%; background: var(--success); border-radius: 4px; transition: width 0.3s;"></div></div>`;
+                html += `<span id="tool-progress-text-${escapeHtml(tool.name)}" style="font-size: 13px; color: var(--text-secondary);">Starting...</span>`;
                 html += `</div></div>`;
             } else {
                 if (tool.enabled) {
-                    html += `<button class="btn btn-warning" onclick="toggleTool('${tool.name}', false)">Disable</button>`;
+                    html += `<button class="btn btn-warning" onclick="toggleTool(${jsArg(tool.name)}, false)">Disable</button>`;
                 } else {
-                    html += `<button class="btn btn-success" onclick="toggleTool('${tool.name}', true)">Enable</button>`;
+                    html += `<button class="btn btn-success" onclick="toggleTool(${jsArg(tool.name)}, true)">Enable</button>`;
                 }
-                html += `<button class="btn btn-danger" onclick="deleteTool('${tool.name}')">Delete Files</button>`;
+                html += `<button class="btn btn-danger" onclick="deleteTool(${jsArg(tool.name)})">Delete Files</button>`;
                 if (tool.update_available && tool.update_url) {
-                    html += `<button class="btn btn-primary" onclick="downloadNewerTool('${tool.name}', '${escapeHtml(tool.update_url)}')">Download newer</button>`;
+                    html += `<button class="btn btn-primary" onclick="downloadNewerTool(${jsArg(tool.name)}, ${jsArg(tool.update_url)})">Download newer</button>`;
                 }
             }
             if (tool.custom) {
-                html += `<button class="btn btn-danger" onclick="deleteCustomTool('${tool.name}')">Remove</button>`;
+                html += `<button class="btn btn-danger" onclick="deleteCustomTool(${jsArg(tool.name)})">Remove</button>`;
             }
             html += `</div></div>`;
 
@@ -4201,8 +4219,8 @@ async function loadTools() {
             const urlId = `tool-url-${tool.name}`;
             const defaultUrl = tool.download_url || '';
             html += `<div style="display: flex; gap: 8px; align-items: center; margin-top: 8px;">`;
-            html += `<input type="text" id="${urlId}" value="${escapeHtml(defaultUrl)}" placeholder="Download URL" style="flex: 1; font-size: 13px; padding: 8px 12px; font-family: monospace;">`;
-            html += `<button class="btn btn-sm" onclick="updateToolURL('${tool.name}', '${urlId}')">Save URL</button>`;
+            html += `<input type="text" id="${escapeHtml(urlId)}" value="${escapeHtml(defaultUrl)}" placeholder="Download URL" style="flex: 1; font-size: 13px; padding: 8px 12px; font-family: monospace;">`;
+            html += `<button class="btn btn-sm" onclick="updateToolURL(${jsArg(tool.name)}, ${jsArg(urlId)})">Save URL</button>`;
             html += `</div>`;
 
             html += `</div>`;
@@ -4473,7 +4491,7 @@ async function loadBootloaders() {
             // Header row
             html += `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">`;
             html += `<div style="display: flex; align-items: center; gap: 12px;">`;
-            html += `<input type="radio" name="active-bootloader-set" value="${escapedName}" ${isActive ? 'checked' : ''} ${isReadOnly() ? 'disabled' : ''} onchange="selectBootloaderSet('${escapedName}')" style="width: auto; accent-color: var(--success); transform: scale(1.3);">`;
+            html += `<input type="radio" name="active-bootloader-set" value="${escapedName}" ${isActive ? 'checked' : ''} ${isReadOnly() ? 'disabled' : ''} onchange="selectBootloaderSet(${jsArg(set.name)})" style="width: auto; accent-color: var(--success); transform: scale(1.3);">`;
             html += `<div>`;
             html += `<strong style="font-size: 16px;">${escapedName}</strong>`;
             if (isActive) html += ` <span class="badge badge-success">Active</span>`;
@@ -4484,8 +4502,8 @@ async function loadBootloaders() {
             // Actions
             html += `<div style="display: flex; gap: 6px;">`;
             if (!isBuiltIn) {
-                html += `<button class="btn btn-sm btn-primary" onclick="showUploadBootloaderFilesModal('${escapedName}')">Upload Files</button>`;
-                html += `<button class="btn btn-sm btn-danger" onclick="deleteBootloaderSet('${escapedName}')">Delete Set</button>`;
+                html += `<button class="btn btn-sm btn-primary" onclick="showUploadBootloaderFilesModal(${jsArg(set.name)})">Upload Files</button>`;
+                html += `<button class="btn btn-sm btn-danger" onclick="deleteBootloaderSet(${jsArg(set.name)})">Delete Set</button>`;
             }
             html += `</div>`;
             html += `</div>`;
@@ -4499,7 +4517,7 @@ async function loadBootloaders() {
                     html += `<div style="display: flex; align-items: center; gap: 10px;">`;
                     html += `<span style="color: var(--text-muted); font-size: 13px;">${formatBytes(file.size)}</span>`;
                     if (!isBuiltIn) {
-                        html += `<button class="btn btn-danger btn-sm" style="padding: 2px 8px; font-size: 11px;" onclick="deleteBootloaderFile('${escapedName}', '${escapeHtml(file.name)}')">✕</button>`;
+                        html += `<button class="btn btn-danger btn-sm" style="padding: 2px 8px; font-size: 11px;" onclick="deleteBootloaderFile(${jsArg(set.name)}, ${jsArg(file.name)})">✕</button>`;
                     }
                     html += `</div>`;
                     html += `</div>`;
@@ -4676,7 +4694,7 @@ async function loadUSBImages() {
                 <td>${escapeHtml(img.name)}</td>
                 <td>${size}</td>
                 <td>${type}</td>
-                <td><button type="button" class="btn btn-sm btn-primary" onclick="downloadUSBImage('${escapeHtml(img.name).replace(/'/g, "\\'")}')">Download</button></td>
+                <td><button type="button" class="btn btn-sm btn-primary" onclick="downloadUSBImage(${jsArg(img.name)})">Download</button></td>
             </tr>`;
         }
         html += '</tbody></table></div>';
@@ -5184,10 +5202,10 @@ function renderUsersTable(users) {
                 <td>${lastLogin}</td>
                 <td>${created}</td>
                 <td>
-                    <button class="btn btn-info btn-sm" onclick='editUser(${JSON.stringify(user)})'>Edit</button>
-                    ${isLocal ? `<button class="btn btn-sm" onclick='showResetPasswordModal(${JSON.stringify(user)})'>Reset Password</button>` : ''}
-                    ${isLocal && user.totp_enabled ? `<button class="btn btn-sm" onclick="resetUserTOTP(${user.id}, '${escapeHtml(user.username).replace(/'/g, "\\'")}')">Reset 2FA</button>` : ''}
-                    ${user.username !== 'admin' ? `<button class="btn btn-danger btn-sm" onclick="deleteUser('${user.username}')">Delete</button>` : ''}
+                    <button class="btn btn-info btn-sm" onclick="editUser(${jsArg(user)})">Edit</button>
+                    ${isLocal ? `<button class="btn btn-sm" onclick="showResetPasswordModal(${jsArg(user)})">Reset Password</button>` : ''}
+                    ${isLocal && user.totp_enabled ? `<button class="btn btn-sm" onclick="resetUserTOTP(${user.id}, ${jsArg(user.username)})">Reset 2FA</button>` : ''}
+                    ${user.username !== 'admin' ? `<button class="btn btn-danger btn-sm" onclick="deleteUser(${jsArg(user.username)})">Delete</button>` : ''}
                 </td>
             </tr>
         `;
@@ -5473,7 +5491,7 @@ function renderGetImagesList(filter) {
                 <select class="get-iso-mirror-sel" data-row="${escapeHtml(rowKey)}" data-path="${escapeHtml(r.path)}" onchange="updateGetISORowURL(this)">${mirrorOpts}</select>
                 <input type="text" id="get-iso-url-${escapeHtml(rowKey)}" class="get-iso-url" value="${escapeHtml(defaultURL)}">
                 <div id="get-iso-actions-${escapeHtml(rowKey)}" class="get-iso-actions">
-                    <button type="button" class="btn btn-sm" onclick="downloadFromGetISO('${escapeHtml(rowKey)}', '${escapeHtml(distro.name)}', '${escapeHtml(r.label)}', '${escapeHtml(distro.id)}', '${escapeHtml(r.sha256 || '')}', '${escapeHtml(r.checksum_path || '')}')">
+                    <button type="button" class="btn btn-sm" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distro.name)}, ${jsArg(r.label)}, ${jsArg(distro.id)}, ${jsArg(r.sha256 || '')}, ${jsArg(r.checksum_path || '')})">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                         Download
                     </button>
@@ -5495,10 +5513,6 @@ function updateGetISORowURL(select) {
 }
 
 const getISOActiveDownloads = new Map();
-
-function jsAttrEscape(s) {
-    return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-}
 
 async function downloadFromGetISO(rowKey, distroName, releaseLabel, catalogueId, sha256, checksumPath) {
     const input = document.getElementById('get-iso-url-' + rowKey);
@@ -5602,7 +5616,7 @@ function renderGetISOError(rowKey, errorMsg, distroName, releaseLabel) {
     el.innerHTML = `
         <div class="get-iso-progress">
             <span class="get-iso-status-text" style="color: var(--danger);" title="${escapeHtml(errorMsg)}">✗ ${escapeHtml(short)}</span>
-            <button type="button" class="btn btn-sm" onclick="downloadFromGetISO('${jsAttrEscape(rowKey)}', '${jsAttrEscape(distroName)}', '${jsAttrEscape(releaseLabel)}')">Retry</button>
+            <button type="button" class="btn btn-sm" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distroName)}, ${jsArg(releaseLabel)})">Retry</button>
         </div>`;
 }
 
@@ -5612,7 +5626,7 @@ function renderGetISOComplete(rowKey, distroName, releaseLabel, verified) {
     el.innerHTML = `
         <div class="get-iso-progress">
             <span class="get-iso-status-text" style="color: var(--success);" title="${verified ? 'SHA-256 matched the published checksum' : 'No published checksum was found, so the file was not verified'}">✓ Downloaded${verified ? ' and verified' : ' (unverified)'}</span>
-            <button type="button" class="btn btn-sm" onclick="downloadFromGetISO('${jsAttrEscape(rowKey)}', '${jsAttrEscape(distroName)}', '${jsAttrEscape(releaseLabel)}')">Again</button>
+            <button type="button" class="btn btn-sm" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distroName)}, ${jsArg(releaseLabel)})">Again</button>
         </div>`;
 }
 
@@ -5829,9 +5843,9 @@ function renderPublicFilesTable(files) {
                         <td>${formatBytes(file.size)}</td>
                         <td>${file.download_count || 0}</td>
                         <td>
-                            <button class="btn btn-sm" onclick="copyFileDownloadURL('${escapeHtml(file.filename)}')">📋 Copy URL</button>
+                            <button class="btn btn-sm" onclick="copyFileDownloadURL(${jsArg(file.filename)})">📋 Copy URL</button>
                             <button class="btn btn-info btn-sm" onclick="showEditFileModal(${file.id})">Edit</button>
-                            <button class="btn btn-danger btn-sm" onclick="deleteFile(${file.id}, '${escapeHtml(file.filename)}')">Delete</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteFile(${file.id}, ${jsArg(file.filename)})">Delete</button>
                         </td>
                     </tr>
                 `).join('')}
@@ -5937,9 +5951,9 @@ function renderImageFilesTable(files, imageId, imageName) {
                         <td>${formatBytes(file.size)}</td>
                         <td>${file.download_count || 0}</td>
                         <td>
-                            <button class="btn btn-sm" onclick="copyFileDownloadURL('${escapeHtml(file.filename)}')">📋 Copy URL</button>
+                            <button class="btn btn-sm" onclick="copyFileDownloadURL(${jsArg(file.filename)})">📋 Copy URL</button>
                             <button class="btn btn-info btn-sm" onclick="showEditFileModal(${file.id})">Edit</button>
-                            <button class="btn btn-danger btn-sm" onclick="deleteFile(${file.id}, '${escapeHtml(file.filename)}')">Delete</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteFile(${file.id}, ${jsArg(file.filename)})">Delete</button>
                         </td>
                     </tr>
                 `).join('')}
@@ -6457,7 +6471,7 @@ async function showImagePropertiesModal(filename, opts) {
         if (profData.success && profData.data) {
             for (const p of profData.data) {
                 const selected = img.distro === p.profile_id ? 'selected' : '';
-                distroSelect.innerHTML += `<option value="${p.profile_id}" ${selected}>${p.display_name}</option>`;
+                distroSelect.innerHTML += `<option value="${escapeHtml(p.profile_id)}" ${selected}>${p.display_name}</option>`;
             }
         }
     } catch (e) {}
@@ -6780,11 +6794,11 @@ function renderFileBrowser(files, filename) {
         <div style="background: var(--bg-primary); padding: 15px; border-radius: 6px; margin-bottom: 15px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                 <div style="font-family: monospace; color: var(--accent);">📁 /isos/${escapeHtml(filename)}</div>
-                <button class="btn btn-danger btn-sm" onclick="deleteImageFile('${escapeHtml(filename)}', '${escapeHtml(baseDir)}', '${escapeHtml(filename)}', false, true)" style="padding: 4px 10px; font-size: 12px;">Delete ISO</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteImageFile(${jsArg(filename)}, ${jsArg(baseDir)}, ${jsArg(filename)}, false, true)" style="padding: 4px 10px; font-size: 12px;">Delete ISO</button>
             </div>
             <div style="display: flex; align-items: center; justify-content: space-between;">
                 <div style="font-family: monospace; color: ${hasFiles ? '#38bdf8' : '#64748b'};">📁 /boot/${escapeHtml(baseDir)}/ ${hasFiles ? '' : '<span style="color: var(--text-secondary); font-size: 11px;">(not extracted)</span>'}</div>
-                ${hasFiles ? '<button class="btn btn-danger btn-sm" onclick="deleteImageFile(\'' + escapeHtml(filename) + '\', \'' + escapeHtml(baseDir) + '\', \'\', true, false)" style="padding: 4px 10px; font-size: 12px;">Delete Boot Folder</button>' : ''}
+                ${hasFiles ? '<button class="btn btn-danger btn-sm" onclick="deleteImageFile(' + jsArg(filename) + ', ' + jsArg(baseDir) + ', \'\', true, false)" style="padding: 4px 10px; font-size: 12px;">Delete Boot Folder</button>' : ''}
             </div>
         </div>
     `;
@@ -7150,8 +7164,8 @@ function renderFSTree(node, filename, level = 0, showDelete = false) {
                         ${sizeStr ? `<span style="color: var(--text-secondary); font-size: 11px;">${sizeStr}</span>` : ''}
                     </div>
                     <div style="display: flex; gap: 6px; flex-shrink: 0;">
-                        <a href="${downloadUrl}" class="btn btn-primary btn-sm" download style="padding: 3px 10px; font-size: 11px; white-space: nowrap; text-decoration: none;">Download</a>
-                        ${showDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteFileByPath('${escapeHtml(entry.fullPath)}')" style="padding: 3px 10px; font-size: 11px;">Delete</button>` : ''}
+                        <a href="${escapeHtml(downloadUrl)}" class="btn btn-primary btn-sm" download style="padding: 3px 10px; font-size: 11px; white-space: nowrap; text-decoration: none;">Download</a>
+                        ${showDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteFileByPath(${jsArg(entry.fullPath)})" style="padding: 3px 10px; font-size: 11px;">Delete</button>` : ''}
                     </div>
                 </div>
             `;
@@ -7723,18 +7737,18 @@ async function showEditClientGroupModal(id) {
         if (!images || images.length === 0) await loadImages();
         const allowedSel = document.getElementById('cg-allowed-images');
         const groupAllowed = new Set(g.allowed_images || []);
-        allowedSel.innerHTML = images.map(img => `<option value="${img.filename}" ${groupAllowed.has(img.filename) ? 'selected' : ''}>${escapeHtml(img.name)}</option>`).join('');
+        allowedSel.innerHTML = images.map(img => `<option value="${escapeHtml(img.filename)}" ${groupAllowed.has(img.filename) ? 'selected' : ''}>${escapeHtml(img.name)}</option>`).join('');
 
         if (!clients || clients.length === 0) await loadClients();
         const membersSel = document.getElementById('cg-members');
         const memberMACs = new Set((g.clients || []).map(c => c.mac_address));
         membersSel.innerHTML = clients.map(c => {
             const label = `${c.mac_address}${c.name ? ' — ' + escapeHtml(c.name) : ''}`;
-            return `<option value="${c.mac_address}" ${memberMACs.has(c.mac_address) ? 'selected' : ''}>${label}</option>`;
+            return `<option value="${escapeHtml(c.mac_address)}" ${memberMACs.has(c.mac_address) ? 'selected' : ''}>${label}</option>`;
         }).join('');
 
         const bulkImgSel = document.getElementById('cg-bulk-nextboot-image');
-        bulkImgSel.innerHTML = '<option value="">(clear)</option>' + images.map(img => `<option value="${img.filename}">${escapeHtml(img.name)}</option>`).join('');
+        bulkImgSel.innerHTML = '<option value="">(clear)</option>' + images.map(img => `<option value="${escapeHtml(img.filename)}">${escapeHtml(img.name)}</option>`).join('');
 
         await loadGroupSchedules(g.id);
         updateScheduleActionHint();
@@ -7852,13 +7866,12 @@ function renderAutoInstallFilesTable() {
         const group = byDistro[d];
         body += `<tr class="tr-group"><td colspan="${colspan}" style="background: var(--bg-tertiary); user-select: none;"><strong style="color: var(--text-primary);">${escapeHtml(d)}</strong><span style="color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px;">${group.length} ${group.length === 1 ? 'file' : 'files'}</span></td></tr>`;
         for (const f of group) {
-            const distroAttr = escapeHtml(f.distro);
             const filenameAttr = escapeHtml(f.filename);
-            body += `<tr class="row-clickable" onclick="showAutoInstallFileEditor({distro:'${distroAttr}',filename:'${filenameAttr}'})">`;
+            body += `<tr class="row-clickable" onclick="showAutoInstallFileEditor({distro:${jsArg(f.distro)},filename:${jsArg(f.filename)}})">`;
             body += `<td><code>${filenameAttr}</code></td>`;
             body += `<td><span class="badge badge-info">${escapeHtml(f.type)}</span></td>`;
             body += `<td>${formatBytes(f.size)}</td>`;
-            body += `<td onclick="event.stopPropagation()"><button class="btn btn-sm" onclick="downloadAutoInstallFile('${distroAttr}','${filenameAttr}')" title="Download">⬇ Download</button></td>`;
+            body += `<td onclick="event.stopPropagation()"><button class="btn btn-sm" onclick="downloadAutoInstallFile(${jsArg(f.distro)},${jsArg(f.filename)})" title="Download">⬇ Download</button></td>`;
             body += `</tr>`;
         }
     }
@@ -8792,9 +8805,9 @@ function renderClusterNodesTable() {
                         <td>${n.install_disk ? '<code>' + escapeHtml(n.install_disk) + '</code>' : '<span style="color: var(--text-secondary);">Default</span>'}</td>
                         <td>${n.approved_at ? new Date(n.approved_at).toLocaleString() : '-'}</td>
                         <td>
-                            <button class="btn btn-sm" onclick="reinstallNode('${n.mac_address}')">Reinstall</button>
-                            ${n.enrollment_state === 'installing' ? '<button class="btn btn-primary btn-sm" onclick="markNodeInstalled(\'' + n.mac_address + '\')">Mark Installed</button>' : ''}
-                            <button class="btn btn-danger btn-sm" onclick="unassignNode('${n.mac_address}')">Remove from cluster</button>
+                            <button class="btn btn-sm" onclick="reinstallNode(${jsArg(n.mac_address)})">Reinstall</button>
+                            ${n.enrollment_state === 'installing' ? '<button class="btn btn-primary btn-sm" onclick="markNodeInstalled(' + jsArg(n.mac_address) + ')">Mark Installed</button>' : ''}
+                            <button class="btn btn-danger btn-sm" onclick="unassignNode(${jsArg(n.mac_address)})">Remove from cluster</button>
                         </td>
                     </tr>`).join('');
     container.innerHTML = `
@@ -8986,7 +8999,7 @@ function renderAuditTable() {
                         <td style="white-space: nowrap;">${new Date(e.created_at).toLocaleString()}</td>
                         <td>${escapeHtml(e.username)}</td>
                         <td>${escapeHtml(e.summary || '')}</td>
-                        <td><span class="api-method ${e.method.toLowerCase()}">${e.method}</span></td>
+                        <td><span class="api-method ${escapeHtml(e.method.toLowerCase())}">${e.method}</span></td>
                         <td><code>${escapeHtml(e.path)}${e.query ? '?' + escapeHtml(e.query) : ''}</code></td>
                         <td>${auditStatusBadge(e.status)}</td>
                         <td>${escapeHtml(e.remote_ip || '-')}</td>
@@ -9252,7 +9265,7 @@ function renderAPITokensTable() {
             <td>${tok.last_used_at ? new Date(tok.last_used_at).toLocaleString() : 'Never'}</td>
             <td>${tok.expires_at ? new Date(tok.expires_at).toLocaleDateString() : 'Never'}</td>
             <td>${status}</td>
-            <td>${tok.revoked ? '' : `<button class="btn btn-danger btn-sm" onclick="revokeAPIToken(${tok.id}, '${escapeHtml(tok.name).replace(/'/g, "\\'")}')">Revoke</button>`}</td>
+            <td>${tok.revoked ? '' : `<button class="btn btn-danger btn-sm" onclick="revokeAPIToken(${tok.id}, ${jsArg(tok.name)})">Revoke</button>`}</td>
         </tr>`;
     }).join('');
     container.innerHTML = `<div class="table-scroll"><table>
@@ -9518,7 +9531,7 @@ function renderDiskImages() {
                         <td style="white-space: nowrap;">
                             ${img.state === 'ready' ? `<button class="btn btn-sm btn-primary" onclick="showDeployDiskModal({ imageId: ${img.id} })">Deploy</button>` : ''}
                             <button class="btn btn-sm admin-only" onclick="editDiskImageDescription(${img.id})">Edit</button>
-                            <button class="btn btn-sm btn-danger admin-only" onclick="deleteDiskImage(${img.id}, '${jsAttrEscape(img.name)}')">Delete</button>
+                            <button class="btn btn-sm btn-danger admin-only" onclick="deleteDiskImage(${img.id}, ${jsArg(img.name)})">Delete</button>
                         </td>
                     </tr>`).join('')}
             </tbody>
