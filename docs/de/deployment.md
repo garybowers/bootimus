@@ -275,6 +275,25 @@ sudo journalctl -u bootimus -f
 └── .admin_password                 # Erzeugtes Admin-Passwort
 ```
 
+### Getrennte Verzeichnisse für ISOs und Bootloader
+
+Standardmäßig liegen die ISO-Images und die eigenen Bootloader-Sets in `isos/` und `bootloaders/` innerhalb des Daten-Verzeichnisses. Beide lassen sich an einen anderen Ort legen, zum Beispiel um ISOs auf einem größeren Volume zu halten:
+
+| Einstellung | Flag | Umgebungsvariable | Standard |
+|---------|------|----------------------|---------|
+| `iso_dir` | `--iso-dir` | `BOOTIMUS_ISO_DIR` | `<data_dir>/isos` |
+| `bootloaders_dir` | `--bootloaders-dir` | `BOOTIMUS_BOOTLOADERS_DIR` | `<data_dir>/bootloaders` |
+
+```bash
+bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
+```
+
+- Bootimus legt die Verzeichnisse an, falls sie fehlen. Vorhandene Dateien werden nicht verschoben: Um eine Installation umzuziehen, stoppe Bootimus, verschiebe den Inhalt des Verzeichnisses und starte es mit der neuen Einstellung.
+- Die NFS-, NBD- und SMB-Dienste sowie die URLs `/isos/` und `/boot/` liefern alle aus dem konfigurierten ISO-Verzeichnis aus. Die URLs selbst ändern sich nicht.
+- Das ISO-Verzeichnis darf weder das Daten-Verzeichnis sein noch es enthalten, und die beiden Verzeichnisse dürfen nicht identisch sein oder ineinander liegen. Mit einem solchen Layout verweigert Bootimus den Start.
+- Backups lassen das ISO-Verzeichnis aus, egal wo es liegt. Bootloader-Sets werden im Archiv immer als `bootloaders/` gespeichert und in das konfigurierte Bootloader-Verzeichnis wiederhergestellt.
+- In Docker das zusätzliche Volume einhängen und die Umgebungsvariable setzen, zum Beispiel `-v /mnt/images:/images -e BOOTIMUS_ISO_DIR=/images`.
+
 ### Plattenplatz-Bedarf
 
 - **ISOs**: 1-10 GB pro ISO
@@ -525,6 +544,8 @@ tftp_port: 69
 http_port: 8080
 admin_port: 8081
 data_dir: ./data          # Basis-Daten-Verzeichnis
+iso_dir: ""                # ISO-Images und extrahierte Boot-Dateien (Standard: <data_dir>/isos)
+bootloaders_dir: ""        # Eigene Bootloader-Sets (Standard: <data_dir>/bootloaders)
 server_addr: ""           # Wird auto-erkannt, wenn leer
 bind_interface: ""        # Bindet alle Listener an eine Netzwerkkarte, z. B. eth0 (nur Linux; alle Schnittstellen, wenn leer)
 
@@ -548,6 +569,8 @@ export BOOTIMUS_HTTP_PORT=8080
 export BOOTIMUS_ADMIN_PORT=8081
 export BOOTIMUS_ADMIN_TLS_ENABLED=true          # HTTPS-Admin-Oberfläche, selbstsigniert, solange Zertifikat und Key nicht gesetzt sind
 export BOOTIMUS_DATA_DIR=/var/lib/bootimus/data
+export BOOTIMUS_ISO_DIR=/mnt/images
+export BOOTIMUS_BOOTLOADERS_DIR=/var/lib/bootimus/bootloaders
 export BOOTIMUS_SERVER_ADDR=192.168.1.100
 
 # Datenbank-Einstellungen (nur PostgreSQL)

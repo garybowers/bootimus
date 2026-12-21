@@ -253,3 +253,38 @@ func TestDataDirUsageSizesTopLevelEntries(t *testing.T) {
 		t.Fatalf("entries = %+v", usage.Entries)
 	}
 }
+
+func TestDataDirUsageIncludesDirectoriesOutsideTheDataDir(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "images")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "bootloaders"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, "a.iso"), make([]byte, 700), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "bootimus.db"), make([]byte, 20), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	InvalidateUsage()
+	usage, err := DataDirUsage(dir, outside, filepath.Join(dir, "bootloaders"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usage.TotalBytes != 720 {
+		t.Fatalf("total = %d, want 720", usage.TotalBytes)
+	}
+	first := usage.Entries[0]
+	if first.Name != outside || !first.External || first.Bytes != 700 || first.Files != 1 {
+		t.Fatalf("entries = %+v", usage.Entries)
+	}
+	for _, entry := range usage.Entries[1:] {
+		if entry.External {
+			t.Fatalf("a directory inside the data directory was listed as external: %+v", entry)
+		}
+	}
+}

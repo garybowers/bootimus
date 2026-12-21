@@ -25,6 +25,8 @@ const (
 	postgresDatabaseDump = "bootimus.sql"
 )
 
+const BackupBootloadersDir = "bootloaders"
+
 type RestoreSummary struct {
 	Database  string     `json:"database"`
 	FileCount int        `json:"file_count"`
@@ -265,6 +267,10 @@ func ClearRestoreFailure(dataDir string) error {
 }
 
 func ApplyPendingRestore(dataDir string, pg *Config) (*RestoreSummary, error) {
+	return ApplyPendingRestoreWithLayout(dataDir, "", pg)
+}
+
+func ApplyPendingRestoreWithLayout(dataDir, bootloadersDir string, pg *Config) (*RestoreSummary, error) {
 	summary, err := PendingRestore(dataDir)
 	if err != nil {
 		return nil, err
@@ -291,7 +297,7 @@ func ApplyPendingRestore(dataDir string, pg *Config) (*RestoreSummary, error) {
 		return nil, fmt.Errorf("staged backup has unknown database kind %q", summary.Database)
 	}
 
-	if err := copyStagedFiles(staged, dataDir); err != nil {
+	if err := copyStagedFiles(staged, dataDir, bootloadersDir); err != nil {
 		return nil, err
 	}
 	if err := os.RemoveAll(staged); err != nil {
@@ -364,7 +370,19 @@ func applyPostgresRestore(cfg *Config, dumpPath string) error {
 	return nil
 }
 
-func copyStagedFiles(staged, dataDir string) error {
+func restoreTarget(dataDir, bootloadersDir, rel string) string {
+	if bootloadersDir != "" {
+		if rel == BackupBootloadersDir {
+			return bootloadersDir
+		}
+		if inside, ok := strings.CutPrefix(rel, BackupBootloadersDir+string(os.PathSeparator)); ok {
+			return filepath.Join(bootloadersDir, inside)
+		}
+	}
+	return filepath.Join(dataDir, rel)
+}
+
+func copyStagedFiles(staged, dataDir, bootloadersDir string) error {
 	return filepath.Walk(staged, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
@@ -376,7 +394,7 @@ func copyStagedFiles(staged, dataDir string) error {
 		if rel == "." || rel == restoreSummaryFile || rel == sqliteDatabaseFile || rel == postgresDatabaseDump {
 			return nil
 		}
-		target := filepath.Join(dataDir, rel)
+		target := restoreTarget(dataDir, bootloadersDir, rel)
 		if info.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}

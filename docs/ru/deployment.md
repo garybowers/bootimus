@@ -275,6 +275,25 @@ sudo journalctl -u bootimus -f
 └── .admin_password                 # Сгенерированный пароль администратора
 ```
 
+### Отдельные директории для ISO и загрузчиков
+
+По умолчанию ISO-образы и пользовательские наборы загрузчиков лежат в `isos/` и `bootloaders/` внутри data-директории. Любую из них можно разместить в другом месте, например чтобы хранить ISO на более ёмком томе:
+
+| Параметр | Флаг | Переменная окружения | По умолчанию |
+|---------|------|----------------------|---------|
+| `iso_dir` | `--iso-dir` | `BOOTIMUS_ISO_DIR` | `<data_dir>/isos` |
+| `bootloaders_dir` | `--bootloaders-dir` | `BOOTIMUS_BOOTLOADERS_DIR` | `<data_dir>/bootloaders` |
+
+```bash
+bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
+```
+
+- Bootimus создаёт директории, если их нет. Существующие файлы он не переносит: чтобы переместить установку, остановите Bootimus, перенесите содержимое директории и запустите его с новым параметром.
+- Сервисы NFS, NBD и SMB, а также URL `/isos/` и `/boot/` отдают файлы из настроенной ISO-директории. Сами URL не меняются.
+- ISO-директория не должна совпадать с data-директорией или содержать её, а две директории не должны совпадать или находиться одна внутри другой. С такой раскладкой Bootimus откажется запускаться.
+- Бэкапы не включают ISO-директорию, где бы она ни находилась. Наборы загрузчиков всегда сохраняются в архиве как `bootloaders/` и восстанавливаются в настроенную директорию загрузчиков.
+- В Docker подключите дополнительный том и задайте переменную окружения, например `-v /mnt/images:/images -e BOOTIMUS_ISO_DIR=/images`.
+
 ### Требования к дисковому пространству
 
 - **ISO**: 1–10 ГБ на ISO
@@ -525,6 +544,8 @@ tftp_port: 69
 http_port: 8080
 admin_port: 8081
 data_dir: ./data          # Базовая data-директория
+iso_dir: ""                # ISO-образы и извлечённые загрузочные файлы (по умолчанию <data_dir>/isos)
+bootloaders_dir: ""        # Пользовательские наборы загрузчиков (по умолчанию <data_dir>/bootloaders)
 server_addr: ""           # Авто-определение, если не задано
 bind_interface: ""        # Привязывает все слушатели к одному сетевому интерфейсу, напр. eth0 (только Linux; все интерфейсы, если не задано)
 
@@ -548,6 +569,8 @@ export BOOTIMUS_HTTP_PORT=8080
 export BOOTIMUS_ADMIN_PORT=8081
 export BOOTIMUS_ADMIN_TLS_ENABLED=true          # HTTPS admin interface, self-signed unless cert and key are set
 export BOOTIMUS_DATA_DIR=/var/lib/bootimus/data
+export BOOTIMUS_ISO_DIR=/mnt/images
+export BOOTIMUS_BOOTLOADERS_DIR=/var/lib/bootimus/bootloaders
 export BOOTIMUS_SERVER_ADDR=192.168.1.100
 
 # Настройки базы (только для PostgreSQL)

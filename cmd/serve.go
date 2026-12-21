@@ -61,8 +61,11 @@ func runServe(cmd *cobra.Command, args []string) {
 
 	dataDir := viper.GetString("data_dir")
 
-	isoDir := dataDir + "/isos"
-	bootloadersDir := dataDir + "/bootloaders"
+	isoDir := resolveISODir()
+	bootloadersDir := resolveBootloadersDir()
+	if err := validateDirLayout(dataDir, isoDir, bootloadersDir); err != nil {
+		log.Fatalf("Invalid directory configuration: %v", err)
+	}
 
 	for _, dir := range []string{dataDir, isoDir, bootloadersDir} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -106,7 +109,7 @@ func runServe(cmd *cobra.Command, args []string) {
 		}
 	}
 
-	applyPendingRestore(dataDir, dbCfg)
+	applyPendingRestore(dataDir, bootloadersDir, dbCfg)
 
 	if pgHost != "" {
 		log.Printf("Connecting to PostgreSQL database at %s:%d...", pgHost, viper.GetInt("db.port"))
@@ -304,8 +307,8 @@ func splitList(value string) []string {
 	return out
 }
 
-func applyPendingRestore(dataDir string, dbCfg *storage.Config) {
-	summary, err := storage.ApplyPendingRestore(dataDir, dbCfg)
+func applyPendingRestore(dataDir, bootloadersDir string, dbCfg *storage.Config) {
+	summary, err := storage.ApplyPendingRestoreWithLayout(dataDir, bootloadersDir, dbCfg)
 	if errors.Is(err, storage.ErrNoPendingRestore) {
 		return
 	}

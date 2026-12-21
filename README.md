@@ -185,7 +185,7 @@ You can add your own PXE-bootable tools via the **"+ Add Custom Tool"** button i
 
 Bootimus ships with embedded iPXE bootloaders for UEFI (x86_64, ARM64) and Legacy BIOS. You can also use custom bootloader sets:
 
-1. Create a subfolder in `{data-dir}/bootloaders/` (e.g. `ipxe-custom/`)
+1. Create a subfolder in `{data-dir}/bootloaders/` (e.g. `ipxe-custom/`), or in the directory set with `--bootloaders-dir`
 2. Place your custom bootloader files in it
 3. Select the set from the **Bootloaders** section in the admin UI
 
