@@ -1,12 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { expect, loginAsAdmin, openTab, randomMAC, test, uniqueSuffix } from './helpers';
-
-const script = resolve(__dirname, '../../web/static/app.js');
-const markup = readFileSync(resolve(__dirname, '../../web/static/index.html'), 'utf8')
-  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
-  .replace(/<link\b[^>]*>/g, '');
+import { createClientViaUI, expect, loginAsAdmin, openTab, randomMAC, test, uniqueSuffix } from './helpers';
 
 const payloads = [
   'quote" data-xss="1',
@@ -17,9 +11,8 @@ const payloads = [
 const combined = payloads.join(' ');
 
 async function loadApp(page: Page) {
-  await page.route('http://bootimus.test/', route => route.fulfill({ contentType: 'text/html', body: markup }));
-  await page.goto('http://bootimus.test/');
-  await page.addScriptTag({ path: script });
+  await page.goto('/');
+  await expect(page.locator('#login-form')).toBeVisible();
 }
 
 async function api(page: Page, method: string, path: string, body?: unknown) {
@@ -136,7 +129,7 @@ test('users with markup and quotes in their names can be edited and deleted', as
   const suffix = uniqueSuffix();
   const usernames = payloads.map(payload => `${suffix} ${payload}`);
   for (const username of usernames) {
-    await api(page, 'POST', 'users', { username, password: `pw-${uniqueSuffix()}-${uniqueSuffix()}`, is_admin: false, enabled: true });
+    await api(page, 'POST', 'users', { username, password: randomBytes(18).toString('base64url'), is_admin: false, enabled: true });
   }
   await reloadApp(page);
   await openTab(page, 'users');
@@ -213,7 +206,7 @@ test('client and image names with markup and quotes render as text', async ({ pa
   await page.locator('#upload-form button[type="submit"]').click();
   expect((await upload).ok()).toBeTruthy();
   await api(page, 'PUT', `images?filename=${filename}`, { name: imageName });
-  await api(page, 'POST', 'clients', { mac_address: mac, name: clientName });
+  await createClientViaUI(page, mac, clientName);
 
   await reloadApp(page);
   await openTab(page, 'images');
