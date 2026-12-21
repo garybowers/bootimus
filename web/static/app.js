@@ -609,10 +609,10 @@ function renderActiveSessions(sessions) {
             <div class="session-item">
                 <div class="session-header">
                     <div>
-                        <div class="session-ip">${session.ip}</div>
-                        <div class="session-filename">${session.filename}</div>
+                        <div class="session-ip">${escapeHtml(session.ip)}</div>
+                        <div class="session-filename">${escapeHtml(session.filename)}</div>
                     </div>
-                    <div class="session-activity">${session.activity}</div>
+                    <div class="session-activity">${escapeHtml(session.activity)}</div>
                 </div>
                 <div class="progress-bar">
                     <div class="progress-fill" style="width: ${progress}%"></div>
@@ -1311,12 +1311,12 @@ function renderServerInfo(info) {
         const color = resColor(pct);
         return `
         <div class="res-card">
-            <span class="res-label">${label}</span>
+            <span class="res-label">${escapeHtml(label)}</span>
             <div class="res-gauge">
                 ${ringGauge(pct, color)}
                 <div class="res-gauge-text" style="color: ${color}">${pct.toFixed(1)}%</div>
             </div>
-            <span class="res-detail">${detail}</span>
+            <span class="res-detail">${escapeHtml(detail)}</span>
         </div>`;
     }
 
@@ -1329,13 +1329,13 @@ function renderServerInfo(info) {
     // Build running status grid cells
     let statusCards = '';
     if (info.version) {
-        statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.version')}</span><span class="rs-value">${info.version}</span></div>`;
+        statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.version')}</span><span class="rs-value">${escapeHtml(info.version)}</span></div>`;
     }
     if (sysStats.uptime) {
-        statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.uptime')}</span><span class="rs-value" style="color: var(--accent)">${sysStats.uptime}</span></div>`;
+        statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.uptime')}</span><span class="rs-value" style="color: var(--accent)">${escapeHtml(sysStats.uptime)}</span></div>`;
     }
     if (info.configuration && info.configuration.runtime_mode) {
-        statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.runtime_mode')}</span><span class="rs-value"><span class="badge ${info.configuration.runtime_mode === 'Docker' ? 'badge-info' : 'badge-success'}">${info.configuration.runtime_mode}</span></span></div>`;
+        statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.runtime_mode')}</span><span class="rs-value"><span class="badge ${info.configuration.runtime_mode === 'Docker' ? 'badge-info' : 'badge-success'}">${escapeHtml(info.configuration.runtime_mode)}</span></span></div>`;
     }
     if (info.configuration && info.configuration.windows_smb) {
         const smb = info.configuration.windows_smb;
@@ -1347,8 +1347,8 @@ function renderServerInfo(info) {
     }
     if (sysStats.host) {
         const os = sysStats.host.platform ? `${sysStats.host.platform} ${sysStats.host.platform_version || ''}`.trim() : (sysStats.host.os || '');
-        if (os) statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.os')}</span><span class="rs-value">${os}</span></div>`;
-        if (sysStats.host.architecture) statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.arch')}</span><span class="rs-value">${sysStats.host.architecture}</span></div>`;
+        if (os) statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.os')}</span><span class="rs-value">${escapeHtml(os)}</span></div>`;
+        if (sysStats.host.architecture) statusCards += `<div class="rs-metric"><span class="rs-label">${t('server.field.arch')}</span><span class="rs-value">${escapeHtml(sysStats.host.architecture)}</span></div>`;
     }
 
     // Build resource cards: ring gauge per metric
@@ -1393,15 +1393,15 @@ function renderServerInfo(info) {
     // Build configuration key-value pairs
     const configItems = Object.entries(info.configuration || {}).filter(([key]) => key !== 'runtime_mode').map(([key, value]) => `
         <div class="info-item">
-            <span class="info-label">${configLabel(key)}</span>
-            <span class="info-value">${value || '<em style="color:var(--text-muted)">-</em>'}</span>
+            <span class="info-label">${escapeHtml(configLabel(key))}</span>
+            <span class="info-value">${value ? escapeHtml(value) : '<em style="color:var(--text-muted)">-</em>'}</span>
         </div>
     `).join('');
 
     // Build environment variable items
     const envEntries = Object.entries(info.environment || {}).filter(([, v]) => v);
     const envItems = envEntries.length > 0
-        ? envEntries.map(([key, value]) => `<div class="info-item"><span class="info-label">${key}</span><span class="info-value">${value}</span></div>`).join('')
+        ? envEntries.map(([key, value]) => `<div class="info-item"><span class="info-label">${escapeHtml(key)}</span><span class="info-value">${escapeHtml(value)}</span></div>`).join('')
         : `<p style="color: var(--text-muted); padding: 16px 0; font-size: 13px;">${t('server.env.empty')}</p>`;
 
     container.innerHTML = `
@@ -1651,8 +1651,8 @@ function clientRowHTML(client, includeGroupCell) {
     return `
                     <tr class="row-clickable" onclick="showClientDetail(${jsArg(client.mac_address)})">
                         <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${selectedClientMacs.has(client.mac_address) ? 'checked' : ''} onchange="toggleClientSelection(${jsArg(client.mac_address)}, this.checked)"></td>
-                        <td><code>${client.mac_address}</code></td>
-                        <td>${client.name || '-'}${client.enrollment_state ? ' ' + enrollmentStateBadge(client.enrollment_state) : ''}${deploymentProfileBadge(client)}</td>
+                        <td><code>${escapeHtml(client.mac_address)}</code></td>
+                        <td>${escapeHtml(client.name || '-')}${client.enrollment_state ? ' ' + enrollmentStateBadge(client.enrollment_state) : ''}${deploymentProfileBadge(client)}</td>
                         <td>
                             <span class="badge ${client.static ? 'badge-success' : 'badge-info'}">
                                 ${client.static ? 'Static' : 'Discovered'}
@@ -1985,7 +1985,7 @@ function renderClientDetailProvisioning(client) {
     const rows = [
         ['Client group', kvText(clientGroupName(client), 'None')],
         ['Next boot', client.next_boot_image ? escapeHtml(nextBootLabel(client.next_boot_image)) : kvText('', 'None pending')],
-        ['Install state', client.install_state ? `${(INSTALL_STATE_LABELS[client.install_state] || [client.install_state])[0]}${client.install_image ? ' · ' + escapeHtml(client.install_image) : ''}` : kvText('', 'No unattended install recorded')],
+        ['Install state', client.install_state ? `${escapeHtml((INSTALL_STATE_LABELS[client.install_state] || [client.install_state])[0])}${client.install_image ? ' · ' + escapeHtml(client.install_image) : ''}` : kvText('', 'No unattended install recorded')],
     ];
     if (client.cluster_id || client.cluster_role) {
         rows.push(['Kubernetes', `${escapeHtml(client.cluster && client.cluster.name ? client.cluster.name : '#' + client.cluster_id)}${client.cluster_role ? ' · ' + escapeHtml(client.cluster_role) : ''}`]);
@@ -2386,7 +2386,7 @@ async function editClient(mac) {
 
             select.innerHTML = images.map(img => {
                 const isSelected = allowedImages.includes(img.filename);
-                return `<option value="${escapeHtml(img.filename)}" ${isSelected ? 'selected' : ''}>${img.name}</option>`;
+                return `<option value="${escapeHtml(img.filename)}" ${isSelected ? 'selected' : ''}>${escapeHtml(img.name)}</option>`;
             }).join('');
 
             showModal('edit-client-modal');
@@ -2602,7 +2602,7 @@ async function showNextBoot(mac) {
     const select = document.getElementById('next-boot-image-select');
     await loadSANTargets(true);
     select.innerHTML = images.map(img =>
-        `<option value="${escapeHtml(img.filename)}">${img.name}</option>`
+        `<option value="${escapeHtml(img.filename)}">${escapeHtml(img.name)}</option>`
     ).join('') + sanTargets.map(t =>
         `<option value="san:${t.id}">Boot from SAN: ${escapeHtml(t.name)}</option>`
     ).join('');
@@ -3131,12 +3131,12 @@ function imageRowHTML(img, includeGroupCell, depth = 0) {
                     <tr class="${rowClass}"${rowTitle} onclick="showImagePropertiesModal(${jsArg(img.filename)})">
                         <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${checked} onchange="toggleImageSelection(${jsArg(img.filename)}, this.checked)"></td>
                         <td class="col-logo">${distroLogoHTML(img.distro)}</td>
-                        <td${namePadStyle}>${img.name}</td>
-                        <td><code>${img.filename}</code></td>
+                        <td${namePadStyle}>${escapeHtml(img.name)}</td>
+                        <td><code>${escapeHtml(img.filename)}</code></td>
                         <td>${formatBytes(img.size)}</td>
                         <td>
                             ${img.extracted ?
-                                (img.distro ? '<span class="badge badge-info">'+(img.distro === 'winpe' ? 'WinPE' : img.distro)+'</span>' : '<span class="badge badge-success">✓ Extracted</span>') :
+                                (img.distro ? '<span class="badge badge-info">'+(img.distro === 'winpe' ? 'WinPE' : escapeHtml(img.distro))+'</span>' : '<span class="badge badge-success">✓ Extracted</span>') :
                                 (img.extraction_error ? '<span class="badge badge-danger" title="'+escapeHtml(img.extraction_error)+'">Error</span>' : '')
                             }
                             ${img.smb_install_enabled ? ' <span class="badge badge-warning" title="boot.wim patched to auto-mount SMB share and launch setup.exe">SMB</span>' : ''}
@@ -3175,7 +3175,7 @@ function imageRowHTML(img, includeGroupCell, depth = 0) {
                                     <div class="progress-bar">
                                         <div class="progress-fill" style="width: ${extractionProgress[img.filename].progress}%"></div>
                                     </div>
-                                    <div class="progress-text">${extractionProgress[img.filename].status}</div>
+                                    <div class="progress-text">${escapeHtml(extractionProgress[img.filename].status)}</div>
                                 </div>
                             ` : (health !== 'ok'
                                 ? '<span style="color: var(--warning-hover); font-weight:500;">⚠ '+escapeHtml(health.reason)+'</span>'
@@ -3643,15 +3643,15 @@ function renderLogsTable(logs) {
                 ${logs.map(log => `
                     <tr>
                         <td>${new Date(log.created_at).toLocaleString()}</td>
-                        <td><code>${log.mac_address}</code></td>
-                        <td>${log.image_name}</td>
-                        <td>${log.ip_address || '-'}</td>
+                        <td><code>${escapeHtml(log.mac_address)}</code></td>
+                        <td>${escapeHtml(log.image_name)}</td>
+                        <td>${escapeHtml(log.ip_address || '-')}</td>
                         <td>
                             <span class="badge ${log.success ? 'badge-success' : 'badge-danger'}">
                                 ${log.success ? 'Success' : 'Failed'}
                             </span>
                         </td>
-                        <td>${log.error_msg || '-'}</td>
+                        <td>${escapeHtml(log.error_msg || '-')}</td>
                     </tr>
                 `).join('')}
             </tbody>
@@ -3945,7 +3945,7 @@ function renderAPIReference(filter) {
             if (e.optional.length) detail += ` Optional: ${e.optional.map(p => `<code>${escapeHtml(p.name)}</code>${p.description ? ' (' + escapeHtml(p.description) + ')' : ''}`).join(', ')}.`;
             html += `<div class="api-row">
                 <div class="api-row-head">
-                    <span class="api-method ${escapeHtml(e.method.toLowerCase())}">${e.method}</span>
+                    <span class="api-method ${escapeHtml(e.method.toLowerCase())}">${escapeHtml(e.method)}</span>
                     <code class="api-path">${escapeHtml(filledPath)}${noAuthBadge}${readOnlyBadge}</code>
                     <span class="api-detail">${detail}</span>
                 </div>
@@ -4032,7 +4032,7 @@ async function loadProfiles() {
         const container = document.getElementById('profiles-list');
 
         if (!data.success) {
-            container.innerHTML = `<p class="alert alert-error">${data.error || 'Failed to load profiles'}</p>`;
+            container.innerHTML = `<p class="alert alert-error">${escapeHtml(data.error || 'Failed to load profiles')}</p>`;
             return;
         }
 
@@ -4046,7 +4046,7 @@ async function loadProfiles() {
 
         for (const p of profilesList) {
             const patterns = (p.filename_patterns || []).join(', ');
-            const params = p.default_boot_params || '<span style="color:var(--text-muted);">none</span>';
+            const params = p.default_boot_params ? escapeHtml(p.default_boot_params) : '<span style="color:var(--text-muted);">none</span>';
             const typeBadge = p.custom ?
                 '<span class="badge badge-warning">Custom</span>' :
                 '<span class="badge badge-info">Built-in</span>';
@@ -4160,7 +4160,7 @@ async function loadTools() {
         const container = document.getElementById('tools-list');
 
         if (!data.success) {
-            container.innerHTML = `<p class="alert alert-error">${data.error || 'Failed to load tools'}</p>`;
+            container.innerHTML = `<p class="alert alert-error">${escapeHtml(data.error || 'Failed to load tools')}</p>`;
             return;
         }
 
@@ -4232,7 +4232,7 @@ async function loadTools() {
             if (!tool.downloaded) resumeToolProgress(tool.name);
         }
     } catch (err) {
-        document.getElementById('tools-list').innerHTML = `<p class="alert alert-error">Failed to load tools: ${err.message}</p>`;
+        document.getElementById('tools-list').innerHTML = `<p class="alert alert-error">Failed to load tools: ${escapeHtml(err.message)}</p>`;
     }
 }
 
@@ -4466,7 +4466,7 @@ async function loadBootloaders() {
         const container = document.getElementById('bootloaders-table');
 
         if (!data.success) {
-            container.innerHTML = `<p class="alert alert-error">${data.error || 'Failed to load bootloaders'}</p>`;
+            container.innerHTML = `<p class="alert alert-error">${escapeHtml(data.error || 'Failed to load bootloaders')}</p>`;
             return;
         }
 
@@ -4532,7 +4532,7 @@ async function loadBootloaders() {
 
         container.innerHTML = html;
     } catch (err) {
-        document.getElementById('bootloaders-table').innerHTML = `<p class="alert alert-error">Failed to load bootloaders: ${err.message}</p>`;
+        document.getElementById('bootloaders-table').innerHTML = `<p class="alert alert-error">Failed to load bootloaders: ${escapeHtml(err.message)}</p>`;
     }
 }
 
@@ -5146,12 +5146,12 @@ function loadUsers() {
                 renderUsersTable();
             } else {
                 document.getElementById('users-table').innerHTML =
-                    `<div class="error">Error loading users: ${data.error}</div>`;
+                    `<div class="error">Error loading users: ${escapeHtml(data.error)}</div>`;
             }
         })
         .catch(error => {
             document.getElementById('users-table').innerHTML =
-                `<div class="error">Error loading users: ${error.message}</div>`;
+                `<div class="error">Error loading users: ${escapeHtml(error.message)}</div>`;
         });
 }
 
@@ -5805,7 +5805,7 @@ async function loadPublicFiles() {
             const publicFiles = (data.data || []).filter(f => f.public);
             renderPublicFilesTable(publicFiles);
         } else {
-            container.innerHTML = `<p class="error">Failed to load files: ${data.error}</p>`;
+            container.innerHTML = `<p class="error">Failed to load files: ${escapeHtml(data.error)}</p>`;
         }
     } catch (err) {
         container.innerHTML = '<p class="error">Failed to load files</p>';
@@ -6471,7 +6471,7 @@ async function showImagePropertiesModal(filename, opts) {
         if (profData.success && profData.data) {
             for (const p of profData.data) {
                 const selected = img.distro === p.profile_id ? 'selected' : '';
-                distroSelect.innerHTML += `<option value="${escapeHtml(p.profile_id)}" ${selected}>${p.display_name}</option>`;
+                distroSelect.innerHTML += `<option value="${escapeHtml(p.profile_id)}" ${selected}>${escapeHtml(p.display_name)}</option>`;
             }
         }
     } catch (e) {}
@@ -7743,7 +7743,7 @@ async function showEditClientGroupModal(id) {
         const membersSel = document.getElementById('cg-members');
         const memberMACs = new Set((g.clients || []).map(c => c.mac_address));
         membersSel.innerHTML = clients.map(c => {
-            const label = `${c.mac_address}${c.name ? ' — ' + escapeHtml(c.name) : ''}`;
+            const label = `${escapeHtml(c.mac_address)}${c.name ? ' — ' + escapeHtml(c.name) : ''}`;
             return `<option value="${escapeHtml(c.mac_address)}" ${memberMACs.has(c.mac_address) ? 'selected' : ''}>${label}</option>`;
         }).join('');
 
@@ -8799,7 +8799,7 @@ function renderClusterNodesTable() {
     }
     const rows = clusterNodes.map(n => `
                     <tr>
-                        <td>${n.name ? escapeHtml(n.name) + '<br>' : ''}<code>${n.mac_address}</code></td>
+                        <td>${n.name ? escapeHtml(n.name) + '<br>' : ''}<code>${escapeHtml(n.mac_address)}</code></td>
                         <td>${n.cluster_role === 'controlplane' ? 'Control Plane' : n.cluster_role === 'worker' ? 'Worker' : '-'}</td>
                         <td>${n.enrollment_state ? enrollmentStateBadge(n.enrollment_state) : '-'}</td>
                         <td>${n.install_disk ? '<code>' + escapeHtml(n.install_disk) + '</code>' : '<span style="color: var(--text-secondary);">Default</span>'}</td>
@@ -8999,7 +8999,7 @@ function renderAuditTable() {
                         <td style="white-space: nowrap;">${new Date(e.created_at).toLocaleString()}</td>
                         <td>${escapeHtml(e.username)}</td>
                         <td>${escapeHtml(e.summary || '')}</td>
-                        <td><span class="api-method ${escapeHtml(e.method.toLowerCase())}">${e.method}</span></td>
+                        <td><span class="api-method ${escapeHtml(e.method.toLowerCase())}">${escapeHtml(e.method)}</span></td>
                         <td><code>${escapeHtml(e.path)}${e.query ? '?' + escapeHtml(e.query) : ''}</code></td>
                         <td>${auditStatusBadge(e.status)}</td>
                         <td>${escapeHtml(e.remote_ip || '-')}</td>
