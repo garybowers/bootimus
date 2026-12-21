@@ -17,6 +17,7 @@ import (
 
 	"bootimus/internal/extractor"
 	"bootimus/internal/models"
+	"bootimus/internal/pathsafe"
 	"bootimus/internal/storage"
 )
 
@@ -119,8 +120,49 @@ func (m *Manager) ToolsDir() string {
 	return filepath.Join(m.dataDir, "tools")
 }
 
-func (m *Manager) ToolDir(name string) string {
-	return filepath.Join(m.ToolsDir(), name)
+var (
+	ErrInvalidName = errors.New("invalid tool name")
+	ErrInvalidPath = errors.New("invalid tool file path")
+)
+
+func ValidName(name string) bool {
+	return pathsafe.Segment(name)
+}
+
+func ValidPath(rel string) bool {
+	_, ok := pathsafe.Local(rel)
+	return ok
+}
+
+func (m *Manager) ToolDir(name string) (string, error) {
+	if !ValidName(name) {
+		return "", fmt.Errorf("%w: %q", ErrInvalidName, name)
+	}
+	return filepath.Join(m.ToolsDir(), name), nil
+}
+
+func (m *Manager) toolFile(name, rel string) (string, error) {
+	toolDir, err := m.ToolDir(name)
+	if err != nil {
+		return "", err
+	}
+	full, ok := pathsafe.Join(toolDir, rel)
+	if !ok {
+		return "", fmt.Errorf("%w: %q", ErrInvalidPath, rel)
+	}
+	return full, nil
+}
+
+func (d ToolDefinition) valid() bool {
+	if !ValidName(d.Name) {
+		return false
+	}
+	for _, rel := range []string{d.KernelPath, d.InitrdPath, d.KernelPathBIOS} {
+		if rel != "" && !ValidPath(rel) {
+			return false
+		}
+	}
+	return true
 }
 
 func GetDefinition(name string) *ToolDefinition {
@@ -183,9 +225,17 @@ func (m *Manager) UpdateFromRemote() (added int, updated int, version string, er
 }
 
 func (m *Manager) applyManifest(mnf toolsManifest) (added int, updated int) {
-	BuiltInTools = mnf.Tools
-
+	definitions := make([]ToolDefinition, 0, len(mnf.Tools))
 	for _, def := range mnf.Tools {
+		if !def.valid() {
+			log.Printf("Tools: Ignoring %q: its name or file paths are not valid", def.Name)
+			continue
+		}
+		definitions = append(definitions, def)
+	}
+	BuiltInTools = definitions
+
+	for _, def := range definitions {
 		existing, err := m.store.GetBootTool(def.Name)
 		if err != nil {
 			tool := &models.BootTool{
@@ -248,11 +298,15 @@ func (m *Manager) IsDownloaded(name string) bool {
 	if kernelPath == "" {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(m.ToolDir(name), kernelPath)); err != nil {
-		return false
-	}
-	if initrdPath != "" {
-		if _, err := os.Stat(filepath.Join(m.ToolDir(name), initrdPath)); err != nil {
+	for _, rel := range []string{kernelPath, initrdPath} {
+		if rel == "" {
+			continue
+		}
+		full, err := m.toolFile(name, rel)
+		if err != nil {
+			return false
+		}
+		if _, err := os.Stat(full); err != nil {
 			return false
 		}
 	}
@@ -262,6 +316,9 @@ func (m *Manager) IsDownloaded(name string) bool {
 var ErrDownloadInProgress = errors.New("download already in progress")
 
 func (m *Manager) Download(name string, progressCh chan<- string) error {
+	if _, err := m.ToolDir(name); err != nil {
+		return err
+	}
 	if err := m.beginDownload(name); err != nil {
 		return err
 	}
@@ -306,7 +363,25 @@ func (m *Manager) download(name string, progressCh chan<- string) error {
 		return fmt.Errorf("no download URL configured for %s", name)
 	}
 
-	toolDir := m.ToolDir(name)
+	toolDir, err := m.ToolDir(name)
+	if err != nil {
+		return err
+	}
+	destName := kernelPath
+	if destName == "" {
+		destName = filepath.Base(downloadURL)
+	}
+	if archiveType == "bin" {
+		if _, err := m.toolFile(name, destName); err != nil {
+			return err
+		}
+	}
+	biosDest := ""
+	if downloadURLBIOS != "" && kernelPathBIOS != "" {
+		if biosDest, err = m.toolFile(name, kernelPathBIOS); err != nil {
+			return err
+		}
+	}
 	if err := os.MkdirAll(toolDir, 0755); err != nil {
 		return fmt.Errorf("failed to create tool directory: %w", err)
 	}
@@ -379,11 +454,11 @@ func (m *Manager) download(name string, progressCh chan<- string) error {
 			return fmt.Errorf("zip extraction failed: %w", err)
 		}
 	case "bin":
-		destName := kernelPath
-		if destName == "" {
-			destName = filepath.Base(downloadURL)
+		destPath, err := m.toolFile(name, destName)
+		if err != nil {
+			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
+			return err
 		}
-		destPath := filepath.Join(toolDir, destName)
 		if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
 			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
 			return fmt.Errorf("failed to create directory: %w", err)
@@ -403,8 +478,7 @@ func (m *Manager) download(name string, progressCh chan<- string) error {
 		return fmt.Errorf("unknown archive type: %s", archiveType)
 	}
 
-	if downloadURLBIOS != "" && kernelPathBIOS != "" {
-		biosDest := filepath.Join(toolDir, kernelPathBIOS)
+	if biosDest != "" {
 		if err := os.MkdirAll(filepath.Dir(biosDest), 0755); err != nil {
 			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
 			return fmt.Errorf("failed to create BIOS directory: %w", err)
@@ -461,13 +535,15 @@ func (m *Manager) fetchToFile(rawURL, destPath string) error {
 }
 
 func (m *Manager) Delete(name string) error {
-	toolDir := m.ToolDir(name)
-	if err := os.RemoveAll(toolDir); err != nil {
+	toolDir, err := m.ToolDir(name)
+	if err != nil {
 		return err
 	}
-
 	tool, err := m.store.GetBootTool(name)
 	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(toolDir); err != nil {
 		return err
 	}
 	tool.Downloaded = false
@@ -505,7 +581,7 @@ func (m *Manager) GetEnabledTools(serverURL string) []EnabledTool {
 			continue
 		}
 
-		if kp == "" {
+		if kp == "" || !ValidName(tool.Name) {
 			continue
 		}
 

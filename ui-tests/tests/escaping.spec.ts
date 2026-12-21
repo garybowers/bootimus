@@ -9,6 +9,11 @@ const payloads = [
   'tag<img src=x onerror=window.__xss=1>&amp;',
 ];
 const combined = payloads.join(' ');
+const toolNamePayloads = [
+  'quote" data-xss="1',
+  "apos');window.__xss=1;('",
+  'tag<img src=x onerror=window.__xss=1>&amp;',
+];
 
 async function loadApp(page: Page) {
   await page.goto('/');
@@ -162,7 +167,7 @@ test('custom tools with markup and quotes in their names keep working controls',
   await loginAsAdmin(page);
   const dialogs = recordDialogs(page);
   const suffix = uniqueSuffix();
-  const tools = payloads.map((payload, index) => ({ name: `${suffix} ${payload}`, displayName: `ui-tool-${suffix}-${index}` }));
+  const tools = toolNamePayloads.map((payload, index) => ({ name: `${suffix} ${payload}`, displayName: `ui-tool-${suffix}-${index}` }));
   for (const tool of tools) {
     await api(page, 'POST', 'tools/custom', { name: tool.name, display_name: tool.displayName, description: combined, version: '1', download_url: 'http://127.0.0.1:9/tool.bin' });
   }

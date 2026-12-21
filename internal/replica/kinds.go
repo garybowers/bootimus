@@ -246,6 +246,10 @@ func (s *Syncer) syncImages(ctx context.Context, run *syncRun) (KindResult, erro
 	seen := map[string]bool{}
 	var notes []string
 	for _, r := range remote {
+		if _, err := safeRelative(r.Filename); err != nil {
+			notes = append(notes, fmt.Sprintf("image skipped: %v", err))
+			continue
+		}
 		seen[r.Filename] = true
 		run.imageIDs[r.ID] = r.Filename
 		var groupID *uint
@@ -315,7 +319,7 @@ func (s *Syncer) syncImages(ctx context.Context, run *syncRun) (KindResult, erro
 		if seen[l.Filename] {
 			continue
 		}
-		if s.cfg.SyncISOs {
+		if _, err := safeRelative(l.Filename); err == nil && s.cfg.SyncISOs {
 			os.Remove(filepath.Join(s.deps.ISODir, filepath.FromSlash(l.Filename)))
 			os.RemoveAll(imageCacheDir(s.deps.ISODir, l.Filename))
 		}
@@ -717,7 +721,10 @@ func (s *Syncer) syncToolFiles(ctx context.Context, name string) error {
 	if err := s.primary.getJSON(ctx, "/api/sync/tool-files?name="+url.QueryEscape(name), &files); err != nil {
 		return err
 	}
-	dir := s.deps.ToolDir(name)
+	dir, err := s.deps.ToolDir(name)
+	if err != nil {
+		return err
+	}
 	for _, f := range files {
 		rel, err := safeRelative(f.Path)
 		if err != nil {

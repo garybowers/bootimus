@@ -22,11 +22,11 @@ func newSyncAssetHandler(t *testing.T) *Handler {
 		t.Fatal(err)
 	}
 	files := map[string]string{
-		filepath.Join(dataDir, "bootimus.db"):                  "database",
-		filepath.Join(dataDir, "autoinstall", "debian", "p"):   "preseed",
-		filepath.Join(tm.ToolDir("rescue"), "vmlinuz"):         "kernel",
-		filepath.Join(tm.ToolDir("rescue"), "live", "root.sq"): "rootfs",
-		filepath.Join(tm.ToolDir("orphan"), "vmlinuz"):         "orphan",
+		filepath.Join(dataDir, "bootimus.db"):                     "database",
+		filepath.Join(dataDir, "autoinstall", "debian", "p"):      "preseed",
+		filepath.Join(tm.ToolsDir(), "rescue", "vmlinuz"):         "kernel",
+		filepath.Join(tm.ToolsDir(), "rescue", "live", "root.sq"): "rootfs",
+		filepath.Join(tm.ToolsDir(), "orphan", "vmlinuz"):         "orphan",
 	}
 	for path, body := range files {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

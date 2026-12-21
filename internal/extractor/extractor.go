@@ -1,14 +1,17 @@
 package extractor
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 
+	"bootimus/internal/pathsafe"
 	"bootimus/internal/udf"
 	"bootimus/internal/wim"
 
@@ -46,6 +49,8 @@ type BootFiles struct {
 	Loaders         []string
 	WIMFiles        []WIMFile
 }
+
+var ErrUnsafeEntry = errors.New("image contains an entry with an unsafe name")
 
 type Extractor struct {
 	dataDir  string
@@ -848,10 +853,16 @@ func (e *Extractor) extractISOContents(img *iso9660.Image, isoPath, destDir stri
 		return fmt.Errorf("failed to get root directory: %w", err)
 	}
 
-	return e.extractDirectory(root, destDir, "/")
+	dest, err := os.OpenRoot(destDir)
+	if err != nil {
+		return fmt.Errorf("failed to open extraction directory: %w", err)
+	}
+	defer dest.Close()
+
+	return e.extractDirectory(root, dest, ".", "/")
 }
 
-func (e *Extractor) extractDirectory(dir *iso9660.File, destPath, isoPath string) error {
+func (e *Extractor) extractDirectory(dir *iso9660.File, dest *os.Root, destRel, isoPath string) error {
 	children, err := safeGetChildren(dir)
 	if err != nil {
 		log.Printf("Warning: failed to get children of %s: %v (skipping)", isoPath, err)
@@ -865,23 +876,25 @@ func (e *Extractor) extractDirectory(dir *iso9660.File, destPath, isoPath string
 			continue
 		}
 
-		childISOPath := filepath.Join(isoPath, name)
-		childDestPath := filepath.Join(destPath, name)
-
 		safeName := sanitiseFilename(name)
+		if !pathsafe.EntryName(safeName) {
+			return fmt.Errorf("%w: %q in %s", ErrUnsafeEntry, name, isoPath)
+		}
 		if safeName != name {
 			log.Printf("Warning: sanitised filename from '%s' to '%s'", name, safeName)
-			childDestPath = filepath.Join(destPath, safeName)
 		}
 
+		childISOPath := path.Join(isoPath, name)
+		childRel := filepath.Join(destRel, safeName)
+
 		if child.IsDir() {
-			if err := os.MkdirAll(childDestPath, 0755); err != nil {
-				log.Printf("Warning: failed to create directory %s: %v (skipping)", childDestPath, err)
+			if err := dest.MkdirAll(childRel, 0755); err != nil {
+				log.Printf("Warning: failed to create directory %s: %v (skipping)", childISOPath, err)
 				continue
 			}
 
-			if err := e.extractDirectory(child, childDestPath, childISOPath); err != nil {
-				log.Printf("Warning: error extracting directory %s: %v (continuing)", childISOPath, err)
+			if err := e.extractDirectory(child, dest, childRel, childISOPath); err != nil {
+				return err
 			}
 		} else {
 			extents := []*iso9660.File{child}
@@ -892,7 +905,7 @@ func (e *Extractor) extractDirectory(dir *iso9660.File, destPath, isoPath string
 			if len(extents) > 1 {
 				log.Printf("Extracting multi-extent file %s (%d extents)", childISOPath, len(extents))
 			}
-			if err := e.extractFile(extents, childDestPath, childISOPath); err != nil {
+			if err := e.extractFile(extents, dest, childRel); err != nil {
 				log.Printf("Warning: failed to extract file %s: %v (skipping)", childISOPath, err)
 				continue
 			}
@@ -902,8 +915,8 @@ func (e *Extractor) extractDirectory(dir *iso9660.File, destPath, isoPath string
 	return nil
 }
 
-func (e *Extractor) extractFile(extents []*iso9660.File, destPath, isoPath string) error {
-	outFile, err := os.Create(destPath)
+func (e *Extractor) extractFile(extents []*iso9660.File, dest *os.Root, destRel string) error {
+	outFile, err := dest.Create(destRel)
 	if err != nil {
 		return fmt.Errorf("failed to create file: %w", err)
 	}
@@ -912,7 +925,7 @@ func (e *Extractor) extractFile(extents []*iso9660.File, destPath, isoPath strin
 	for _, extent := range extents {
 		n, err := io.Copy(outFile, extent.Reader())
 		if err != nil {
-			os.Remove(destPath)
+			dest.Remove(destRel)
 			return fmt.Errorf("failed to copy file contents: %w", err)
 		}
 		e.progress.AddBytes(n)
@@ -1298,8 +1311,17 @@ func (e *Extractor) extractUDFContents(reader *udf.Reader, destDir string) error
 		return fmt.Errorf("failed to get root directory: %w", err)
 	}
 
+	dest, err := os.OpenRoot(destDir)
+	if err != nil {
+		return fmt.Errorf("failed to open extraction directory: %w", err)
+	}
+	defer dest.Close()
+
 	for _, file := range root {
-		if err := e.extractUDFFile(reader, file, destDir, file.Name()); err != nil {
+		if err := e.extractUDFFile(file, dest, "."); err != nil {
+			if errors.Is(err, ErrUnsafeEntry) {
+				return err
+			}
 			log.Printf("Warning: failed to extract %s: %v", file.Name(), err)
 		}
 	}
@@ -1307,11 +1329,15 @@ func (e *Extractor) extractUDFContents(reader *udf.Reader, destDir string) error
 	return nil
 }
 
-func (e *Extractor) extractUDFFile(reader *udf.Reader, file *udf.File, destDir, relativePath string) error {
-	destPath := filepath.Join(destDir, relativePath)
+func (e *Extractor) extractUDFFile(file *udf.File, dest *os.Root, parentRel string) error {
+	name := file.Name()
+	if !pathsafe.EntryName(name) {
+		return fmt.Errorf("%w: %q in %s", ErrUnsafeEntry, name, filepath.ToSlash(parentRel))
+	}
+	destRel := filepath.Join(parentRel, name)
 
 	if file.IsDir() {
-		if err := os.MkdirAll(destPath, 0755); err != nil {
+		if err := dest.MkdirAll(destRel, 0755); err != nil {
 			return err
 		}
 
@@ -1321,9 +1347,11 @@ func (e *Extractor) extractUDFFile(reader *udf.Reader, file *udf.File, destDir, 
 		}
 
 		for _, child := range children {
-			childPath := filepath.Join(relativePath, child.Name())
-			if err := e.extractUDFFile(reader, child, destDir, childPath); err != nil {
-				log.Printf("Warning: failed to extract %s: %v", childPath, err)
+			if err := e.extractUDFFile(child, dest, destRel); err != nil {
+				if errors.Is(err, ErrUnsafeEntry) {
+					return err
+				}
+				log.Printf("Warning: failed to extract %s: %v", filepath.Join(destRel, child.Name()), err)
 			}
 		}
 	} else {
@@ -1332,7 +1360,7 @@ func (e *Extractor) extractUDFFile(reader *udf.Reader, file *udf.File, destDir, 
 			return err
 		}
 
-		outFile, err := os.Create(destPath)
+		outFile, err := dest.Create(destRel)
 		if err != nil {
 			return err
 		}
@@ -1340,7 +1368,7 @@ func (e *Extractor) extractUDFFile(reader *udf.Reader, file *udf.File, destDir, 
 
 		n, err := io.Copy(outFile, fileReader)
 		if err != nil {
-			os.Remove(destPath)
+			dest.Remove(destRel)
 			return err
 		}
 		e.progress.AddBytes(n)

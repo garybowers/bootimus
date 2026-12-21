@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"bootimus/internal/pathsafe"
+
 	"github.com/kdomanski/iso9660"
 )
 
@@ -123,16 +125,17 @@ func extractTreeViaISO9660(isoPath, destDir string) error {
 	if err != nil {
 		return err
 	}
-	return extractTreeNode(root, destDir, destDir)
+	dest, err := os.OpenRoot(destDir)
+	if err != nil {
+		return err
+	}
+	defer dest.Close()
+	return extractTreeNode(root, dest, ".")
 }
 
-func extractTreeNode(node *iso9660.File, target, rootDir string) error {
-	if target != rootDir && !strings.HasPrefix(filepath.Clean(target), filepath.Clean(rootDir)+string(os.PathSeparator)) {
-		return nil
-	}
-
+func extractTreeNode(node *iso9660.File, dest *os.Root, destRel string) error {
 	if node.IsDir() {
-		if err := os.MkdirAll(target, 0755); err != nil {
+		if err := dest.MkdirAll(destRel, 0755); err != nil {
 			return err
 		}
 		children, err := safeGetChildren(node)
@@ -140,14 +143,21 @@ func extractTreeNode(node *iso9660.File, target, rootDir string) error {
 			return err
 		}
 		for _, child := range children {
-			if err := extractTreeNode(child, filepath.Join(target, child.Name()), rootDir); err != nil {
+			name := child.Name()
+			if name == "" || name == "." || name == ".." {
+				continue
+			}
+			if !pathsafe.EntryName(name) {
+				return fmt.Errorf("%w: %q", ErrUnsafeEntry, name)
+			}
+			if err := extractTreeNode(child, dest, filepath.Join(destRel, name)); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
 
-	out, err := os.Create(target)
+	out, err := dest.Create(destRel)
 	if err != nil {
 		return err
 	}
