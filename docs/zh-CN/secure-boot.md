@@ -59,12 +59,12 @@ Windows 安装通过官方微软签名的 `wimboot` 引导,`secureboot-official`
 | Windows 安装器(wimboot) | ✅ 可用 |
 | 自身介质不支持 Secure Boot 的发行版(Arch、Alpine、Void 等) | ❌ 它们的 kernel 未签名 — 和用它们的 U 盘引导时一样。对这些请关闭 Secure Boot。 |
 | `sanboot`(整个 ISO)引导 | ❌ 请改用提取引导 |
-| NBD / NFS 引导方式 | ❌ 它们引导的是 Bootimus 自己的未签名 kernel — 见[下文](#高级nbdnfs-的自签名-bootloader) |
+| NBD / NFS 引导方式 | ❌ NBD 引导的是 Bootimus 自己的未签名 kernel;NFS 引导的是镜像自身的 kernel,但不带其 shim — 见[下文](#高级nbdnfs-的自签名-bootloader) |
 | 工具镜像(ShredOS、memtest 等) | ❌ Kernel 未签名 |
 
 ## 高级:NBD/NFS 的自签名 bootloader
 
-NBD 和 NFS 引导方式加载的是 Bootimus 自己的引导环境 kernel,没有任何公共 CA 会为它签名。如果你需要在 Secure Boot 下使用它们,请构建一个自签名集,并在每台客户端上一次性注册你的证书:
+NBD 引导方式加载的是 Bootimus 自己的引导环境 kernel,没有任何公共 CA 会为它签名。NFS 引导方式加载的是镜像自身提取出的 kernel,但没有 kernel/initrd 引导所使用的 shim 步骤,因此在 Secure Boot 下同样不受支持。如果你需要在 Secure Boot 下使用它们,请构建一个自签名集,并在每台客户端上一次性注册你的证书:
 
 ```bash
 scripts/generate-signing-key.sh

@@ -59,12 +59,12 @@ Las instalaciones de Windows arrancan a través del `wimboot` oficial firmado po
 | Instalador de Windows (wimboot) | ✅ Funciona |
 | Distros que no soportan Secure Boot en sus propios medios (Arch, Alpine, Void, …) | ❌ Sus kernels no están firmados — igual que arrancar desde su USB. Deshabilita Secure Boot para estas. |
 | Arranque `sanboot` (ISO entero) | ❌ Usa arranque extraído en su lugar |
-| Métodos de arranque NBD / NFS | ❌ Arrancan el kernel sin firmar propio de Bootimus — ver [abajo](#avanzado-bootloaders-autofirmados-para-nbdnfs) |
+| Métodos de arranque NBD / NFS | ❌ NBD arranca el kernel sin firmar propio de Bootimus; NFS arranca el kernel de la imagen sin su shim — ver [abajo](#avanzado-bootloaders-autofirmados-para-nbdnfs) |
 | Imágenes de herramientas (ShredOS, memtest, …) | ❌ Kernels sin firmar |
 
 ## Avanzado: bootloaders autofirmados para NBD/NFS
 
-Los métodos de arranque NBD y NFS cargan el kernel del entorno de arranque propio de Bootimus, que ninguna CA pública va a firmar. Si los necesitas con Secure Boot, construye un set autofirmado y registra tu certificado en cada cliente una sola vez:
+El método de arranque NBD carga el kernel del entorno de arranque propio de Bootimus, que ninguna CA pública va a firmar. El método de arranque NFS carga el kernel extraído de la propia imagen, pero sin el paso de shim que usa el arranque kernel/initrd, así que tampoco está soportado con Secure Boot. Si los necesitas con Secure Boot, construye un set autofirmado y registra tu certificado en cada cliente una sola vez:
 
 ```bash
 scripts/generate-signing-key.sh

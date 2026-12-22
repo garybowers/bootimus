@@ -59,12 +59,12 @@ Windows-Installationen booten über das offizielle Microsoft-signierte `wimboot`
 | Windows-Installer (wimboot) | ✅ Funktioniert |
 | Distributionen, die Secure Boot auf ihren eigenen Medien nicht unterstützen (Arch, Alpine, Void, …) | ❌ Ihre Kernel sind unsigniert — genau wie beim Booten von deren USB-Stick. Deaktiviere Secure Boot für diese. |
 | `sanboot`-Boot (ganzes ISO) | ❌ Nutze stattdessen extrahierten Boot |
-| NBD-/NFS-Boot-Methoden | ❌ Sie booten Bootimus' eigenen unsignierten Kernel — siehe [unten](#fortgeschritten-selbstsignierte-bootloader-für-nbdnfs) |
+| NBD-/NFS-Boot-Methoden | ❌ NBD bootet Bootimus' eigenen unsignierten Kernel; NFS bootet den Kernel des Images ohne dessen shim — siehe [unten](#fortgeschritten-selbstsignierte-bootloader-für-nbdnfs) |
 | Tool-Images (ShredOS, memtest, …) | ❌ Unsignierte Kernel |
 
 ## Fortgeschritten: selbstsignierte Bootloader für NBD/NFS
 
-Die NBD- und NFS-Boot-Methoden laden Bootimus' eigenen Boot-Environment-Kernel, den keine öffentliche CA signieren wird. Wenn du diese Methoden unter Secure Boot brauchst, baue ein selbstsigniertes Set und enrole dein Zertifikat einmalig auf jedem Client:
+Die NBD-Boot-Methode lädt Bootimus' eigenen Boot-Environment-Kernel, den keine öffentliche CA signieren wird. Die NFS-Boot-Methode lädt den extrahierten Kernel des Images selbst, aber ohne den shim-Schritt, den der Kernel/initrd-Boot nutzt, und bleibt daher unter Secure Boot ebenfalls nicht unterstützt. Wenn du diese Methoden unter Secure Boot brauchst, baue ein selbstsigniertes Set und enrole dein Zertifikat einmalig auf jedem Client:
 
 ```bash
 scripts/generate-signing-key.sh

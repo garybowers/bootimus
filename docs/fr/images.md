@@ -12,7 +12,7 @@ Guide complet pour gérer les images ISO, extraire les fichiers de boot, et gér
 - [Script de boot personnalisé](#script-de-boot-personnalisé)
 - [Extraction du kernel](#extraction-du-kernel)
 - [Support netboot](#support-netboot)
-- [Optimisation Ubuntu Desktop](#optimisation-ubuntu-desktop)
+- [Mémoire requise pour les ISOs live casper](#mémoire-requise-pour-les-isos-live-casper)
 - [Distributions supportées](#distributions-supportées)
 - [Dépannage](#dépannage)
 
@@ -221,6 +221,8 @@ La plupart des ISOs modernes supportent le boot HTTP direct via la commande `san
 - **Installation réseau** : utilise les fichiers netboot pour les installeurs Debian/Ubuntu
 - **UEFI Secure Boot** : l'extraction détecte le shim signé de l'ISO, ce qui permet aux clients Secure Boot de vérifier le kernel — voir le [guide Secure Boot](secure-boot.md)
 
+Les ISOs live basés sur casper (Ubuntu, Linux Mint et d'autres) font exception au premier point : après l'extraction, le client télécharge toujours l'ISO entier, en RAM. Voir [Mémoire requise pour les ISOs live casper](#mémoire-requise-pour-les-isos-live-casper).
+
 ### Comment extraire
 
 **Via l'interface web** :
@@ -289,8 +291,8 @@ Après l'extraction, Bootimus sélectionne automatiquement la méthode de boot o
 
 | Distribution | Méthode de boot | Téléchargements |
 |--------------|-------------|-----------|
-| Ubuntu Desktop (extrait) | `fetch=` | ~2.8 Go (squashfs uniquement) |
-| Ubuntu Desktop (non extrait) | `url=` | ~18 Go (ISO × 3) |
+| Ubuntu, Linux Mint et autres ISOs live casper | Kernel/initrd avec `iso-url=` | ISO entier, en RAM (voir [Mémoire requise pour les ISOs live casper](#mémoire-requise-pour-les-isos-live-casper)) |
+| Debian Live | Kernel/initrd avec `fetch=` | Squashfs uniquement |
 | Ubuntu Server (netboot) | Netboot | ~50 Mo (fichiers netboot) |
 | Debian Installer (netboot) | Netboot | ~30 Mo (fichiers netboot) |
 | Arch Linux | HTTP boot | ~100 Mo (kernel/initrd) |
@@ -397,13 +399,12 @@ Il y a **deux types** d'ISOs Ubuntu avec des méthodes de boot différentes :
 
 | Type | Pattern de nom d'ISO | Répertoire | Méthode de boot | Netboot ? |
 |------|------------------|-----------|-------------|----------|
-| **Desktop/Live** | `ubuntu-*-desktop-*.iso` | `/casper/` | `fetch=` ou `url=` |  Non |
+| **Desktop/Live** | `ubuntu-*-desktop-*.iso` | `/casper/` | casper avec `iso-url=` |  Non |
 | **Server Installer** | `ubuntu-*-live-server-*.iso` (avec `/install/`) | `/install/` | Netboot |  Oui |
 
 **Ubuntu Desktop** (`/casper/`) :
 - Contient un OS live complet
-- Utilise le boot casper avec `fetch=` ou `url=`
-- Extraire le kernel pour utiliser `fetch=` (télécharge uniquement le squashfs)
+- Utilise le boot casper avec `iso-url=`, qui télécharge l'ISO entier dans la RAM du client (voir [Mémoire requise pour les ISOs live casper](#mémoire-requise-pour-les-isos-live-casper))
 - Pas de support netboot
 
 **Ubuntu Server Installer** (`/install/`) :
@@ -412,72 +413,110 @@ Il y a **deux types** d'ISOs Ubuntu avec des méthodes de boot différentes :
 - Télécharge les paquets pendant l'installation
 - Beaucoup plus efficace
 
-## Optimisation Ubuntu Desktop
+## Mémoire requise pour les ISOs live casper
 
-Les ISOs Ubuntu Desktop utilisent le système de live boot casper. Sans optimisation, ils téléchargent l'ISO entier **trois fois** (~18 Go pour un ISO de 6 Go).
+Ubuntu Desktop et ses variantes, l'installeur live d'Ubuntu Server, Linux Mint, Pop!_OS, elementary OS et Zorin OS démarrent tous via casper, le système de live boot d'Ubuntu. Démarrées par le réseau, ces images demandent beaucoup de mémoire sur le client, car l'ISO entier est téléchargé en RAM.
 
-###  Problème : triple téléchargement d'ISO
+### Comment les images casper démarrent par défaut
 
-**Comportement par défaut** (sans extraction) :
+Après l'extraction, une image casper utilise la méthode de boot **Kernel/Initrd**, et son profil de distribution fournit cette ligne de commande :
+
 ```
-Boot parameter: url=http://server/ubuntu.iso
-
-Result:
-- Download 1: Kernel verifies ISO (6GB)
-- Download 2: Initrd verifies ISO (6GB)
-- Download 3: Casper mounts ISO (6GB)
-Total: ~18GB downloaded
+boot=casper initrd=initrd ds=nocloud ip=dhcp root=/dev/ram0 iso-url=http://<server>:8080/isos/<image>.iso
 ```
 
-###  Solution 1 : extraire et utiliser le paramètre `fetch=`
+1. iPXE charge le kernel et l'initrd extraits depuis Bootimus.
+2. casper, lancé depuis l'initrd, télécharge l'ISO complet avec un seul `wget` et le stocke dans le système de fichiers racine de l'initramfs, qui réside en RAM.
+3. casper monte le fichier téléchargé en loop et démarre le système live à partir de celui-ci. L'ISO reste en RAM pendant toute la session live ou l'installation.
 
-**Après extraction** :
+L'extraction ne réduit pas ce téléchargement : le client récupère l'ISO entier, une seule fois.
+
+`root=/dev/ram0` est là pour ce téléchargement. Quand la ligne de commande contient un argument `root=`, le kernel crée la racine de l'initramfs en ramfs, qui n'a pas de limite de taille. Sans cet argument, il utilise tmpfs, qui s'arrête à la moitié de la RAM de la machine. Les instructions netboot d'Ubuntu passent le même argument. Elles ajoutent aussi `ramdisk_size=`, qui ne concerne que l'ancien périphérique bloc RAM disk et n'est pas nécessaire ici.
+
+### Quelle quantité de mémoire faut-il au client
+
+L'ISO occupe la RAM à sa taille complète pendant toute la session, à côté de l'initrd décompressé et de tout ce dont le système live ou l'installeur a besoin pour lui-même. Il n'y a pas de formule exacte, car cette dernière part dépend de la distribution et de ce que tu fais pendant la session. Comme point de départ, le client devrait disposer de la taille de l'ISO plus la mémoire que la distribution demande pour fonctionner en live.
+
+Le cas de l'[issue #283](https://github.com/garybowers/bootimus/issues/283), un ISO Linux Mint de 3,3 Go sur une machine dotée de 8 Go de RAM, laisse environ 4 Go au système live et devrait tenir.
+
+Si l'ISO ne tient pas, le client manque de mémoire pendant le téléchargement ou plus tard dans la session, sans forcément dire pourquoi. Donne plus de RAM au client ou à la machine virtuelle, démarre un ISO plus petit, ou utilise la [méthode de boot NFS](#quand-liso-ne-tient-pas-en-ram--la-méthode-de-boot-nfs) décrite plus bas.
+
+### Symptôme : « No space left on device »
+
+Le client charge le kernel et l'initrd normalement. `wget` affiche ensuite sa progression pendant qu'il télécharge l'ISO, puis s'arrête en cours de route avec :
+
 ```
-Boot parameter: fetch=http://server/ubuntu/casper/filesystem.squashfs
-
-Result:
-- Download: Only squashfs (~2.8GB)
-Total: ~2.8GB downloaded
-```
-
-**Comment activer** :
-1. Extrais kernel/initrd de l'ISO
-2. Bootimus utilise automatiquement le paramètre `fetch=`
-3. Seul le squashfs est téléchargé (pas l'ISO entier)
-
-**Économies** : réduction de 85 % (18 Go → 2.8 Go)
-
-###  Solution 2 : utiliser le netboot Ubuntu Server à la place
-
-Pour les déploiements serveur, utilise l'installeur Ubuntu Server avec le netboot :
-
-**Approche netboot** :
-```
-1. Upload ubuntu-server.iso
-2. Extract kernel/initrd
-3. Download netboot files
-4. Boot with netboot (~50MB download)
-5. Install from Ubuntu repositories
+No space left on device
 ```
 
-**Économies** : réduction de 99 % (18 Go → 50 Mo)
+Le système live ne démarre pas. Dans l'issue #283, cela s'est produit à 94 % d'un ISO de 3,3 Go sur une machine de 8 Go. Le message ne signifie pas qu'un disque est plein, ni sur le client ni sur le serveur Bootimus.
 
-### Référence des paramètres de boot
+**Cause** : la ligne de commande du kernel n'a pas d'argument `root=`. La racine de l'initramfs est alors un tmpfs limité à la moitié de la RAM du client, et l'ISO avec l'initrd décompressé ne tient pas dans cette moitié. On y arrive de deux façons :
 
-**Ubuntu Desktop (casper)** :
+- L'image a été extraite avec une version de Bootimus comprise entre la v0.1.27 et la v0.1.82. Leurs profils casper n'avaient pas `root=/dev/ram0`. Bootimus enregistre la ligne du profil dans les **paramètres de boot** de l'image lors de l'extraction et continue d'utiliser la ligne enregistrée ; mettre à jour Bootimus ne change donc pas une image déjà extraite.
+- L'image a des **paramètres de boot** personnalisés sans argument `root=`.
+
+**Solution** : mettre `root=/dev/ram0` sur la ligne de commande de l'image. Les deux méthodes fonctionnent :
+
+- Clique sur l'image pour ouvrir ses propriétés, règle **Boot Parameters** sur la ligne ci-dessous et clique sur **Save Properties**. Cela fonctionne avec n'importe quelle version.
+
+  ```
+  boot=casper initrd=initrd ds=nocloud ip=dhcp root=/dev/ram0 iso-url={{BASE_URL}}/isos/{{FILENAME}}
+  ```
+
+- Mets à jour Bootimus, ou seulement les profils de distribution (voir [Mettre à jour les profils](distro-profiles.md#mettre-à-jour-les-profils)), vers une version dont les profils casper contiennent `root=/dev/ram0`. Ouvre ensuite les propriétés de l'image et clique sur **Re-detect** à côté de **Boot Parameters**, ou extrais à nouveau l'image. Les deux remplacent la ligne enregistrée par la ligne actuelle du profil et suppriment les paramètres de boot personnalisés. Via l'API :
+
+  ```bash
+  curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/images/redetect?filename=ubuntu-24.04.4-desktop-amd64.iso"
+  ```
+
+### Quand l'ISO ne tient pas en RAM : la méthode de boot NFS
+
+Avec la méthode de boot **NFS Mount**, le client charge toujours le kernel et l'initrd extraits de l'image en HTTP, mais casper monte ensuite le contenu extrait de l'ISO depuis le serveur NFS intégré à Bootimus au lieu de télécharger l'ISO. Les fichiers sont lus sur le serveur au moment où le système live en a besoin ; l'ISO n'est donc jamais copié dans la RAM du client. Bootimus démarre l'image avec :
+
+```
+initrd=initrd root=/dev/nfs boot=casper netboot=nfs nfsroot=<server>:/<image name>/iso,vers=3,tcp,port=2049,mountport=2049,nolock ip=dhcp
+```
+
+**Prérequis** :
+- Le serveur NFS intégré est activé. Il est désactivé par défaut : démarre Bootimus avec `--nfs-enabled`, ou définis `nfs_enabled: true` dans `bootimus.yaml`.
+- Les clients peuvent joindre le port NFS, `2049/tcp` sauf si tu le changes avec `--nfs-port` (`nfs_port` dans `bootimus.yaml`), en plus des ports TFTP et HTTP habituels.
+- L'image est extraite. L'extraction décompresse tout le contenu de l'ISO dans `<image name>/iso/` à côté de l'ISO, et c'est ce répertoire que le client monte ; le serveur a donc besoin d'espace disque pour lui.
+
+**Étapes** :
+1. Redémarre Bootimus avec le serveur NFS activé.
+2. Dans l'onglet **Images**, extrais l'image si ce n'est pas déjà fait.
+3. Clique sur l'image pour ouvrir ses propriétés, règle **Boot Method** sur **NFS Mount** (dans l'interface en français, **Méthode de démarrage** et **Montage NFS**) et clique sur **Save Properties** (**Enregistrer les propriétés**).
+4. Démarre le client. iPXE affiche `Using NFS root (streamed, low memory)...` quand l'image démarre de cette façon.
+
+La méthode de boot peut aussi être définie via l'API :
+
 ```bash
-# Default (no extraction) - downloads ISO 3 times
-boot=casper root=/dev/ram0 ramdisk_size=1500000 cloud-init=disabled ip=dhcp url=http://server/ubuntu.iso
-
-# Optimised (with extraction) - downloads squashfs once
-boot=casper root=/dev/ram0 ramdisk_size=1500000 cloud-init=disabled ip=dhcp fetch=http://server/ubuntu/casper/filesystem.squashfs
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/boot-method \
+  -H "Content-Type: application/json" \
+  -d '{"filename": "ubuntu-24.04.4-desktop-amd64.iso", "boot_method": "nfs"}'
 ```
 
-**Ubuntu Server (netboot)** :
-```bash
-# Netboot - minimal download
-ip=dhcp
+**Limites** :
+- La méthode de boot NFS démarre toujours avec `boot=casper` ; elle ne convient donc qu'aux images casper. Elle n'a pas été testée avec Linux Mint : essaie-la sur une machine avant de compter dessus.
+- Le client lit sur le serveur tant que le système live tourne. Le serveur doit donc rester joignable pendant toute la session, pas seulement au démarrage.
+- La ligne de commande ci-dessus est fixe. Les **paramètres de boot** de l'image et le fichier d'auto-installation qui lui est associé ne sont pas appliqués avec cette méthode de boot.
+- Le partage est en lecture seule mais sans authentification : une fois le serveur NFS activé, tout hôte qui peut joindre le port peut lire le répertoire de stockage des ISOs.
+- Elle n'est pas supportée pour les clients Secure Boot. Voir le [guide Secure Boot](secure-boot.md).
+
+### `fetch=` concerne Debian Live, pas casper
+
+casper n'a pas de paramètre `fetch=`. Ses sources réseau sont `url=` et `iso-url=`, qui se comportent de la même façon et téléchargent l'ISO entier comme décrit plus haut, ainsi que les montages NFS ou CIFS.
+
+`fetch=` appartient à live-boot de Debian (`boot=live`). Les profils Debian, Kali Linux, Parrot OS et Tails l'utilisent. Quand l'extraction trouve le squashfs de l'image, ces images démarrent avec :
+
 ```
+initrd=initrd boot=live priority=critical fetch={{SQUASHFS}}
+```
+
+`{{SQUASHFS}}` est remplacé par l'URL du `filesystem.squashfs` extrait (voir [Placeholders](distro-profiles.md#placeholders)) ; le client télécharge donc le squashfs plutôt que l'ISO entier.
+
+Les versions de Bootimus antérieures à la v0.1.62 donnaient aussi une ligne `fetch=` aux profils casper. casper l'ignorait, et elle a été retirée. Si une image extraite avec une telle version affiche encore `fetch=` dans ses **paramètres de boot**, remplace-les comme décrit plus haut sous « No space left on device ».
 
 ## Distributions supportées
 
@@ -490,7 +529,7 @@ ip=dhcp
 | **Rocky Linux** |  Oui |  N/A | `/isolinux/vmlinuz` |
 | **Debian (installeur)** |  Oui |  Oui | `/install/vmlinuz` + netboot |
 | **Debian Live** |  Oui |  Non | `/live/vmlinuz` |
-| **Ubuntu Desktop** |  Oui |  Non | `/casper/vmlinuz` + optimisation fetch |
+| **Ubuntu Desktop** |  Oui |  Non | `/casper/vmlinuz` ; ISO entier téléchargé en RAM |
 | **Ubuntu Server** |  Oui |  Oui | `/install/vmlinuz` + netboot |
 | **Pop!_OS** |  Oui |  Non | `/casper/vmlinuz` |
 | **TrueNAS SCALE** |  Oui |  Non | 25.10.2.1 : installation et démarrage sur disque dans QEMU UEFI ; ISO complète téléchargée |
@@ -621,26 +660,17 @@ curl -u admin:password -X POST http://localhost:8081/api/images/extract \
 curl -u admin:password -X POST http://localhost:8081/api/scan
 ```
 
-### Le client télécharge l'ISO plusieurs fois
+### Le boot d'un ISO live s'arrête avec « No space left on device »
 
-**Symptômes** : l'ISO Ubuntu Desktop est téléchargé 3 fois
+**Symptômes** : un ISO live Ubuntu, Linux Mint ou autre basé sur casper charge son kernel et son initrd, puis `wget` échoue en plein téléchargement de l'ISO avec « No space left on device »
 
-**Cause** : utilisation du paramètre `url=` sans extraction
+**Cause** : la ligne de commande du kernel de l'image n'a pas d'argument `root=`. La racine de l'initramfs, dans laquelle casper télécharge l'ISO, est alors un tmpfs limité à la moitié de la RAM du client. Sont concernées les images extraites avec Bootimus v0.1.27 à v0.1.82, ainsi que les paramètres de boot personnalisés sans `root=`. Le message ne concerne pas l'espace disque du serveur.
 
 **Solution** :
-1. Extrais kernel/initrd de l'ISO
-2. Bootimus utilisera automatiquement le paramètre `fetch=`
-3. Seul le squashfs est téléchargé (pas l'ISO entier)
+1. Ajoute `root=/dev/ram0` aux **paramètres de boot** de l'image, ou mets à jour Bootimus et clique sur **Re-detect** dans les propriétés de l'image pour charger la ligne actuelle du profil
+2. Si le client n'a pas assez de RAM pour contenir l'ISO, passe l'image à la méthode de boot **NFS Mount**
 
-**Vérifier** :
-```bash
-# Check if extracted
-ls -la /data/isos/ubuntu-24.04/casper/filesystem.squashfs
-
-# Check server logs during boot
-docker logs -f bootimus
-# Look for: "fetch=..." instead of "url=..."
-```
+Voir [Mémoire requise pour les ISOs live casper](#mémoire-requise-pour-les-isos-live-casper) pour les détails.
 
 ### Netboot requis mais pas de bouton de téléchargement
 
