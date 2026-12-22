@@ -9,7 +9,7 @@
       "kernel_paths": ["/casper/vmlinuz", "/casper/vmlinuz.efi"],
       "initrd_paths": ["/casper/initrd", "/casper/initrd.lz", "/casper/initrd.gz"],
       "squashfs_paths": ["/casper/filesystem.squashfs"],
-      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp iso-url={{BASE_URL}}/isos/{{FILENAME}}",
+      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp root=/dev/ram0 iso-url={{BASE_URL}}/isos/{{FILENAME}}",
       "auto_install_type": "autoinstall",
       "boot_method": "kernel",
       "mirrors": [
@@ -32,7 +32,7 @@
       "kernel_paths": ["/casper/vmlinuz", "/casper/vmlinuz.efi"],
       "initrd_paths": ["/casper/initrd", "/casper/initrd.lz", "/casper/initrd.gz"],
       "squashfs_paths": ["/casper/filesystem.squashfs"],
-      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp iso-url={{BASE_URL}}/isos/{{FILENAME}}",
+      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp root=/dev/ram0 iso-url={{BASE_URL}}/isos/{{FILENAME}}",
       "auto_install_type": "",
       "boot_method": "kernel",
       "mirrors": [
@@ -53,7 +53,7 @@
       "kernel_paths": ["/casper/vmlinuz", "/casper/vmlinuz.efi"],
       "initrd_paths": ["/casper/initrd", "/casper/initrd.lz", "/casper/initrd.gz"],
       "squashfs_paths": ["/casper/filesystem.squashfs"],
-      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp iso-url={{BASE_URL}}/isos/{{FILENAME}}",
+      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp root=/dev/ram0 iso-url={{BASE_URL}}/isos/{{FILENAME}}",
       "auto_install_type": "",
       "boot_method": "kernel"
     },
@@ -65,7 +65,7 @@
       "kernel_paths": ["/casper/vmlinuz", "/casper/vmlinuz.efi"],
       "initrd_paths": ["/casper/initrd", "/casper/initrd.lz", "/casper/initrd.gz"],
       "squashfs_paths": ["/casper/filesystem.squashfs"],
-      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp iso-url={{BASE_URL}}/isos/{{FILENAME}}",
+      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp root=/dev/ram0 iso-url={{BASE_URL}}/isos/{{FILENAME}}",
       "auto_install_type": "",
       "boot_method": "kernel"
     },
@@ -77,7 +77,7 @@
       "kernel_paths": ["/casper/vmlinuz", "/casper/vmlinuz.efi"],
       "initrd_paths": ["/casper/initrd", "/casper/initrd.lz", "/casper/initrd.gz"],
       "squashfs_paths": ["/casper/filesystem.squashfs"],
-      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp iso-url={{BASE_URL}}/isos/{{FILENAME}}",
+      "default_boot_params": "boot=casper initrd=initrd ds=nocloud ip=dhcp root=/dev/ram0 iso-url={{BASE_URL}}/isos/{{FILENAME}}",
       "auto_install_type": "",
       "boot_method": "kernel"
     },
