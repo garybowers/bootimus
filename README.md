@@ -27,12 +27,14 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Custom tools**: Add your own PXE-bootable tools with configurable boot methods (kernel, chain, memdisk)
 - **WinPE and rescue media**: Boot Strelec, Active@ Boot Disk and other wimboot-compatible ISOs, choosing which WIM to load
 - **Custom boot script**: Replace the generated iPXE commands for any image with your own script when an image needs special handling
+- **NFS boot for large live ISOs**: Serve Ubuntu, Linux Mint and other casper live images over NFS when the ISO does not fit in the client's RAM
 - **Checksums and update notices**: Downloads from the catalogue are verified against SHA-256 checksums, and images and tools show a badge when a newer release is available
 - **Per-client access control**: Assign specific images per MAC address, toggle public image visibility per client
 - **Deployment profiles**: Bundle an image, auto-install file, SAN target, bootloader set and a first-boot action, assign the bundle to clients or groups, and it is resolved at every boot
 - **Auto-enrolment rules**: Match new machines on MAC prefix, manufacturer, product, serial, UUID or firmware and drop them into the right group and profile, named and static, on their first boot
 - **Client auto-discovery**: Clients are automatically detected when they PXE boot, like DHCP leases - promote to static when ready
 - **Next boot action**: Set a one-time boot image for a client with optional Wake-on-LAN - auto-clears after use
+- **Boot menu passwords**: Optional password on the network-boot menu and on individual images, with local boot still available from the locked menu
 - **Disk capture and deploy**: Image a client's disk with the bundled Clonezilla and restore it to one client or a whole client group on their next PXE boot
 - **iSCSI and AoE boot**: Point a client or group at a SAN target, with CHAP, and make it the default boot entry
 - **Install completion tracking**: Kickstart, preseed, cloud-init and autounattend call back when an install finishes, so each client shows its install state and fires a webhook
@@ -52,8 +54,12 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Backup and restore**: Download a backup of the database and settings, and restore one from the UI
 - **Multi-site**: Read-only replicas at branch sites mirror a primary and boot local clients from local copies
 - **Swappable bootloaders**: Ship with embedded iPXE, or bring your own custom bootloader sets
+- **UEFI Secure Boot**: A built-in Microsoft-signed shim bootloader set boots clients with Secure Boot enabled, with no certificate enrolment
 - **Raspberry Pi netboot**: Pi 3 and Pi 4 boards boot with no SD card — embedded UEFI firmware served over TFTP
 - **Modern admin UI**: Sidebar navigation, consistent toolbars, real-time colour-coded logs, REST API with a generated OpenAPI document
+- **Multilingual**: Admin UI in English, German, French, Spanish, Italian, Dutch, Russian and Simplified Chinese
+- **Public files**: Host files that every PXE client can download, alongside files that belong to a single image
+- **Prometheus metrics**: `/metrics` on the admin port reports boot attempts, TFTP and HTTP boot requests, proxyDHCP offers, active sessions and client and image counts
 - **Multi-database**: SQLite out of the box, PostgreSQL for production
 - **Docker and bare metal**: Multi-arch images (amd64/arm64) or a single static binary
 
@@ -88,8 +94,8 @@ docker logs bootimus | grep "Password"
 open http://localhost:8081
 ```
 
-A docker logo is available, see Bootimus `bootimus_logo.png`.
-Ex.: it can be used with unraid with: https://raw.githubusercontent.com/garybowers/bootimus/logos/bootimus_logo_square_ulow.png
+Docker icons are available in [`logos/`](logos/), for example `bootimus_logo_square_ulow.png`.
+Ex.: it can be used with unraid with: https://raw.githubusercontent.com/garybowers/bootimus/main/logos/bootimus_logo_square_ulow.png
 
 On Unraid you can find an App/Template called "bootimus" for easy installation. Consider using a "custom network" with an dedicated ip address for bootimus docker.
 
@@ -113,7 +119,7 @@ Install `bsdtar` (`libarchive-tools` on Debian/Ubuntu, `libarchive` on Arch and 
 ```bash
 git clone https://github.com/garybowers/bootimus
 cd bootimus
-docker-compose up -d
+docker compose up -d
 ```
 
 ### Appliance Image
@@ -156,6 +162,10 @@ $ systemctl start bootimus
 - **[Deployment Profiles](docs/en/deployment-profiles.md)** - Profiles that bundle image, auto-install file, SAN target, bootloader set and first-boot action, and rules that enrol new machines into them
 - **[Authentication](docs/en/authentication.md)** - JWT auth, LDAP/Active Directory and OIDC single sign-on setup
 - **[Distro Profiles](docs/en/distro-profiles.md)** - Data-driven distro detection and boot params
+- **[Secure Boot](docs/en/secure-boot.md)** - The Microsoft-signed bootloader set for clients with UEFI Secure Boot enabled
+- **[Boot Menu Passwords](docs/en/boot-passwords.md)** - Password protection for the network-boot menu and for individual images
+- **[Custom iPXE with HTTPS](docs/en/custom-ipxe.md)** - Optional builder for iPXE loaders with HTTPS and embedded certificate trust
+- **[Raspberry Pi Netboot](docs/en/raspberry-pi.md)** - Netboot Pi 3 and Pi 4 family boards with no SD card
 
 ## Boot Tools
 
@@ -200,22 +210,23 @@ globally active set.
 ## Supported Distributions
 
 ### Arch-based
-- Arch Linux, CachyOS, EndeavourOS, Manjaro, Garuda, Artix, BlackArch, Parabola, SteamOS
+- Arch Linux, CachyOS, EndeavourOS, Manjaro, Garuda, Artix, BlackArch, Parabola, SteamOS, SystemRescue
 
 ### Debian/Ubuntu-based
-- Ubuntu (all flavours), Debian, Linux Mint, Pop!_OS, Kali, Parrot, Zorin, elementary OS, MX Linux, antiX, Devuan, PureOS, Deepin, LMDE, TrueNAS SCALE, Proxmox
+- Ubuntu (all flavours), Debian, Linux Mint, Pop!_OS, Kali, Parrot, Zorin, elementary OS, MX Linux, antiX, Devuan, PureOS, Deepin, LMDE, Tails, Raspberry Pi OS, TrueNAS SCALE, Proxmox
 
 TrueNAS SCALE uses a dedicated installer profile. SCALE 25.10.2.1 was tested through installation and disk boot in UEFI QEMU with 8 GiB RAM; see the [Image Management Guide](docs/en/images.md#detection-patterns) for requirements and existing-image updates.
 
 ### Red Hat-based
-- Fedora, CentOS, Rocky Linux, AlmaLinux, Oracle Linux, Nobara, Mageia
+- Fedora, Fedora Silverblue, Fedora CoreOS, Bazzite, CentOS, Rocky Linux, AlmaLinux, Oracle Linux, Nobara, Mageia
 
 ### Other Linux
-- openSUSE, NixOS, Alpine, Gentoo, Void, Slackware, Solus, Tiny Core, Clear Linux
+- openSUSE, NixOS, Alpine, Gentoo, Void, Slackware, Solus, Tiny Core, Clear Linux, Flatcar Container Linux
 
 ### Other
-- FreeBSD
+- FreeBSD, DragonFly BSD
 - **OpenBSD and NetBSD** (new, feedback welcome) — booted through their own PXE loaders served over TFTP, see the [Image Management Guide](docs/en/images.md#openbsd-and-netbsd)
+- **Windows 7**, and **WinPE / rescue media** such as Strelec and Active@ Boot Disk, see the [Image Management Guide](docs/en/images.md#winpe-and-rescue-media)
 - **Windows 10/11** (via wimboot) — optional unattended install via SMB (see the [Windows Unattended Install](#windows-unattended-install---windows-smb) section). Needs `samba` on the host if enabled.
 
 For distributions not in this list, the **generic boot scanner** automatically walks the ISO filesystem to find kernel and initrd files and attempts to extract boot parameters from syslinux/grub configuration files.
@@ -238,6 +249,8 @@ data/isos/
 ```
 
 Groups are auto-created on startup and when scanning for ISOs. They can also be managed manually via the admin UI.
+
+`{data-dir}/isos/` is the default location. Set `--iso-dir` to keep ISOs and their extracted boot files on another disk; see [Separate ISO and Bootloader Directories](docs/en/deployment.md#separate-iso-and-bootloader-directories).
 
 ## Windows Unattended Install (`--windows-smb`)
 
@@ -329,7 +342,7 @@ services:
 | **Bootloader Management** | Swappable sets via UI | No |
 | **Docker Support** | Multi-arch | Limited |
 | **API-First** | RESTful API with OpenAPI document | No |
-| **Licence** | Apache 2.0 | GPL |
+| **Licence** | Apache 2.0 | Partly closed source; free edition for non-commercial use, paid Pro edition |
 
 ## DHCP Configuration
 
@@ -412,6 +425,8 @@ Run `make help` for all available targets.
 - **Admin TLS**: HTTPS on the admin port with your own certificate or a generated self-signed one
 - **Separate admin port**: Admin interface isolated from boot network
 - **Audit logs**: All boot attempts logged with client/image/success tracking, and every admin change recorded with user, action and result
+
+To report a vulnerability, see the [security policy](SECURITY.md).
 
 ## Troubleshooting
 
@@ -500,9 +515,8 @@ Bootimus ships a built-in `secureboot-official` bootloader set — a Microsoft-s
 # Prints a fresh random password to the logs, then continues starting
 ./bootimus serve --reset-admin-password
 
-# Via Docker
-docker exec bootimus bootimus serve --reset-admin-password
-docker logs bootimus | grep "New Password"
+# Via Docker: set a new password in the running container (prompts for it)
+docker exec -it bootimus /bootimus user set-password admin
 ```
 
 ### Database Connection Failed
@@ -523,7 +537,7 @@ Copyright 2025-2026 Bootimus Contributors
 
 ## Contributing
 
-Contributions welcome! Please open an issue or pull request.
+Contributions welcome! Please open an issue or pull request, and see [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## Links
 
