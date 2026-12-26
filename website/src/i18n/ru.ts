@@ -31,6 +31,7 @@ const ru = {
     repo: 'репозиторий',
     docker: 'docker',
     docs: 'документация',
+    sponsor: 'поддержка',
     copy: '© {year} участники bootimus',
   },
 
