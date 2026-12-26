@@ -31,6 +31,7 @@ const fr = {
     repo: 'repo',
     docker: 'docker',
     docs: 'docs',
+    sponsor: 'soutenir',
     copy: '© {year} contributeurs bootimus',
   },
 

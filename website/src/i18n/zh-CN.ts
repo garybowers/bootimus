@@ -31,6 +31,7 @@ const zhCN = {
     repo: '仓库',
     docker: 'docker',
     docs: '文档',
+    sponsor: '赞助',
     copy: '© {year} bootimus 贡献者',
   },
 

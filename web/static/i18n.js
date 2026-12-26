@@ -63,6 +63,7 @@ const TRANSLATIONS = {
         'about.github': 'GitHub',
         'about.report_issues': 'Report Issues',
         'about.docker_hub': 'Docker Hub',
+        'about.sponsor': 'Support Bootimus',
         'about.licence': 'Licence',
 
         'user.logout': 'Logout',
@@ -272,6 +273,7 @@ const TRANSLATIONS = {
         'about.github': 'GitHub',
         'about.report_issues': 'Fehler melden',
         'about.docker_hub': 'Docker Hub',
+        'about.sponsor': 'Bootimus unterstützen',
         'about.licence': 'Lizenz',
 
         'user.logout': 'Abmelden',
@@ -481,6 +483,7 @@ const TRANSLATIONS = {
         'about.github': 'GitHub',
         'about.report_issues': 'Signaler un problème',
         'about.docker_hub': 'Docker Hub',
+        'about.sponsor': 'Soutenir Bootimus',
         'about.licence': 'Licence',
 
         'user.logout': 'Déconnexion',
@@ -690,6 +693,7 @@ const TRANSLATIONS = {
         'about.github': 'GitHub',
         'about.report_issues': 'Informar de problemas',
         'about.docker_hub': 'Docker Hub',
+        'about.sponsor': 'Apoyar Bootimus',
         'about.licence': 'Licencia',
 
         'user.logout': 'Cerrar sesión',
@@ -899,6 +903,7 @@ const TRANSLATIONS = {
         'about.github': 'GitHub',
         'about.report_issues': 'Segnala problemi',
         'about.docker_hub': 'Docker Hub',
+        'about.sponsor': 'Sostieni Bootimus',
         'about.licence': 'Licenza',
 
         'user.logout': 'Esci',
@@ -1108,6 +1113,7 @@ const TRANSLATIONS = {
         'about.github': 'GitHub',
         'about.report_issues': 'Problemen melden',
         'about.docker_hub': 'Docker Hub',
+        'about.sponsor': 'Bootimus steunen',
         'about.licence': 'Licentie',
 
         'user.logout': 'Uitloggen',
@@ -1317,6 +1323,7 @@ const TRANSLATIONS = {
         'about.github': 'GitHub',
         'about.report_issues': 'Сообщить об ошибке',
         'about.docker_hub': 'Docker Hub',
+        'about.sponsor': 'Поддержать Bootimus',
         'about.licence': 'Лицензия',
 
         'user.logout': 'Выйти',
@@ -1526,6 +1533,7 @@ const TRANSLATIONS = {
         'about.github': 'GitHub',
         'about.report_issues': '反馈问题',
         'about.docker_hub': 'Docker Hub',
+        'about.sponsor': '支持 Bootimus',
         'about.licence': '许可',
 
         'user.logout': '退出',

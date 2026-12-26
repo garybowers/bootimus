@@ -4,6 +4,8 @@
 
 # Modern PXE/HTTP Boot Server
 
+[![Sponsor Bootimus](https://img.shields.io/badge/Sponsor-Bootimus-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/garybowers)
+
 **A production-ready, self-contained PXE and HTTP boot server** written in Go with embedded iPXE bootloaders, SQLite/PostgreSQL support, and a full-featured web admin interface. Deploy in seconds with a single binary or Docker container.
 
 ## Website live
@@ -539,8 +541,15 @@ Copyright 2025-2026 Bootimus Contributors
 
 Contributions welcome! Please open an issue or pull request, and see [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
+## Support the project
+
+Bootimus is free and open source. If it saves you time, you can support its development through [GitHub Sponsors](https://github.com/sponsors/garybowers). Sponsorship goes to Gary Bowers, who maintains the project.
+
+Bug reports, testing on real hardware and pull requests are just as welcome.
+
 ## Links
 
 - **GitHub**: https://github.com/garybowers/bootimus
 - **Docker Hub**: https://hub.docker.com/r/garybowers/bootimus
 - **Documentation**: https://github.com/garybowers/bootimus/tree/main/docs
+- **Sponsor**: https://github.com/sponsors/garybowers

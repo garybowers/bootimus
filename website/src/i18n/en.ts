@@ -31,6 +31,7 @@ export default {
     repo: 'repo',
     docker: 'docker',
     docs: 'docs',
+    sponsor: 'sponsor',
     copy: '© {year} bootimus contributors',
   },
 
