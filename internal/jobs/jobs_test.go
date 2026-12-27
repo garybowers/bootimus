@@ -300,6 +300,40 @@ func TestOtherJobsShareTheList(t *testing.T) {
 	}
 }
 
+type slowResults struct {
+	storage.Storage
+	saving  chan struct{}
+	release chan struct{}
+}
+
+func (s slowResults) UpdateJob(job *models.Job) error {
+	if job.FinishedAt != nil {
+		s.saving <- struct{}{}
+		<-s.release
+	}
+	return s.Storage.UpdateJob(job)
+}
+
+func TestFinishedJobsAreClearedWhileTheirResultIsSaved(t *testing.T) {
+	store := slowResults{storagetest.New(t), make(chan struct{}, 1), make(chan struct{})}
+	e := onStore(t, store)
+	job := e.submit(t, "a")
+	e.waitStarted(t)
+	e.results <- nil
+	<-store.saving
+	if state := e.state(t, job.ID); state != StateSucceeded {
+		t.Fatalf("state = %s", state)
+	}
+	time.AfterFunc(100*time.Millisecond, func() { close(store.release) })
+	cleared, err := e.ClearFinished()
+	if err != nil || cleared != 1 {
+		t.Fatalf("cleared %d, %v", cleared, err)
+	}
+	if list, err := e.List(); err != nil || len(list) != 0 {
+		t.Fatalf("list = %+v, %v", list, err)
+	}
+}
+
 func TestHistoryIsLimited(t *testing.T) {
 	e := newEnvironment(t)
 	old, recent := time.Now().Add(-2*HistoryAge), time.Now()

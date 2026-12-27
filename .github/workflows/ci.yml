@@ -3,6 +3,7 @@ name: CI
 # Runs once per change, on the pull request, and only the jobs that the changed
 # files can affect. Merging does not run it again. release.yml calls this
 # workflow before publishing, and then every job runs.
+# The slow jobs wait for the Go tests, and none of them start if those fail.
 
 on:
   pull_request:
@@ -69,8 +70,8 @@ jobs:
 
   e2e:
     name: PXE boot in QEMU
-    needs: changes
-    if: needs.changes.outputs.boot == 'true'
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.boot == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -121,8 +122,8 @@ jobs:
 
   postgres:
     name: Storage & backup on PostgreSQL
-    needs: changes
-    if: needs.changes.outputs.database == 'true'
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.database == 'true' }}
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -159,8 +160,8 @@ jobs:
 
   docker:
     name: Docker build (no push)
-    needs: changes
-    if: needs.changes.outputs.docker == 'true'
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.docker == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -183,8 +184,8 @@ jobs:
 
   ui:
     name: UI smoke in Playwright
-    needs: changes
-    if: needs.changes.outputs.ui == 'true'
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.ui == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -248,8 +249,8 @@ jobs:
 
   appliance:
     name: Appliance image boot in QEMU
-    needs: changes
-    if: needs.changes.outputs.appliance == 'true'
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.appliance == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -314,8 +315,8 @@ jobs:
 
   appliance-arm64:
     name: Appliance image boot in QEMU (arm64)
-    needs: changes
-    if: needs.changes.outputs.appliance == 'true'
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.appliance == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
