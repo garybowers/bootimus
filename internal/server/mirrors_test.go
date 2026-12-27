@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"bootimus/internal/mirror"
 	"bootimus/internal/models"
 )
 
@@ -219,4 +221,51 @@ func TestCustomProfilePublishesMirrorPresets(t *testing.T) {
 	if published() {
 		t.Error("an empty list should clear the presets")
 	}
+}
+
+func TestMirrorStorageLocations(t *testing.T) {
+	env := newAccessEnv(t)
+	repo := newFlatRepository(t)
+	disk := filepath.Join(t.TempDir(), "disk")
+	env.call(t, http.MethodPost, "/api/mirrors", map[string]interface{}{
+		"name": "own", "format": "apt", "upstreams": []string{repo.URL}, "repositories": []string{"./"}, "architectures": []string{"amd64"}, "verify_signatures": false, "min_free_gb": 0,
+	}, http.StatusCreated, nil)
+	env.syncMirror(t, "own")
+
+	add := map[string]interface{}{"name": "disk", "path": disk}
+	if code, _ := env.doJSON(http.MethodPost, "/api/mirrors/locations", env.viewer, add); code != http.StatusForbidden {
+		t.Errorf("a viewer adding a location = %d", code)
+	}
+	if code, _ := env.doJSON(http.MethodPost, "/api/mirrors/move?name=own", env.viewer, map[string]string{"location": "disk"}); code != http.StatusForbidden {
+		t.Errorf("a viewer moving a mirror = %d", code)
+	}
+	env.call(t, http.MethodPost, "/api/mirrors/locations", add, http.StatusCreated, nil)
+	env.call(t, http.MethodPost, "/api/mirrors/locations", add, http.StatusConflict, nil)
+	env.call(t, http.MethodPost, "/api/mirrors/move?name=own", map[string]string{"location": "nowhere"}, http.StatusNotFound, nil)
+	env.call(t, http.MethodPost, "/api/mirrors/move?name=own", map[string]string{"location": "disk"}, http.StatusAccepted, nil)
+
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		var state mirrorState
+		env.call(t, http.MethodGet, "/api/mirrors/detail?name=own", nil, http.StatusOK, &state)
+		if state.Sync.State == "ok" {
+			if state.Location != "disk" {
+				t.Errorf("location = %q", state.Location)
+			}
+			break
+		}
+		if state.Sync.State != "moving" || time.Now().After(deadline) {
+			t.Fatalf("move state %q: %s", state.Sync.State, state.Sync.Message)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	var locations []mirror.Location
+	env.call(t, http.MethodGet, "/api/mirrors/locations", nil, http.StatusOK, &locations)
+	if len(locations) != 2 || !locations[0].Default || len(locations[1].Mirrors) != 1 {
+		t.Errorf("locations = %+v", locations)
+	}
+	env.call(t, http.MethodDelete, "/api/mirrors/locations?name=disk", nil, http.StatusConflict, nil)
+	env.call(t, http.MethodDelete, "/api/mirrors?name=own", nil, http.StatusOK, nil)
+	env.call(t, http.MethodDelete, "/api/mirrors/locations?name=disk", nil, http.StatusOK, nil)
 }

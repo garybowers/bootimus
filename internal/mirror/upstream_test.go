@@ -248,6 +248,7 @@ func newEnv(t *testing.T) *env {
 	store := storagetest.New(t)
 	m := NewManager(store, t.TempDir())
 	m.retryWait = time.Millisecond
+	m.moveGrace = 0
 	t.Cleanup(m.Stop)
 	return &env{t: t, m: m, store: store}
 }

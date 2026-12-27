@@ -400,6 +400,7 @@ func New(cfg *Config) *Server {
 		s.housekeeping.Register(s.catalogue)
 		if cfg.MirrorsDir != "" {
 			s.mirrors = mirror.NewManager(cfg.Storage, cfg.MirrorsDir)
+			s.mirrors.Reserve(mirror.Folders(cfg.DataDir, cfg.ISODir, cfg.BootDir)...)
 		}
 		s.housekeeping.Register(jobs.HistoryTask{Store: cfg.Storage})
 	}
@@ -2025,6 +2026,8 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mirrors", readWrap(adminHandler.PackageMirrors))
 	mux.HandleFunc("/api/mirrors/detail", readWrap(adminHandler.PackageMirrorDetail))
 	mux.HandleFunc("/api/mirrors/presets", readWrap(adminHandler.PackageMirrorPresets))
+	mux.HandleFunc("/api/mirrors/locations", readWrap(adminHandler.PackageLocations))
+	mux.HandleFunc("/api/mirrors/move", adminWrap(adminHandler.MovePackageMirror))
 	mux.HandleFunc("/api/mirrors/plan", adminWrap(adminHandler.PackageMirrorPlan))
 	mux.HandleFunc("/api/mirrors/sync", adminWrap(adminHandler.SyncPackageMirror))
 	mux.HandleFunc("/api/mirrors/sync/cancel", adminWrap(adminHandler.CancelPackageMirrorSync))

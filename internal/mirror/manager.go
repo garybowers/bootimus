@@ -21,6 +21,7 @@ import (
 
 const (
 	StateRunning     = "running"
+	StateMoving      = "moving"
 	StateOK          = "ok"
 	StateFailed      = "failed"
 	StateCancelled   = "cancelled"
@@ -52,13 +53,19 @@ type Store interface {
 	ListPackageChannels(mirrorID uint) ([]*models.PackageChannel, error)
 	SavePackageChannel(channel *models.PackageChannel) error
 	DeletePackageChannel(id uint) error
+	SetPackageMirrorLocation(id uint, location, leftover string) error
+	ListPackageLocations() ([]*models.PackageLocation, error)
+	SavePackageLocation(location *models.PackageLocation) error
+	DeletePackageLocation(id uint) error
 }
 
 type Manager struct {
 	store     Store
 	root      string
+	reserved  []Reserved
 	now       func() time.Time
 	retryWait time.Duration
+	moveGrace time.Duration
 
 	mu      sync.Mutex
 	running map[string]context.CancelFunc
@@ -83,6 +90,7 @@ func NewManager(store Store, root string) *Manager {
 		root:      root,
 		now:       time.Now,
 		retryWait: time.Second,
+		moveGrace: routeLifetime + time.Second,
 		running:   map[string]context.CancelFunc{},
 		usage:     map[string]measuredUsage{},
 		ctx:       ctx,
@@ -156,10 +164,6 @@ func (m *Manager) dir(name string) string {
 	return filepath.Join(m.root, filepath.Clean("/"+name))
 }
 
-func (m *Manager) files(name string) *blobStore {
-	return &blobStore{root: m.dir(name)}
-}
-
 func (m *Manager) lock(name string) (func(), error) {
 	if !ValidName(name) {
 		return nil, fmt.Errorf("invalid mirror name %q", name)
@@ -216,10 +220,17 @@ func (m *Manager) List() ([]*models.PackageMirror, error) {
 }
 
 func (m *Manager) correctState(mirror *models.PackageMirror) {
-	if mirror.Sync.State == StateRunning && !m.isLocked(mirror.Name) {
-		mirror.Sync.State = StateInterrupted
-		mirror.Sync.Message = "The last sync was interrupted. The next one carries on from where it stopped."
+	if mirror.Location == "" {
+		mirror.Location = DefaultLocation
 	}
+	if (mirror.Sync.State != StateRunning && mirror.Sync.State != StateMoving) || m.isLocked(mirror.Name) {
+		return
+	}
+	message := "The last sync was interrupted. The next one carries on from where it stopped."
+	if mirror.Sync.State == StateMoving {
+		message = fmt.Sprintf("The move was interrupted. The mirror is stored in %s. Move it again to carry on from where it stopped.", mirror.Location)
+	}
+	mirror.Sync.State, mirror.Sync.Message = StateInterrupted, message
 }
 
 func (m *Manager) Create(mirror *models.PackageMirror) error {
@@ -230,8 +241,11 @@ func (m *Manager) Create(mirror *models.PackageMirror) error {
 	if _, err := m.store.GetPackageMirror(mirror.Name); err == nil {
 		return fmt.Errorf("a mirror called %q already exists", mirror.Name)
 	}
-	mirror.ID = 0
+	mirror.ID, mirror.Leftover = 0, ""
 	mirror.Sync = models.PackageSyncStatus{}
+	if _, err := m.claim(mirror.Location, mirror.Name); err != nil {
+		return err
+	}
 	channels := make([]*models.PackageChannel, len(DefaultChannels))
 	for i, name := range DefaultChannels {
 		channels[i] = &models.PackageChannel{Name: name, Follow: i == 0}
@@ -251,6 +265,9 @@ func (m *Manager) Update(mirror *models.PackageMirror) error {
 	if err := Validate(mirror); err != nil {
 		return err
 	}
+	if mirror.Location != existing.Location {
+		return errors.New("move the mirror to change where it is stored")
+	}
 	if mirror.Format != existing.Format {
 		return errors.New("the format of a mirror cannot change; add a new mirror instead")
 	}
@@ -262,13 +279,26 @@ func (m *Manager) Update(mirror *models.PackageMirror) error {
 	return nil
 }
 
-func (m *Manager) Remove(name string) error {
-	mirror, err := m.Get(name)
-	if err != nil {
+func (m *Manager) Remove(name string, force bool) error {
+	if _, err := m.Get(name); err != nil {
 		return err
 	}
 	unlock, err := m.lock(name)
 	if err != nil {
+		return err
+	}
+	mirror, err := m.store.GetPackageMirror(name)
+	if err != nil {
+		unlock()
+		return fmt.Errorf("mirror %q: %w", name, ErrNotFound)
+	}
+	store, err := m.openAt(mirror.Location, name)
+	if err != nil && !(force && (errors.Is(err, ErrUnavailable) || errors.Is(err, ErrNotFound))) {
+		unlock()
+		return err
+	}
+	if err := m.discardLeftover(mirror); err != nil && !force {
+		unlock()
 		return err
 	}
 	if err := m.store.DeletePackageMirror(mirror.ID); err != nil {
@@ -277,14 +307,14 @@ func (m *Manager) Remove(name string) error {
 	}
 	m.routes.forget(name)
 	m.forgetUsage(name)
-	dir := m.dir(name)
-	for _, sub := range []string{"pool", "snapshots", "tmp", "keys"} {
-		if err := os.RemoveAll(filepath.Join(dir, sub)); err != nil {
+	if store != nil {
+		if err := store.remove(); err != nil {
 			unlock()
 			return fmt.Errorf("remove mirror files: %w", err)
 		}
 	}
 	unlock()
+	dir := m.dir(name)
 	if err := os.Remove(filepath.Join(dir, ".lock")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove mirror files: %w", err)
 	}
@@ -416,10 +446,14 @@ func (m *Manager) Promote(name, channel, ref string) (*models.PackageChannel, er
 	if err != nil {
 		return nil, err
 	}
-	if _, err := m.files(name).readManifest(snapshot.Digest); err != nil {
+	store, err := m.open(name)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := store.readManifest(snapshot.Digest); err != nil {
 		return nil, fmt.Errorf("snapshot %d cannot be used: %w", snapshot.ID, err)
 	}
-	return c, m.move(name, c, snapshot.ID)
+	return c, m.moveChannel(name, c, snapshot.ID)
 }
 
 func (m *Manager) Rollback(name, channel string) (*models.PackageChannel, error) {
@@ -433,7 +467,7 @@ func (m *Manager) Rollback(name, channel string) (*models.PackageChannel, error)
 	return m.Promote(name, channel, strconv.FormatUint(uint64(*c.PreviousID), 10))
 }
 
-func (m *Manager) move(name string, c *models.PackageChannel, snapshotID uint) error {
+func (m *Manager) moveChannel(name string, c *models.PackageChannel, snapshotID uint) error {
 	if c.SnapshotID != nil && *c.SnapshotID == snapshotID {
 		return nil
 	}
@@ -469,6 +503,9 @@ func (m *Manager) DeleteSnapshot(name string, id uint) (int64, error) {
 		return 0, err
 	}
 	defer unlock()
+	if _, err := m.open(name); err != nil {
+		return 0, err
+	}
 	if err := m.store.DeletePackageSnapshot(snapshot.ID); err != nil {
 		return 0, fmt.Errorf("delete snapshot: %w", err)
 	}
@@ -476,8 +513,7 @@ func (m *Manager) DeleteSnapshot(name string, id uint) (int64, error) {
 }
 
 func (m *Manager) Prune(name string) (int64, error) {
-	mirror, err := m.Get(name)
-	if err != nil {
+	if _, err := m.Get(name); err != nil {
 		return 0, err
 	}
 	unlock, err := m.lock(name)
@@ -485,10 +521,21 @@ func (m *Manager) Prune(name string) (int64, error) {
 		return 0, err
 	}
 	defer unlock()
+	mirror, err := m.Get(name)
+	if err != nil {
+		return 0, err
+	}
+	store, err := m.open(name)
+	if err != nil {
+		return 0, err
+	}
+	if err := m.discardLeftover(mirror); err != nil {
+		return 0, err
+	}
 	if err := m.applyRetention(mirror); err != nil {
 		return 0, err
 	}
-	if err := m.files(name).clearTmp(); err != nil {
+	if err := store.clearTmp(); err != nil {
 		return 0, fmt.Errorf("clear unfinished downloads: %w", err)
 	}
 	return m.prune(mirror)
@@ -534,7 +581,11 @@ func (m *Manager) prune(mirror *models.PackageMirror) (int64, error) {
 	for i, snapshot := range snapshots {
 		digests[i] = snapshot.Digest
 	}
-	_, freed, err := m.files(mirror.Name).prune(digests)
+	store, err := m.open(mirror.Name)
+	if err != nil {
+		return 0, err
+	}
+	_, freed, err := store.prune(digests)
 	m.forgetUsage(mirror.Name)
 	return freed, err
 }
@@ -549,7 +600,11 @@ func (m *Manager) Usage(name string) int64 {
 	if ok && time.Since(cached.measured) < usageLifetime {
 		return cached.bytes
 	}
-	bytes := m.files(name).usage()
+	store, err := m.open(name)
+	if err != nil {
+		return 0
+	}
+	bytes := store.usage()
 	m.mu.Lock()
 	m.usage[name] = measuredUsage{bytes: bytes, measured: time.Now()}
 	m.mu.Unlock()

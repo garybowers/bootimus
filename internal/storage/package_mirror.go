@@ -111,6 +111,29 @@ func deletePackageChannel(db *gorm.DB, id uint) error {
 	return db.Delete(&models.PackageChannel{}, id).Error
 }
 
+func setPackageMirrorLocation(db *gorm.DB, id uint, location, leftover string) error {
+	return db.Model(&models.PackageMirror{}).Where("id = ?", id).UpdateColumns(map[string]interface{}{
+		"location": location,
+		"leftover": leftover,
+	}).Error
+}
+
+func listPackageLocations(db *gorm.DB) ([]*models.PackageLocation, error) {
+	var locations []*models.PackageLocation
+	if err := db.Order("name ASC").Find(&locations).Error; err != nil {
+		return nil, err
+	}
+	return locations, nil
+}
+
+func savePackageLocation(db *gorm.DB, location *models.PackageLocation) error {
+	return db.Save(location).Error
+}
+
+func deletePackageLocation(db *gorm.DB, id uint) error {
+	return db.Delete(&models.PackageLocation{}, id).Error
+}
+
 func (s *SQLiteStore) ListPackageMirrors() ([]*models.PackageMirror, error) {
 	return listPackageMirrors(s.db)
 }
@@ -205,4 +228,36 @@ func (s *PostgresStore) SavePackageChannel(channel *models.PackageChannel) error
 
 func (s *PostgresStore) DeletePackageChannel(id uint) error {
 	return deletePackageChannel(s.db, id)
+}
+
+func (s *SQLiteStore) SetPackageMirrorLocation(id uint, location, leftover string) error {
+	return setPackageMirrorLocation(s.db, id, location, leftover)
+}
+
+func (s *SQLiteStore) ListPackageLocations() ([]*models.PackageLocation, error) {
+	return listPackageLocations(s.db)
+}
+
+func (s *SQLiteStore) SavePackageLocation(location *models.PackageLocation) error {
+	return savePackageLocation(s.db, location)
+}
+
+func (s *SQLiteStore) DeletePackageLocation(id uint) error {
+	return deletePackageLocation(s.db, id)
+}
+
+func (s *PostgresStore) SetPackageMirrorLocation(id uint, location, leftover string) error {
+	return setPackageMirrorLocation(s.db, id, location, leftover)
+}
+
+func (s *PostgresStore) ListPackageLocations() ([]*models.PackageLocation, error) {
+	return listPackageLocations(s.db)
+}
+
+func (s *PostgresStore) SavePackageLocation(location *models.PackageLocation) error {
+	return savePackageLocation(s.db, location)
+}
+
+func (s *PostgresStore) DeletePackageLocation(id uint) error {
+	return deletePackageLocation(s.db, id)
 }

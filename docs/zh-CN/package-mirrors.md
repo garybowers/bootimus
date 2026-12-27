@@ -118,6 +118,7 @@ Arch、Debian 和 Ubuntu 预设已启用此功能。**Fedora 不对其软件源�
 
 | 设置 | CLI 参数 | 默认值 | 含义 |
 |------|----------|--------|------|
+| Storage location | `--location` | `default` | 文件的存放位置,见[存储](#存储)。之后可用 **Move** 或 `bootimus mirror move` 更改 |
 | Automatic sync | `--schedule` | 关闭 | Cron 计划,例如 `0 3 * * 1`;留空表示仅手动 |
 | Snapshots to keep | `--keep` | 4 | 同步后删除较旧的快照,通道使用的除外;`0` 表示全部保留 |
 | Disk space to leave free | `--min-free` | 20 GB | 会占用这部分空间的同步不会启动 |
@@ -128,7 +129,32 @@ Arch、Debian 和 Ubuntu 预设已启用此功能。**Fedora 不对其软件源�
 
 使用 **Edit** 或 `bootimus mirror set <name>` 进行修改。
 
-镜像存放在数据目录的 `mirrors/` 中。它们可能很大;`--mirrors-dir` 可将其放在[另一块磁盘](deployment.md#单独的-iso-目录和引导加载程序目录)上。备份包含设置,但不包含已下载的软件包。
+## 存储
+
+除非您选择其他位置,否则镜像存放在数据目录的 `mirrors/` 中。它们可能很大,因此每个镜像都可以放在自己的磁盘或文件夹中。
+
+在 Package Mirrors 页面的 **Storage** 下点击 **Add Storage Location**,然后在添加镜像时选择该位置。每个位置都会显示可用空间。命令行方式:
+
+```bash
+bootimus mirror location add big-disk /mnt/big/mirrors
+bootimus mirror location list
+bootimus mirror add debian --preset debian-13 --location big-disk
+```
+
+- 如果上级文件夹存在,Bootimus 会创建该文件夹。它不能与数据目录、ISO 目录、引导加载程序目录或其他存储位置重叠。
+- 在 Docker 中,请先将磁盘挂载到容器,例如 `-v /mnt/big:/big`,并使用容器内的路径。
+- `--mirrors-dir` 可将默认位置本身放到[另一块磁盘](deployment.md#单独的-iso-目录和引导加载程序目录)上。
+- 备份包含设置,但不包含已下载的软件包。
+
+### 移动镜像
+
+在镜像上点击 **Move**,或运行 `bootimus mirror move debian big-disk`。移动期间机器可以继续安装。复制到另一块磁盘时会检查每个软件包的校验和,只有新副本完整后才会删除旧副本。如果中途停止,镜像会留在原处。
+
+### 磁盘缺失时
+
+Bootimus 会在存储位置中留下小的标记文件。如果这些文件不存在(例如磁盘未挂载),同步会报错停止,而不会写满其下层的磁盘;在磁盘恢复之前,机器会收到错误。
+
+如果磁盘现在挂载在其他位置,请用 **Edit** 或 `bootimus mirror location set big-disk /new/path` 修改该位置。如果磁盘已丢失,请使用 `--take-over` 将该位置指向一个空文件夹并重新同步。这会创建新的快照,未跟随新快照的通道需要重新发布。
 
 ## 地址
 

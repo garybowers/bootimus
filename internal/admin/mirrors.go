@@ -15,8 +15,9 @@ import (
 
 type mirrorSummary struct {
 	*models.PackageMirror
-	Channels  []*models.PackageChannel `json:"channels"`
-	DiskBytes int64                    `json:"disk_bytes"`
+	Channels     []*models.PackageChannel `json:"channels"`
+	DiskBytes    int64                    `json:"disk_bytes"`
+	StorageError string                   `json:"storage_error,omitempty"`
 }
 
 type mirrorDetail struct {
@@ -34,7 +35,7 @@ type mirrorTarget struct {
 func (h *Handler) usageDirs() []string {
 	dirs := []string{h.isoDir, h.bootDir}
 	if h.Mirrors != nil {
-		dirs = append(dirs, h.Mirrors.Root())
+		dirs = append(dirs, h.Mirrors.Paths()...)
 	}
 	return dirs
 }
@@ -52,7 +53,7 @@ func (h *Handler) mirrorError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, mirror.ErrNotFound):
 		status = http.StatusNotFound
-	case errors.Is(err, mirror.ErrBusy), errors.Is(err, mirror.ErrInUse):
+	case errors.Is(err, mirror.ErrBusy), errors.Is(err, mirror.ErrInUse), errors.Is(err, mirror.ErrUnavailable), errors.Is(err, mirror.ErrClaimed):
 		status = http.StatusConflict
 	}
 	h.sendJSON(w, status, Response{Success: false, Error: err.Error()})
@@ -87,7 +88,7 @@ func (h *Handler) summariseMirror(m *models.PackageMirror) (mirrorSummary, error
 	if err != nil {
 		return mirrorSummary{}, err
 	}
-	return mirrorSummary{PackageMirror: m, Channels: channels, DiskBytes: h.Mirrors.Usage(m.Name)}, nil
+	return mirrorSummary{PackageMirror: m, Channels: channels, DiskBytes: h.Mirrors.Usage(m.Name), StorageError: h.Mirrors.StorageError(m)}, nil
 }
 
 func (h *Handler) PackageMirrors(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +113,7 @@ func (h *Handler) PackageMirrors(w http.ResponseWriter, r *http.Request) {
 		h.updatePackageMirror(w, r)
 	case http.MethodDelete:
 		name := r.URL.Query().Get("name")
-		if err := h.Mirrors.Remove(name); err != nil {
+		if err := h.Mirrors.Remove(name, r.URL.Query().Get("force") == "true"); err != nil {
 			h.mirrorError(w, err)
 			return
 		}

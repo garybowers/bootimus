@@ -80,6 +80,16 @@ func (s *blobStore) prepare() error {
 	return nil
 }
 
+func (s *blobStore) remove() error {
+	for _, name := range []string{"pool", "snapshots", "tmp", "keys", mirrorMarker} {
+		if err := os.RemoveAll(filepath.Join(s.root, name)); err != nil {
+			return err
+		}
+	}
+	_ = os.Remove(s.root)
+	return nil
+}
+
 func (s *blobStore) clearTmp() error {
 	return os.RemoveAll(s.tmpDir())
 }
@@ -137,24 +147,31 @@ func (w *blobWriter) abort() {
 
 func (w *blobWriter) commit() (string, int64, error) {
 	sum := w.sum()
-	if err := w.file.Chmod(0644); err != nil {
-		w.abort()
-		return "", 0, fmt.Errorf("set file mode: %w", err)
-	}
-	if err := w.file.Close(); err != nil {
-		os.Remove(w.file.Name())
-		return "", 0, fmt.Errorf("close downloaded file: %w", err)
-	}
 	target := w.store.blobPath(sum)
 	if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
-		os.Remove(w.file.Name())
+		w.abort()
 		return "", 0, fmt.Errorf("create pool directory: %w", err)
+	}
+	if err := w.commitAs(target); err != nil {
+		return "", 0, err
+	}
+	return sum, w.size, nil
+}
+
+func (w *blobWriter) commitAs(target string) error {
+	if err := w.file.Chmod(0644); err != nil {
+		w.abort()
+		return fmt.Errorf("set file mode: %w", err)
+	}
+	if err := errors.Join(flushFile(w.file), w.file.Close()); err != nil {
+		os.Remove(w.file.Name())
+		return fmt.Errorf("close stored file: %w", err)
 	}
 	if err := os.Rename(w.file.Name(), target); err != nil {
 		os.Remove(w.file.Name())
-		return "", 0, fmt.Errorf("store downloaded file: %w", err)
+		return fmt.Errorf("store file: %w", err)
 	}
-	return sum, w.size, nil
+	return nil
 }
 
 func (s *blobStore) put(data []byte) (string, int64, error) {
@@ -326,7 +343,7 @@ func (s *blobStore) prune(digests []string) (int, int64, error) {
 func (s *blobStore) usage() int64 {
 	var total int64
 	filepath.WalkDir(s.root, func(_ string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || d.Name() == mirrorMarker {
 			return nil
 		}
 		if info, infoErr := d.Info(); infoErr == nil {

@@ -62,6 +62,7 @@ var viewerReadRoutes = map[string]bool{
 	"/api/mirrors":                   true,
 	"/api/mirrors/detail":            true,
 	"/api/mirrors/presets":           true,
+	"/api/mirrors/locations":         true,
 	"/api/mirrors/compare":           true,
 	"/api/mirrors/client-config":     true,
 	"/api/mirrors/export":            true,
