@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
+	"bootimus/internal/jobs"
 	"bootimus/internal/models"
 	"bootimus/internal/storage/storagetest"
 	"bootimus/internal/tools"
@@ -35,7 +35,8 @@ func TestDownloadToolAcceptsCustomTools(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h := &Handler{storage: store, toolsManager: tm}
+	h := newJobsHandler(t, store)
+	h.toolsManager = tm
 
 	cases := []struct {
 		name string
@@ -55,8 +56,15 @@ func TestDownloadToolAcceptsCustomTools(t *testing.T) {
 		}
 	}
 
-	deadline := time.Now().Add(5 * time.Second)
-	for tm.InProgress("my-rescue") && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	job, ok := h.Jobs.Latest(jobToolDownload, "my-rescue")
+	if !ok {
+		t.Fatal("the tool download is not in the job list")
+	}
+	job, err := h.Jobs.Wait(t.Context(), job.ID)
+	if err != nil || job.State != jobs.StateFailed || job.Title != "My Rescue" || !job.CanRetry {
+		t.Fatalf("job = %+v, %v", job, err)
+	}
+	if progress := tm.GetProgress("my-rescue"); progress.Status != "error" {
+		t.Errorf("tool progress = %+v", progress)
 	}
 }
