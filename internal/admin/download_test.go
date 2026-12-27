@@ -17,6 +17,7 @@ func TestISODownloadFilename(t *testing.T) {
 		{url: "https://example.com/pub/ubuntu.iso", requested: "sub/dir.iso", wantErr: true},
 		{url: "https://example.com/pub/ubuntu.iso", requested: `..\evil.iso`, wantErr: true},
 		{url: "https://example.com/pub/ubuntu.iso", requested: "..", wantErr: true},
+		{url: "https://example.com/pub/ubuntu.iso", requested: "a\x00b.iso", wantErr: true},
 	}
 	for _, c := range cases {
 		got, err := isoDownloadFilename(c.url, c.requested)

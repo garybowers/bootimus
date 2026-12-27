@@ -17,6 +17,7 @@ import (
 	"bootimus/internal/imagescan"
 	"bootimus/internal/jobs"
 	"bootimus/internal/models"
+	"bootimus/internal/pathsafe"
 	"bootimus/internal/uki"
 )
 
@@ -51,12 +52,12 @@ type imageDownload struct {
 func isoDownloadFilename(rawURL, requested string) (string, error) {
 	if requested == "" {
 		filename := filepath.Base(rawURL)
-		if !imagescan.IsSupportedFilename(filename) {
+		if !pathsafe.Segment(filename) || !imagescan.IsSupportedFilename(filename) {
 			return "", fmt.Errorf("URL must point to an .iso file or a unified kernel image (.efi)")
 		}
 		return filename, nil
 	}
-	if requested == "." || requested == ".." || strings.ContainsAny(requested, `/\`) {
+	if !pathsafe.Segment(requested) {
 		return "", fmt.Errorf("filename must be a plain file name without directories")
 	}
 	if !imagescan.IsSupportedFilename(requested) {
@@ -93,12 +94,17 @@ func (h *Handler) DownloadISO(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Filename = filename
+	destPath, ok := h.imageFilePath(filename)
+	if !ok {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid filename"})
+		return
+	}
 
 	if !h.jobsReady(w) {
 		return
 	}
 	if !h.jobActive(jobImageDownload, filename) {
-		if _, err := os.Stat(filepath.Join(h.isoDir, filename)); err == nil {
+		if _, err := os.Stat(destPath); err == nil {
 			h.sendJSON(w, http.StatusConflict, Response{
 				Success: false,
 				Error:   "File already exists",
@@ -170,7 +176,10 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 		return err
 	}
 	run.Detail("url", jobs.Redact(req.URL))
-	destPath := filepath.Join(h.isoDir, req.Filename)
+	destPath, ok := h.imageFilePath(req.Filename)
+	if !ok {
+		return errors.New("invalid filename")
+	}
 	if _, err := os.Lstat(destPath); err == nil {
 		return download.ErrExists
 	}
