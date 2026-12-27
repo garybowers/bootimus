@@ -41,6 +41,8 @@ type MenuBuilder struct {
 	profileImageID     uint
 	bootAuthURL        string
 	bootAccess         bootMenuAccess
+	occupiedGroups     map[uint]bool
+	layout             *arrangedMenus
 }
 
 func (s *Server) resolveSANTarget(client *models.Client) (*models.SANTarget, bool) {
@@ -153,12 +155,24 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 		bootAccess:         access,
 	}
 	mb.remoteBase, mb.remoteImages = s.remoteImages(images)
+	if mb.isArranged() {
+		occupied, err := s.occupiedGroups()
+		if err != nil {
+			log.Printf("Warning: Failed to load images for the menu layout: %v", err)
+			occupied = map[uint]bool{}
+			for _, group := range groups {
+				occupied[group.ID] = true
+			}
+		}
+		mb.occupiedGroups = occupied
+	}
 
 	return mb.Build()
 }
 
 func (mb *MenuBuilder) Build() string {
 	var sb strings.Builder
+	mb.prepareLayout()
 
 	sb.WriteString("#!ipxe\n\n")
 	if mb.bootAccess.imageID != 0 {
@@ -177,8 +191,12 @@ func (mb *MenuBuilder) Build() string {
 	} else if mb.nextBootSAN && mb.sanTarget != nil {
 		sb.WriteString("goto san\n\n")
 	}
-	sb.WriteString(mb.buildMainMenu())
-	sb.WriteString(mb.buildGroupMenus())
+	if mb.layout != nil {
+		sb.WriteString(mb.buildArrangedMenus())
+	} else {
+		sb.WriteString(mb.buildMainMenu())
+		sb.WriteString(mb.buildGroupMenus())
+	}
 	sb.WriteString(mb.buildImageBootSections())
 	sb.WriteString(mb.buildDiskImagingSection())
 	sb.WriteString(mb.buildFooter())
@@ -480,6 +498,9 @@ func (mb *MenuBuilder) imageSectionReturn(img *models.Image) string {
 	if mb.bootAccess.imageID != 0 {
 		return "exit\n"
 	}
+	if mb.layout != nil {
+		return "goto " + mb.layout.label(mb.layout.imageMenu(img)) + "\n"
+	}
 	if img.GroupID != nil {
 		return fmt.Sprintf("goto group%d\n", *img.GroupID)
 	}
@@ -663,7 +684,9 @@ func (mb *MenuBuilder) expandPlaceholders(img *models.Image, text, baseURL, enco
 func (mb *MenuBuilder) buildFooter() string {
 	var sb strings.Builder
 
-	if len(mb.enabledTools) > 0 {
+	if mb.layout != nil {
+		sb.WriteString(mb.buildArrangedToolsMenu())
+	} else if len(mb.enabledTools) > 0 {
 		sb.WriteString(":tools\n")
 		sb.WriteString(fmt.Sprintf("menu %s - Tools\n", mb.menuTitle()))
 		for _, t := range mb.enabledTools {

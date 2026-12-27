@@ -1894,6 +1894,7 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
 	}))
+	mux.HandleFunc("/api/boot-menu/layout", readWrap(adminHandler.MenuLayout))
 	mux.HandleFunc("/api/groups/update", adminWrap(adminHandler.UpdateImageGroup))
 	mux.HandleFunc("/api/groups/delete", adminWrap(adminHandler.DeleteImageGroup))
 

@@ -164,9 +164,11 @@ var APISections = []APISection{
 	}},
 	{Tag: "Image Groups", Endpoints: []APIEndpoint{
 		{Method: "GET", Path: "/api/groups", Summary: "List image groups.", ReadOnly: true},
-		{Method: "POST", Path: "/api/groups", Summary: "Create an image group.", Body: "{name, parent_id, description, order}"},
-		{Method: "PUT", Path: "/api/groups/update", Summary: "Update an image group.", Params: []APIParam{qID("Group ID")}, Body: "{name, parent_id, description, order}"},
-		{Method: "DELETE", Path: "/api/groups/delete", Summary: "Delete an image group.", Params: []APIParam{qID("Group ID")}},
+		{Method: "POST", Path: "/api/groups", Summary: "Create an image group, which is also a boot menu submenu.", Body: "{name, parent_id, description, order, enabled}"},
+		{Method: "PUT", Path: "/api/groups/update", Summary: "Update an image group. Omitted fields are kept.", Params: []APIParam{qID("Group ID")}, Body: "{name, parent_id, description, order, enabled}"},
+		{Method: "GET", Path: "/api/boot-menu/layout", Summary: "The main menu and every submenu with their entries in order, before client access rules are applied.", ReadOnly: true},
+		{Method: "PUT", Path: "/api/boot-menu/layout", Summary: "Arrange the entries of one or more menus. Menu 0 is the main menu. Listing an image or submenu moves it into that menu; an empty list restores the automatic order. Entries are image:<filename>, group:<id>, tool:<name>, heading:<text>, tools, san, lock, local, shell, reboot and back. With revision, the update is refused if the layout has changed.", Body: "{revision?, menus: [{id, entries[]}]}"},
+		{Method: "DELETE", Path: "/api/groups/delete", Summary: "Delete an image group. Its images and submenus move to the main menu.", Params: []APIParam{qID("Group ID")}},
 	}},
 	{Tag: "Bootloaders", Endpoints: []APIEndpoint{
 		{Method: "GET", Path: "/api/bootloaders", Summary: "List bootloader sets with their built_in flag.", ReadOnly: true},
