@@ -184,6 +184,31 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/prof
 | `boot_params_with_squashfs` | Non | Boot params alternatifs utilisés quand un squashfs est détecté |
 | `auto_install_type` | Non | Format d'auto-install : `preseed`, `kickstart`, `autoinstall`, `autounattend`, `autoyast`, `agama`, `ignition`, `proxmox` (voir [Installation automatique](auto-install.md#formats-supportés)) |
 | `boot_method` | Non | Override de la méthode de boot (par ex. `wimboot` pour Windows) |
+| `package_mirrors` | Non | Préréglages proposés à l'ajout d'un [miroir de paquets](package-mirrors.md) ; voir [plus bas](#préréglages-de-miroirs-de-paquets) |
+
+### Préréglages de miroirs de paquets
+
+Un profil peut aussi décrire les dépôts de paquets de sa distribution. Chaque entrée de `package_mirrors` est un préréglage pour les [miroirs de paquets](package-mirrors.md) :
+
+```json
+"package_mirrors": [
+  {
+    "id": "my-distro",
+    "name": "My Distro 5",
+    "size_hint": "about 40 GB",
+    "format": "apt",
+    "upstreams": ["https://packages.example.org/my-distro"],
+    "repositories": ["stable", "stable-updates"],
+    "components": ["main"],
+    "architectures": ["amd64"],
+    "verify_signatures": true,
+    "keyring": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n...",
+    "client_key": "/usr/share/keyrings/my-distro.gpg"
+  }
+]
+```
+
+Le plus simple est d'utiliser **Export Preset** sur un miroir qui fonctionne déjà. Dans le formulaire de profil personnalisé, colle-le dans **Package Mirror Presets**. Enregistrer un profil via l'API sans `package_mirrors` conserve ses préréglages ; une liste vide les supprime.
 
 ## Placeholders
 

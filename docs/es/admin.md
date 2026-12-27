@@ -469,6 +469,27 @@ GET /api/stats
 
 Consulta la [guía de imágenes de disco](disk-imaging.md) para el flujo de trabajo.
 
+#### Réplicas de paquetes
+
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| `GET` | `/api/mirrors` | Listar réplicas con sus canales, estado de sincronización y espacio en disco |
+| `POST` / `PUT` / `DELETE` | `/api/mirrors?name=<name>` | Añadir, cambiar o quitar una réplica |
+| `GET` | `/api/mirrors/detail?name=<name>` | Una réplica con sus canales, instantáneas y avisos |
+| `GET` | `/api/mirrors/presets` | Preajustes de los perfiles de distribución |
+| `POST` | `/api/mirrors/plan?name=<name>` | Qué descargaría una sincronización, para una réplica o para ajustes sin guardar |
+| `POST` | `/api/mirrors/sync?name=<name>` | Iniciar una sincronización en segundo plano |
+| `POST` | `/api/mirrors/sync/cancel?name=<name>` | Detener una sincronización en curso |
+| `GET` | `/api/mirrors/compare?name=<name>&from=<a>&to=<b>` | Paquetes que difieren entre dos instantáneas |
+| `POST` | `/api/mirrors/promote?name=<name>`, `/rollback?name=<name>` | Mover un canal: `{channel, snapshot}`, o volver a su instantánea anterior: `{channel}` |
+| `POST` / `DELETE` | `/api/mirrors/channels?name=<name>` | Añadir o cambiar un canal: `{channel, follow}`, o eliminarlo (`&channel=`) |
+| `DELETE` | `/api/mirrors/snapshots?name=<name>&id=<id>` | Eliminar una instantánea que ningún canal usa |
+| `POST` | `/api/mirrors/prune?name=<name>` | Eliminar instantáneas sobrantes y archivos sin usar |
+| `GET` | `/api/mirrors/client-config?name=<name>&channel=<channel>` | Ajustes para un equipo |
+| `GET` | `/api/mirrors/export?name=<name>` | Los ajustes como preajuste |
+
+Consulta la [guía de réplicas de paquetes](package-mirrors.md) para el flujo de trabajo.
+
 #### Descargas
 
 | Método | Endpoint | Descripción |

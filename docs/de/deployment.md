@@ -283,6 +283,7 @@ Standardmäßig liegen die ISO-Images und die eigenen Bootloader-Sets in `isos/`
 |---------|------|----------------------|---------|
 | `iso_dir` | `--iso-dir` | `BOOTIMUS_ISO_DIR` | `<data_dir>/isos` |
 | `bootloaders_dir` | `--bootloaders-dir` | `BOOTIMUS_BOOTLOADERS_DIR` | `<data_dir>/bootloaders` |
+| `mirrors_dir` | `--mirrors-dir` | `BOOTIMUS_MIRRORS_DIR` | `<data_dir>/mirrors` |
 
 ```bash
 bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
@@ -293,6 +294,7 @@ bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
 - Das ISO-Verzeichnis darf weder das Daten-Verzeichnis sein noch es enthalten, und die beiden Verzeichnisse dürfen nicht identisch sein oder ineinander liegen. Mit einem solchen Layout verweigert Bootimus den Start.
 - Backups lassen das ISO-Verzeichnis aus, egal wo es liegt. Bootloader-Sets werden im Archiv immer als `bootloaders/` gespeichert und in das konfigurierte Bootloader-Verzeichnis wiederhergestellt.
 - In Docker das zusätzliche Volume einhängen und die Umgebungsvariable setzen, zum Beispiel `-v /mnt/images:/images -e BOOTIMUS_ISO_DIR=/images`.
+- `mirrors_dir` enthält die [Paketspiegel](package-mirrors.md), die Hunderte Gigabyte belegen können. Es gelten dieselben Regeln für die Lage, und Backups lassen das Verzeichnis aus.
 
 ### Plattenplatz-Bedarf
 
@@ -548,6 +550,7 @@ admin_port: 8081
 data_dir: ./data          # Basis-Daten-Verzeichnis
 iso_dir: ""                # ISO-Images und extrahierte Boot-Dateien (Standard: <data_dir>/isos)
 bootloaders_dir: ""        # Eigene Bootloader-Sets (Standard: <data_dir>/bootloaders)
+mirrors_dir: ""            # Paketspiegel (Standard: <data_dir>/mirrors)
 server_addr: ""           # Wird auto-erkannt, wenn leer
 bind_interface: ""        # Bindet alle Listener an eine Netzwerkkarte, z. B. eth0 (nur Linux; alle Schnittstellen, wenn leer)
 
@@ -573,6 +576,7 @@ export BOOTIMUS_ADMIN_TLS_ENABLED=true          # HTTPS-Admin-Oberfläche, selbs
 export BOOTIMUS_DATA_DIR=/var/lib/bootimus/data
 export BOOTIMUS_ISO_DIR=/mnt/images
 export BOOTIMUS_BOOTLOADERS_DIR=/var/lib/bootimus/bootloaders
+export BOOTIMUS_MIRRORS_DIR=/var/lib/bootimus/mirrors
 export BOOTIMUS_SERVER_ADDR=192.168.1.100
 
 # Datenbank-Einstellungen (nur PostgreSQL)
