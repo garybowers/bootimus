@@ -122,6 +122,10 @@ type Storage interface {
 	ListPackageChannels(mirrorID uint) ([]*models.PackageChannel, error)
 	SavePackageChannel(channel *models.PackageChannel) error
 	DeletePackageChannel(id uint) error
+	SetPackageMirrorLocation(id uint, location, leftover string) error
+	ListPackageLocations() ([]*models.PackageLocation, error)
+	SavePackageLocation(location *models.PackageLocation) error
+	DeletePackageLocation(id uint) error
 
 	GetWebhookConfig() (*models.WebhookConfig, error)
 	UpdateWebhookConfig(cfg *models.WebhookConfig) error

@@ -3,6 +3,9 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
 import { scan, setTheme, settle, themes } from './accessibility-helpers';
+import { mkdtemp, readdir, rename, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, loginAsAdmin, loginAsViewer, openTab, test, uniqueSuffix } from './helpers';
 
 type Upstream = { url: string; publish: (packages: Record<string, string>) => void; close: () => Promise<void> };
@@ -122,6 +125,86 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
     await expect(page.locator('#mirrors-table')).not.toContainText(name);
   } finally {
     await upstream.close();
+  }
+});
+
+test('a mirror can be stored on another disk, moved, and survives the disk going missing', async ({ page }) => {
+  const upstream = await startUpstream();
+  const folder = await mkdtemp(join(tmpdir(), 'bootimus-mirrors-'));
+  const disk = join(folder, 'disk');
+  const suffix = uniqueSuffix();
+  const location = `disk-${suffix}`;
+  const name = `moved-${suffix}`;
+  const row = page.locator('#mirror-locations tbody tr').filter({ hasText: location });
+  const form = page.locator('#mirror-location-form');
+  try {
+    upstream.publish({ alpha: '1.0' });
+    await loginAsAdmin(page);
+    await openTab(page, 'mirrors');
+    await expect(page.locator('#mirror-locations tbody tr').first()).toContainText('Default');
+
+    await page.getByRole('button', { name: 'Add Storage Location' }).click();
+    await form.getByLabel('Name').fill(location);
+    await form.getByLabel('Folder', { exact: true }).fill(join(folder, 'missing', 'disk'));
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(form.getByRole('alert')).toContainText('does not exist');
+    await form.getByLabel('Folder', { exact: true }).fill(disk);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(row).toContainText(disk);
+    await expect(row).toContainText(/[\d.,]+ [MGT]B of [\d.,]+ [MGT]B/);
+    await page.selectOption('#lang-select', 'de');
+    await expect(page.locator('#mirror-locations thead')).toContainText('Ordner');
+    await expect(row).toContainText(' von ');
+    await page.selectOption('#lang-select', 'en-GB');
+    await expectAccessible(page);
+
+    await page.getByRole('button', { name: 'Add Mirror' }).click();
+    await page.selectOption('#mirror-preset', 'custom');
+    await page.fill('#mirror-name', name);
+    await page.selectOption('#mirror-location', location);
+    await page.selectOption('#mirror-format', 'apt');
+    await page.fill('#mirror-upstreams', upstream.url);
+    await page.fill('#mirror-repositories', './');
+    await page.fill('#mirror-architectures', 'amd64');
+    await page.fill('#mirror-min_free_gb', '0');
+    await page.locator('#mirror-form button[type="submit"]').click();
+    const facts = page.locator('#mirror-facts');
+    const buttons = page.locator('#mirror-detail-buttons');
+    await expect(facts).toContainText(location);
+    await expect(facts).toContainText('0 B');
+    await buttons.getByRole('button', { name: 'Sync Now' }).click();
+    await expect(page.locator('#mirror-snapshots tbody tr')).toHaveCount(1);
+    await expect(facts).toContainText('Synced');
+    expect(await readdir(join(disk, name))).toContain('pool');
+
+    await rename(disk, `${disk}-away`);
+    await buttons.getByRole('button', { name: 'Sync Now' }).click();
+    await expect(page.locator('#mirror-status')).toContainText('Check that the disk is mounted');
+    await expect(facts).toContainText('Not available');
+    await expectAccessible(page);
+    await rename(`${disk}-away`, disk);
+
+    await page.getByRole('button', { name: 'All mirrors' }).click();
+    await expect(row).toContainText(name);
+    await expect(row.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+    await page.locator('#mirrors-table').getByRole('button', { name, exact: true }).click();
+    await buttons.getByRole('button', { name: 'Move', exact: true }).click();
+    await expect(page.locator('#mirror-move-title')).toHaveText(`Move ${name}`);
+    await expectAccessible(page);
+    await page.getByLabel('Move to').selectOption('default');
+    await page.locator('#mirror-move-form').getByRole('button', { name: 'Move' }).click();
+    await expect(facts).toContainText('Default');
+    await expect(facts).toContainText('Synced');
+    await expect(buttons.getByRole('button', { name: 'Sync Now' })).toBeVisible();
+
+    await buttons.getByRole('button', { name: 'Remove' }).click();
+    await expect(page.locator('#mirrors-list-view')).toBeVisible();
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await expect(row).toHaveCount(0);
+    expect(await readdir(disk)).toEqual([]);
+  } finally {
+    await upstream.close();
+    await rm(folder, { recursive: true, force: true });
   }
 });
 

@@ -233,7 +233,10 @@ func TestRetentionKeepsChannelSnapshots(t *testing.T) {
 	if len(snapshots) != 3 || snapshots[2].ID != first.Snapshot.ID {
 		t.Fatalf("kept %d snapshots, want the newest 2 and the stable one", len(snapshots))
 	}
-	store := e.m.files("arch")
+	store, err := e.m.open("arch")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if store.has(sum256([]byte("bash 2")), -1) || store.has(sum256([]byte("bash 3")), -1) {
 		t.Error("packages of deleted snapshots are still on disk")
 	}
@@ -320,7 +323,7 @@ func TestOnlyOneSyncAtATime(t *testing.T) {
 	if err := other.CancelSync("arch"); err == nil || !strings.Contains(err.Error(), "command line") {
 		t.Errorf("cancelling another process's sync returned %v", err)
 	}
-	if err := e.m.Remove("arch"); !errors.Is(err, ErrBusy) {
+	if err := e.m.Remove("arch", false); !errors.Is(err, ErrBusy) {
 		t.Errorf("removing a syncing mirror returned %v", err)
 	}
 	close(release)
@@ -348,7 +351,7 @@ func TestRemoveDeletesOnlyMirrorFiles(t *testing.T) {
 	if err := os.WriteFile(stray, []byte("mine"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.m.Remove("arch"); err != nil {
+	if err := e.m.Remove("arch", false); err != nil {
 		t.Fatal(err)
 	}
 	entries, _ := os.ReadDir(filepath.Join(e.m.Root(), "arch"))

@@ -72,6 +72,10 @@ type PackageMirror struct {
 	Name    string `gorm:"uniqueIndex;not null" json:"name"`
 	Preset  string `json:"preset,omitempty"`
 	Enabled bool   `json:"enabled"`
+
+	Location string `gorm:"default:default" json:"location"`
+	Leftover string `json:"-"`
+
 	PackageMirrorConfig
 
 	Schedule      string `json:"schedule"`
@@ -81,6 +85,15 @@ type PackageMirror struct {
 	MinFreeGB     int    `json:"min_free_gb"`
 
 	Sync PackageSyncStatus `gorm:"embedded;embeddedPrefix:sync_" json:"sync"`
+}
+
+type PackageLocation struct {
+	ID        uint      `gorm:"primarykey" json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Name      string    `gorm:"uniqueIndex;not null" json:"name"`
+	Path      string    `gorm:"not null" json:"path"`
+	Token     string    `gorm:"not null" json:"-"`
 }
 
 type PackageSyncStatus struct {

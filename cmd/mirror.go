@@ -35,10 +35,10 @@ give it a schedule with "bootimus mirror set <name> --schedule".`,
 }
 
 type mirrorFlags struct {
-	preset, file, format, layout, keyFile, keyringPackage, clientKey, schedule string
-	upstreams, repos, components, archs, keyURLs, trustedKeys                  []string
-	verify, allowExpired, enabled                                              bool
-	parallel, bandwidth, keep, minFree                                         int
+	preset, file, location, format, layout, keyFile, keyringPackage, clientKey, schedule string
+	upstreams, repos, components, archs, keyURLs, trustedKeys                            []string
+	verify, allowExpired, enabled                                                        bool
+	parallel, bandwidth, keep, minFree                                                   int
 }
 
 func (f *mirrorFlags) register(cmd *cobra.Command) {
@@ -137,7 +137,9 @@ func withMirrors(run func(m *mirror.Manager, cmd *cobra.Command, args []string) 
 		}
 		store := openStore()
 		defer store.Close()
-		return run(mirror.NewManager(store, root), cmd, args)
+		manager := mirror.NewManager(store, root)
+		manager.Reserve(mirror.Folders(dataDir(), resolveISODir(), resolveBootloadersDir())...)
+		return run(manager, cmd, args)
 	}
 }
 
@@ -184,6 +186,7 @@ how big it is and "bootimus mirror sync" to fetch it.`,
 				return err
 			}
 			created := mirror.FromPreset(preset, args[0])
+			created.Location = flags.location
 			if err := flags.apply(cmd, created); err != nil {
 				return err
 			}
@@ -202,6 +205,7 @@ how big it is and "bootimus mirror sync" to fetch it.`,
 	flags.register(cmd)
 	cmd.Flags().StringVar(&flags.preset, "preset", "", "Start from a preset (see \"bootimus mirror presets\")")
 	cmd.Flags().StringVar(&flags.file, "file", "", "Start from a preset file written by \"bootimus mirror export\"")
+	cmd.Flags().StringVar(&flags.location, "location", mirror.DefaultLocation, "Where to store it (see \"bootimus mirror location list\")")
 	cmd.MarkFlagsMutuallyExclusive("preset", "file")
 	return cmd
 }
@@ -280,9 +284,9 @@ var mirrorListCmd = &cobra.Command{
 			fmt.Fprintln(cmd.OutOrStdout(), "There are no mirrors yet. Add one with \"bootimus mirror add\".")
 			return nil
 		}
-		table := newTable(cmd.OutOrStdout(), "NAME", "FORMAT", "ENABLED", "SCHEDULE", "LAST SYNC", "RESULT", "ON DISK")
+		table := newTable(cmd.OutOrStdout(), "NAME", "FORMAT", "ENABLED", "SCHEDULE", "LAST SYNC", "RESULT", "STORED IN", "ON DISK")
 		for _, item := range mirrors {
-			table.row(item.Name, item.Format, yesNo(item.Enabled), orDash(item.Schedule, "manual"), when(item.Sync.SuccessAt), orDash(item.Sync.State, "never synced"), mirror.FormatBytes(m.Usage(item.Name)))
+			table.row(item.Name, item.Format, yesNo(item.Enabled), orDash(item.Schedule, "manual"), when(item.Sync.SuccessAt), orDash(item.Sync.State, "never synced"), item.Location, diskText(m, item))
 		}
 		return table.Flush()
 	}),
@@ -324,7 +328,11 @@ var mirrorShowCmd = &cobra.Command{
 		table.row("Bandwidth limit", limitText(item.BandwidthMbps))
 		table.row("Snapshots to keep", keepText(item.KeepSnapshots))
 		table.row("Disk space to leave free", fmt.Sprintf("%d GB", item.MinFreeGB))
-		table.row("On disk", mirror.FormatBytes(m.Usage(item.Name)))
+		table.row("Stored in", item.Location)
+		table.row("On disk", diskText(m, item))
+		if problem := m.StorageError(item); problem != "" {
+			table.row("Storage problem", problem)
+		}
 		table.row("Last sync", when(item.Sync.SuccessAt))
 		table.row("State", orDash(item.Sync.State, "never synced"))
 		if item.Sync.Message != "" {
@@ -349,7 +357,8 @@ var mirrorRemoveCmd = &cobra.Command{
 		if yes, _ := cmd.Flags().GetBool("yes"); !yes {
 			return fmt.Errorf("this deletes the mirror and its %s of downloaded files; add --yes to go ahead", mirror.FormatBytes(m.Usage(args[0])))
 		}
-		if err := m.Remove(args[0]); err != nil {
+		force, _ := cmd.Flags().GetBool("force")
+		if err := m.Remove(args[0], force); err != nil {
 			return err
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "Removed mirror %s.\n", args[0])
@@ -679,7 +688,7 @@ func newSyncReporter(out io.Writer) *syncReporter {
 }
 
 func (r *syncReporter) report(s models.PackageSyncStatus) {
-	if s.State != mirror.StateRunning {
+	if s.State != mirror.StateRunning && s.State != mirror.StateMoving {
 		return
 	}
 	changed := s.Message != r.message
@@ -782,11 +791,16 @@ func init() {
 	mirrorShowCmd.Flags().Bool("json", false, "Print as JSON")
 	mirrorCompareCmd.Flags().Bool("json", false, "Print as JSON")
 	mirrorRemoveCmd.Flags().Bool("yes", false, "Delete the downloaded files without asking")
+	mirrorRemoveCmd.Flags().Bool("force", false, "Remove it even if its storage is not available; the files stay behind")
+	mirrorLocationAddCmd.Flags().Bool("take-over", false, "Use a folder that another storage location or server used before")
+	mirrorLocationSetCmd.Flags().Bool("take-over", false, "Use a folder that does not hold this location's files, and start again with empty mirrors")
+	mirrorLocationCmd.AddCommand(mirrorLocationListCmd, mirrorLocationAddCmd, mirrorLocationSetCmd, mirrorLocationRemoveCmd)
 	mirrorChannelSetCmd.Flags().Bool("follow", false, "Move this channel to every new snapshot")
 	mirrorClientConfigCmd.Flags().String("server", "", "Address machines use to reach this server, such as http://192.168.1.10:8080")
 	mirrorChannelCmd.AddCommand(mirrorChannelListCmd, mirrorChannelSetCmd, mirrorChannelDeleteCmd)
 	mirrorCmd.AddCommand(mirrorPresetsCmd, newMirrorAddCmd(), newMirrorSetCmd(), mirrorListCmd, mirrorShowCmd, mirrorRemoveCmd,
 		mirrorPlanCmd, mirrorSyncCmd, mirrorSnapshotsCmd, mirrorDeleteSnapshotCmd, mirrorCompareCmd, mirrorPromoteCmd,
-		mirrorRollbackCmd, mirrorChannelCmd, mirrorPruneCmd, mirrorClientConfigCmd, mirrorExportCmd)
+		mirrorRollbackCmd, mirrorChannelCmd, mirrorPruneCmd, mirrorClientConfigCmd, mirrorExportCmd,
+		mirrorLocationCmd, mirrorMoveCmd)
 	rootCmd.AddCommand(mirrorCmd)
 }

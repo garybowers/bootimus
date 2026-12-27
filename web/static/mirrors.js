@@ -1,5 +1,7 @@
 let mirrorList = [];
 let mirrorDetail = null;
+let mirrorLocations = [];
+let mirrorLocationEditing = null;
 let mirrorPresetList = [];
 let mirrorTimer = null;
 let mirrorEditing = null;
@@ -49,6 +51,14 @@ async function mirrorAPI(path, { method = 'GET', query = {}, body } = {}) {
     return result;
 }
 
+function mirrorBusy(mirror) {
+    return ['running', 'moving'].includes(mirror?.sync?.state);
+}
+
+function mirrorLocationName(name) {
+    return name === 'default' ? t('mirrors.location.default') : name;
+}
+
 function mirrorTabOpen() {
     return mirrorEl('mirrors-tab').classList.contains('active');
 }
@@ -60,41 +70,43 @@ async function loadMirrors() {
         if (open) {
             const detail = (await mirrorAPI('/detail', { query: { name: open } })).data;
             if (mirrorDetail?.name !== open) return;
-            const settled = mirrorDetail.sync?.state === 'running' && detail.sync.state !== 'running';
+            const settled = mirrorBusy(mirrorDetail) && !mirrorBusy(detail);
             mirrorDetail = detail;
             renderMirrorDetail();
             if (settled) announceMirrorResult(detail);
         } else {
-            mirrorList = (await mirrorAPI('')).data;
+            const [mirrors, locations] = await Promise.all([mirrorAPI(''), mirrorAPI('/locations')]);
+            mirrorList = mirrors.data;
+            mirrorLocations = locations.data;
             if (!mirrorDetail) renderMirrorList();
         }
     } catch (error) {
         const target = open ? 'mirror-detail-error' : 'mirrors-table';
         mirrorEl(target).innerHTML = `<p class="alert alert-error">${escapeHtml(error.message)}</p>`;
     }
-    const running = mirrorDetail ? mirrorDetail.sync?.state === 'running' : mirrorList.some(m => m.sync.state === 'running');
-    if (running && mirrorTabOpen()) mirrorTimer = setTimeout(loadMirrors, 2000);
+    const busy = mirrorDetail ? mirrorBusy(mirrorDetail) : mirrorList.some(mirrorBusy);
+    if (busy && mirrorTabOpen()) mirrorTimer = setTimeout(loadMirrors, 2000);
 }
 
 function announceMirrorResult(mirror) {
-    const ok = mirror.sync.state === 'ok';
-    showNotification(`${mirror.name}: ${ok ? t('mirrors.state.ok') : mirror.sync.message}`, ok ? 'success' : 'error');
+    const ok = ['ok', ''].includes(mirror.sync.state);
+    showNotification(`${mirror.name}: ${mirror.sync.message || t('mirrors.state.ok')}`, ok ? 'success' : 'error');
 }
 
 function mirrorStateBadge(mirror) {
     const state = mirror.sync.state || 'never';
-    const classes = { ok: 'badge-success', running: 'badge-info', failed: 'badge-danger', cancelled: 'badge-warning', interrupted: 'badge-warning', never: 'badge-disabled' };
+    const classes = { ok: 'badge-success', running: 'badge-info', moving: 'badge-info', failed: 'badge-danger', cancelled: 'badge-warning', interrupted: 'badge-warning', never: 'badge-disabled' };
     const off = mirror.enabled ? '' : ` <span class="badge badge-disabled">${mirrorText('mirrors.disabled')}</span>`;
     return `<span class="badge ${classes[state] || 'badge-info'}">${mirrorText(`mirrors.state.${state}`)}</span>${off}`;
 }
 
 function mirrorProgress(sync) {
-    if (sync.state !== 'running') return '';
+    if (!mirrorBusy({ sync })) return '';
     const percent = sync.bytes_total ? Math.min(100, Math.floor(sync.bytes_done / sync.bytes_total * 100)) : 0;
     const label = sync.files_total
         ? t('mirrors.progress', { done: mirrorBytes(sync.bytes_done), total: mirrorBytes(sync.bytes_total), files: mirrorNumber(sync.files_done), count: mirrorNumber(sync.files_total) })
-        : t('mirrors.reading');
-    return `<div class="mirror-progress"><div class="progress-bar progress-bar-lg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="${mirrorText('mirrors.state.running')}"><div class="progress-fill" style="width: ${percent}%"></div></div><div class="progress-text">${escapeHtml(label)}</div></div>`;
+        : t(sync.state === 'moving' ? 'mirrors.moving' : 'mirrors.reading');
+    return `<div class="mirror-progress"><div class="progress-bar progress-bar-lg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="${mirrorText(`mirrors.state.${sync.state}`)}"><div class="progress-fill" style="width: ${percent}%"></div></div><div class="progress-text">${escapeHtml(label)}</div></div>`;
 }
 
 function mirrorSchedule(value) {
@@ -110,7 +122,7 @@ function mirrorButton(action, key, data = {}, classes = '') {
 }
 
 function mirrorSyncButton(mirror) {
-    return mirror.sync.state === 'running'
+    return mirrorBusy(mirror)
         ? mirrorButton('cancel', 'mirrors.stop', { name: mirror.name }, 'admin-only')
         : mirrorButton('sync', 'mirrors.sync', { name: mirror.name }, 'btn-primary admin-only');
 }
@@ -122,6 +134,7 @@ function mirrorTable(headings, rows) {
 function renderMirrorList() {
     mirrorEl('mirrors-list-view').hidden = false;
     mirrorEl('mirrors-detail-view').hidden = true;
+    renderMirrorLocations();
     const container = mirrorEl('mirrors-table');
     if (!mirrorList.length) {
         container.innerHTML = `<p class="mirror-empty">${mirrorText('mirrors.empty')}</p>`;
@@ -130,13 +143,97 @@ function renderMirrorList() {
     container.innerHTML = mirrorTable(['mirrors.name', 'mirrors.state', 'mirrors.channels', 'mirrors.last_sync', 'mirrors.schedule', 'mirrors.disk', 'mirrors.actions'], mirrorList.map(mirror => `
         <tr>
             <td><button type="button" class="mirror-link" data-mirror-action="open" data-name="${escapeHtml(mirror.name)}">${escapeHtml(mirror.name)}</button><div class="mirror-sub">${escapeHtml(mirror.format)}</div></td>
-            <td>${mirrorStateBadge(mirror)}${mirrorProgress(mirror.sync)}${mirror.sync.state === 'failed' ? `<div class="mirror-sub mirror-message">${escapeHtml(mirror.sync.message)}</div>` : ''}</td>
+            <td>${mirrorStateBadge(mirror)}${mirrorProgress(mirror.sync)}${mirror.sync.state === 'failed' ? `<div class="mirror-sub mirror-message">${escapeHtml(mirror.sync.message)}</div>` : ''}${mirror.storage_error ? `<div class="mirror-sub mirror-message">${escapeHtml(mirror.storage_error)}</div>` : ''}</td>
             <td>${mirror.channels.map(c => `<div>${escapeHtml(c.name)} <span class="mirror-sub">${c.snapshot_id ? `#${c.snapshot_id}` : mirrorText('mirrors.channel_empty')}</span></div>`).join('')}</td>
             <td>${escapeHtml(mirrorDate(mirror.sync.success_at))}</td>
             <td>${escapeHtml(mirrorSchedule(mirror.schedule))}</td>
-            <td>${mirrorBytes(mirror.disk_bytes)}</td>
+            <td>${mirrorDiskUse(mirror)}<div class="mirror-sub">${escapeHtml(mirrorLocationName(mirror.location))}</div></td>
             <td class="mirror-actions">${mirrorSyncButton(mirror)}${mirrorButton('open', 'mirrors.manage', { name: mirror.name }, 'read-ok')}</td>
         </tr>`));
+}
+
+function mirrorDiskUse(mirror) {
+    return mirror.storage_error ? mirrorText('mirrors.location.unavailable') : mirrorBytes(mirror.disk_bytes);
+}
+
+function renderMirrorLocations() {
+    mirrorEl('mirror-locations').innerHTML = mirrorTable(['mirrors.name', 'mirrors.location.folder', 'mirrors.location.free', 'mirrors.location.mirrors', 'mirrors.actions'], mirrorLocations.map(location => {
+        const data = { name: location.name };
+        const actions = location.default ? '' : mirrorButton('edit-location', 'mirrors.edit', data, 'admin-only') + (location.mirrors.length ? '' : mirrorButton('remove-location', 'mirrors.remove', data, 'admin-only'));
+        return `<tr>
+            <td><strong>${escapeHtml(mirrorLocationName(location.name))}</strong></td>
+            <td><code>${escapeHtml(location.path)}</code>${location.error ? `<div class="mirror-sub mirror-message">${escapeHtml(location.error)}</div>` : ''}</td>
+            <td>${location.available ? mirrorText('mirrors.location.free_of', { free: mirrorBytes(location.free_bytes), total: mirrorBytes(location.total_bytes) }) : `<span class="badge badge-danger">${mirrorText('mirrors.location.unavailable')}</span>`}</td>
+            <td>${location.mirrors.map(escapeHtml).join(', ') || '-'}</td>
+            <td class="mirror-actions">${actions}</td>
+        </tr>`;
+    }));
+}
+
+function mirrorLocationOptions(skip) {
+    return mirrorLocations.filter(location => location.name !== skip).map(location => {
+        const space = location.available ? t('mirrors.location.free_space', { free: mirrorBytes(location.free_bytes) }) : t('mirrors.location.unavailable');
+        return `<option value="${escapeHtml(location.name)}" ${location.available ? '' : 'disabled'}>${escapeHtml(`${mirrorLocationName(location.name)} (${space})`)}</option>`;
+    }).join('');
+}
+
+function showMirrorLocationForm(name) {
+    mirrorLocationEditing = mirrorLocations.find(location => location.name === name) || null;
+    const form = mirrorEl('mirror-location-form');
+    form.reset();
+    mirrorEl('mirror-location-result').innerHTML = '';
+    mirrorEl('mirror-location-title').textContent = mirrorLocationEditing ? t('mirrors.edit_title', { name }) : t('mirrors.location.add');
+    form.elements.name.value = mirrorLocationEditing?.name || '';
+    form.elements.name.disabled = !!mirrorLocationEditing;
+    form.elements.path.value = mirrorLocationEditing?.path || '';
+    mirrorEl('mirror-location-moved').hidden = !mirrorLocationEditing;
+    openModal('mirror-location-modal');
+    form.elements[mirrorLocationEditing ? 'path' : 'name'].focus();
+}
+
+async function submitMirrorDialog(event, modal, result, work) {
+    event.preventDefault();
+    const submit = event.submitter;
+    if (submit) submit.disabled = true;
+    try {
+        const response = await work(event.target.elements);
+        closeModal(modal);
+        showNotification(response.message, 'success');
+        await loadMirrors();
+    } catch (error) {
+        mirrorEl(result).innerHTML = `<div class="alert alert-error" role="alert">${escapeHtml(error.message)}</div>`;
+    } finally {
+        if (submit) submit.disabled = false;
+    }
+}
+
+function saveMirrorLocation(event) {
+    return submitMirrorDialog(event, 'mirror-location-modal', 'mirror-location-result', fields => {
+        const body = { path: fields.path.value.trim(), take_over: fields.take_over.checked };
+        return mirrorLocationEditing
+            ? mirrorAPI('/locations', { method: 'PUT', query: { name: mirrorLocationEditing.name }, body })
+            : mirrorAPI('/locations', { method: 'POST', body: { ...body, name: fields.name.value.trim() } });
+    });
+}
+
+async function showMirrorMove() {
+    try {
+        mirrorLocations = (await mirrorAPI('/locations')).data;
+    } catch (error) {
+        showNotification(error.message, 'error');
+        return;
+    }
+    mirrorEl('mirror-move-title').textContent = t('mirrors.location.move_title', { name: mirrorDetail.name });
+    mirrorEl('mirror-move-result').innerHTML = '';
+    const select = mirrorEl('mirror-move-location');
+    select.innerHTML = mirrorLocationOptions(mirrorDetail.location);
+    openModal('mirror-move-modal');
+    select.focus();
+}
+
+function moveMirror(event) {
+    return submitMirrorDialog(event, 'mirror-move-modal', 'mirror-move-result', fields =>
+        mirrorAPI('/move', { method: 'POST', query: { name: mirrorDetail.name }, body: { location: fields.location.value } }));
 }
 
 function mirrorSnapshotOptions(selected) {
@@ -155,6 +252,7 @@ function renderMirrorDetail() {
     mirrorEl('mirror-detail-buttons').innerHTML = mirrorSyncButton(mirror)
         + mirrorButton('check', 'mirrors.check', {}, 'admin-only')
         + mirrorButton('edit', 'mirrors.edit', {}, 'admin-only')
+        + (mirrorLocations.length > 1 && !mirrorBusy(mirror) ? mirrorButton('move', 'mirrors.location.move', {}, 'admin-only') : '')
         + mirrorButton('export', 'mirrors.export', {}, 'read-ok')
         + mirrorButton('prune', 'mirrors.prune', {}, 'admin-only')
         + mirrorButton('remove', 'mirrors.remove', {}, 'btn-danger admin-only');
@@ -162,7 +260,8 @@ function renderMirrorDetail() {
         ['mirrors.state', mirrorStateBadge(mirror)],
         ['mirrors.last_sync', escapeHtml(mirrorDate(mirror.sync.success_at))],
         ['mirrors.schedule', escapeHtml(mirrorSchedule(mirror.schedule))],
-        ['mirrors.disk', mirrorBytes(mirror.disk_bytes)],
+        ['mirrors.disk', mirrorDiskUse(mirror)],
+        ['mirrors.location.stored_in', escapeHtml(mirrorLocationName(mirror.location))],
         ['mirrors.signatures', mirrorText(mirror.verify_signatures ? 'mirrors.signatures_on' : 'mirrors.signatures_off')],
         ['mirrors.upstream', mirror.upstreams.map(escapeHtml).join('<br>')],
         ['mirrors.contents', escapeHtml([mirror.repositories.join(', '), (mirror.components || []).join(', '), mirror.architectures.join(', ')].filter(Boolean).join(' · '))],
@@ -170,6 +269,7 @@ function renderMirrorDetail() {
     mirrorEl('mirror-facts').innerHTML = facts.map(([key, value]) => `<div><dt>${mirrorText(key)}</dt><dd>${value}</dd></div>`).join('');
     mirrorEl('mirror-status').innerHTML = mirrorProgress(mirror.sync)
         + (['failed', 'interrupted', 'cancelled'].includes(mirror.sync.state) ? `<p class="alert alert-error mirror-message">${escapeHtml(mirror.sync.message)}</p>` : '')
+        + (mirror.storage_error ? `<p class="alert alert-error mirror-message">${escapeHtml(mirror.storage_error)}</p>` : '')
         + mirror.warnings.map(warning => `<p class="alert alert-info">${escapeHtml(warning)}</p>`).join('');
     renderMirrorChannels(chosen);
     renderMirrorSnapshots();
@@ -249,12 +349,20 @@ const mirrorActions = {
     cancel: button => runMirrorAction(() => mirrorAPI('/sync/cancel', { method: 'POST', query: { name: button.dataset.name } })),
     check: button => checkMirror(button),
     edit: () => showMirrorForm(mirrorDetail),
+    move: () => showMirrorMove(),
+    'edit-location': button => showMirrorLocationForm(button.dataset.name),
+    'remove-location': async button => {
+        const name = button.dataset.name;
+        if (!confirm(t('mirrors.location.remove_confirm', { name }))) return;
+        await runMirrorAction(() => mirrorAPI('/locations', { method: 'DELETE', query: { name } }));
+    },
     export: () => runMirrorAction(exportMirror, false),
     prune: () => runMirrorAction(() => mirrorAPI('/prune', { method: 'POST', query: { name: mirrorDetail.name } })),
     remove: async () => {
-        if (!confirm(t('mirrors.remove_confirm', { name: mirrorDetail.name, size: mirrorBytes(mirrorDetail.disk_bytes) }))) return;
+        const force = mirrorDetail.storage_error ? 'true' : undefined;
+        if (!confirm(t(force ? 'mirrors.location.remove_anyway' : 'mirrors.remove_confirm', { name: mirrorDetail.name, size: mirrorBytes(mirrorDetail.disk_bytes) }))) return;
         await runMirrorAction(async () => {
-            const result = await mirrorAPI('', { method: 'DELETE', query: { name: mirrorDetail.name } });
+            const result = await mirrorAPI('', { method: 'DELETE', query: { name: mirrorDetail.name, force } });
             mirrorDetail = null;
             return result;
         });
@@ -409,6 +517,7 @@ function readMirrorForm() {
         allow_expired: form.allow_expired.checked,
         schedule: form.schedule_kind.value === 'custom' ? form.schedule.value.trim() : MIRROR_SCHEDULES[form.schedule_kind.value],
     };
+    if (!mirrorEditing) config.location = form.location.value;
     ['upstreams', 'repositories', 'components', 'architectures', 'key_urls', 'trusted_keys'].forEach(name => { config[name] = mirrorLines(form[name].value); });
     ['layout', 'keyring', 'keyring_package', 'client_key'].forEach(name => { config[name] = form[name].value.trim(); });
     ['parallel', 'bandwidth_mbps', 'keep_snapshots', 'min_free_gb'].forEach(name => { config[name] = Number(form[name].value) || 0; });
@@ -442,6 +551,8 @@ async function showMirrorForm(mirror) {
     mirrorEl('mirror-form-result').innerHTML = '';
     mirrorEl('mirror-form-title').textContent = mirror ? t('mirrors.edit_title', { name: mirror.name }) : t('mirrors.add');
     mirrorEl('mirror-preset-group').hidden = !!mirror;
+    mirrorEl('mirror-location-group').hidden = !!mirror || mirrorLocations.length < 2;
+    form.location.innerHTML = mirrorLocationOptions();
     form.name.disabled = !!mirror;
     form.format.disabled = !!mirror;
     if (mirror) {
@@ -536,13 +647,15 @@ function setupMirrors() {
     mirrorEl('mirror-form-check').addEventListener('click', event => {
         planMirror(mirrorEl('mirror-form-result'), event.currentTarget, { query: { name: mirrorEditing?.name }, body: readMirrorForm() });
     });
+    mirrorEl('mirror-location-form').addEventListener('submit', saveMirrorLocation);
+    mirrorEl('mirror-move-form').addEventListener('submit', moveMirror);
     mirrorEl('mirror-compare-filter').addEventListener('input', renderMirrorComparison);
     document.querySelector('.sidebar-nav .nav-item[data-tab="mirrors"]').addEventListener('click', closeMirror);
-    mirrorEl('lang-select').addEventListener('change', () => {
+    mirrorEl('lang-select').addEventListener('change', () => setTimeout(() => {
         if (!mirrorTabOpen()) return;
         if (mirrorDetail) renderMirrorDetail();
         else renderMirrorList();
-    });
+    }));
 }
 
 setupMirrors();
