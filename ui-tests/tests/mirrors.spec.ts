@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Page } from '@playwright/test';
+import { scan, setTheme, settle, themes } from './accessibility-helpers';
 import { mkdtemp, readdir, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
-import { scan, setTheme, settle, themes } from './accessibility-helpers';
 import { expect, loginAsAdmin, loginAsViewer, openTab, test, uniqueSuffix } from './helpers';
 
 type Upstream = { url: string; publish: (packages: Record<string, string>) => void; close: () => Promise<void> };
@@ -156,6 +156,7 @@ test('a mirror can be stored on another disk, moved, and survives the disk going
     await expect(page.locator('#mirror-locations thead')).toContainText('Ordner');
     await expect(row).toContainText(' von ');
     await page.selectOption('#lang-select', 'en-GB');
+    await expectAccessible(page);
 
     await page.getByRole('button', { name: 'Add Mirror' }).click();
     await page.selectOption('#mirror-preset', 'custom');
@@ -180,6 +181,7 @@ test('a mirror can be stored on another disk, moved, and survives the disk going
     await buttons.getByRole('button', { name: 'Sync Now' }).click();
     await expect(page.locator('#mirror-status')).toContainText('Check that the disk is mounted');
     await expect(facts).toContainText('Not available');
+    await expectAccessible(page);
     await rename(`${disk}-away`, disk);
 
     await page.getByRole('button', { name: 'All mirrors' }).click();
@@ -188,6 +190,7 @@ test('a mirror can be stored on another disk, moved, and survives the disk going
     await page.locator('#mirrors-table').getByRole('button', { name, exact: true }).click();
     await buttons.getByRole('button', { name: 'Move', exact: true }).click();
     await expect(page.locator('#mirror-move-title')).toHaveText(`Move ${name}`);
+    await expectAccessible(page);
     await page.getByLabel('Move to').selectOption('default');
     await page.locator('#mirror-move-form').getByRole('button', { name: 'Move' }).click();
     await expect(facts).toContainText('Default');

@@ -58,6 +58,8 @@ export const dialogs: Array<[string, string]> = [
   ['mirror-form-modal', 'showMirrorForm()'],
   ['mirror-setup-modal', "document.getElementById('mirror-setup-title').textContent = 'Client setup'; showModal('mirror-setup-modal')"],
   ['mirror-compare-modal', "document.getElementById('mirror-compare-title').textContent = 'Changes'; showModal('mirror-compare-modal')"],
+  ['mirror-location-modal', 'showMirrorLocationForm()'],
+  ['mirror-move-modal', "document.getElementById('mirror-move-title').textContent = 'Move example'; showModal('mirror-move-modal')"],
   ['about-modal', 'showAbout()'],
 ];
 
