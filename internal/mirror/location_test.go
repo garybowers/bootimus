@@ -276,9 +276,6 @@ func TestInterruptedMoveIsCarriedOn(t *testing.T) {
 	if got.Sync.State != StateInterrupted || !strings.Contains(got.Sync.Message, "move was interrupted") {
 		t.Errorf("status = %+v", got.Sync)
 	}
-	if err := e.m.RemoveLocation("disk"); !errors.Is(err, ErrInUse) {
-		t.Errorf("removing a location with leftover files returned %v", err)
-	}
 	if err := e.m.Move(t.Context(), "arch", "disk", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -407,5 +404,41 @@ func TestFolderOfAnotherServerNeedsTakingOver(t *testing.T) {
 	}
 	if locations, _ := first.m.Locations(); locations[1].Available {
 		t.Error("the first server still uses a folder that was taken over")
+	}
+}
+
+func TestLocationWithLeftoversCanBeRemoved(t *testing.T) {
+	for _, lost := range []bool{false, true} {
+		e := newEnv(t)
+		_, mirror := e.synced()
+		disk := e.location("disk")
+		target, err := e.m.claim("disk", "arch")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := target.prepare(); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := target.put([]byte("left behind")); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.store.SetPackageMirrorLocation(mirror.ID, DefaultLocation, "disk"); err != nil {
+			t.Fatal(err)
+		}
+		if lost {
+			if err := os.RemoveAll(disk); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := e.m.RemoveLocation("disk"); err != nil {
+			t.Fatalf("lost disk %v: %v", lost, err)
+		}
+		if got, _ := e.m.Get("arch"); got.Leftover != "" {
+			t.Errorf("leftover = %q", got.Leftover)
+		}
+		if left := e.stored(disk); len(left) != 0 {
+			t.Errorf("files left on the disk: %v", left)
+		}
+		e.want(bashPath, http.StatusOK, "bash 1")
 	}
 }

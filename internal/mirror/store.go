@@ -343,7 +343,7 @@ func (s *blobStore) prune(digests []string) (int, int64, error) {
 func (s *blobStore) usage() int64 {
 	var total int64
 	filepath.WalkDir(s.root, func(_ string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || d.Name() == mirrorMarker {
 			return nil
 		}
 		if info, infoErr := d.Info(); infoErr == nil {

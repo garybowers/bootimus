@@ -649,11 +649,11 @@ function setupMirrors() {
     mirrorEl('mirror-move-form').addEventListener('submit', moveMirror);
     mirrorEl('mirror-compare-filter').addEventListener('input', renderMirrorComparison);
     document.querySelector('.sidebar-nav .nav-item[data-tab="mirrors"]').addEventListener('click', closeMirror);
-    mirrorEl('lang-select').addEventListener('change', () => {
+    mirrorEl('lang-select').addEventListener('change', () => setTimeout(() => {
         if (!mirrorTabOpen()) return;
         if (mirrorDetail) renderMirrorDetail();
         else renderMirrorList();
-    });
+    }));
 }
 
 setupMirrors();

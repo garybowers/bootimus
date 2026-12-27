@@ -118,6 +118,7 @@ Si une vérification échoue, la synchronisation échoue et chaque canal reste s
 
 | Réglage | Option CLI | Défaut | Signification |
 |---------|------------|--------|---------------|
+| Storage location | `--location` | `default` | Où les fichiers sont conservés ; voir [Stockage](#stockage). Se change ensuite avec **Move** ou `bootimus mirror move` |
 | Automatic sync | `--schedule` | Désactivé | Planification cron, comme `0 3 * * 1` ; vide signifie manuel uniquement |
 | Snapshots to keep | `--keep` | 4 | Les instantanés plus anciens sont supprimés après une synchronisation, sauf ceux qu'un canal utilise ; `0` les garde tous |
 | Disk space to leave free | `--min-free` | 20 Go | Une synchronisation qui entamerait cet espace ne démarre pas |
@@ -128,7 +129,32 @@ Si une vérification échoue, la synchronisation échoue et chaque canal reste s
 
 Modifie-les avec **Edit** ou `bootimus mirror set <name>`.
 
-Les miroirs sont stockés dans `mirrors/` dans le répertoire de données. Ils peuvent être volumineux ; `--mirrors-dir` les place sur [un autre disque](deployment.md#répertoires-séparés-pour-les-iso-et-les-bootloaders). Les sauvegardes incluent les réglages, mais pas les paquets téléchargés.
+## Stockage
+
+Les miroirs sont stockés dans `mirrors/` dans le répertoire de données, sauf si tu choisis un autre endroit. Ils peuvent être volumineux : chacun peut donc avoir son propre disque ou dossier.
+
+Sous **Storage**, sur la page Package Mirrors, clique sur **Add Storage Location**, puis choisis cet emplacement en ajoutant un miroir. L'espace libre de chaque emplacement est affiché. En ligne de commande :
+
+```bash
+bootimus mirror location add big-disk /mnt/big/mirrors
+bootimus mirror location list
+bootimus mirror add debian --preset debian-13 --location big-disk
+```
+
+- Bootimus crée le dossier si son parent existe. Il ne doit pas chevaucher les répertoires de données, d'ISO ou de bootloaders, ni un autre emplacement.
+- Avec Docker, monte d'abord le disque dans le conteneur, par exemple avec `-v /mnt/big:/big`, et utilise le chemin à l'intérieur du conteneur.
+- `--mirrors-dir` place l'emplacement par défaut lui-même sur [un autre disque](deployment.md#répertoires-séparés-pour-les-iso-et-les-bootloaders).
+- Les sauvegardes incluent les réglages, mais pas les paquets téléchargés.
+
+### Déplacer un miroir
+
+Clique sur **Move** pour un miroir, ou lance `bootimus mirror move debian big-disk`. Les machines peuvent continuer à installer pendant le déplacement. Lors d'une copie vers un autre disque, la somme de contrôle de chaque paquet est vérifiée, et l'ancienne copie n'est supprimée qu'une fois la nouvelle complète. Un déplacement arrêté laisse le miroir où il était.
+
+### Quand un disque manque
+
+Bootimus dépose de petits fichiers marqueurs dans chaque emplacement. S'ils sont absents, par exemple parce que le disque n'est pas monté, les synchronisations s'arrêtent avec une erreur au lieu de remplir le disque en dessous, et les machines reçoivent une erreur jusqu'au retour du disque.
+
+Si le disque est maintenant monté ailleurs, modifie l'emplacement avec **Edit** ou `bootimus mirror location set big-disk /nouveau/chemin`. S'il est perdu, fais pointer l'emplacement vers un dossier vide avec `--take-over`, puis synchronise de nouveau. De nouveaux instantanés sont créés, et les canaux qui ne les suivent pas doivent être promus à nouveau.
 
 ## Adresses
 

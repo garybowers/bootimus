@@ -363,11 +363,38 @@ func (m *Manager) locationMirrors(name string) ([]string, error) {
 	}
 	var names []string
 	for _, mirror := range mirrors {
-		if mirror.Location == name || mirror.Leftover == name {
+		if mirror.Location == name {
 			names = append(names, mirror.Name)
 		}
 	}
 	return names, nil
+}
+
+func (m *Manager) releaseLeftovers(name string) error {
+	mirrors, err := m.store.ListPackageMirrors()
+	if err != nil {
+		return fmt.Errorf("list mirrors: %w", err)
+	}
+	for _, mirror := range mirrors {
+		if mirror.Leftover != name {
+			continue
+		}
+		unlock, err := m.lock(mirror.Name)
+		if err != nil {
+			return fmt.Errorf("mirror %s: %w", mirror.Name, err)
+		}
+		current, err := m.store.GetPackageMirror(mirror.Name)
+		if err == nil && current.Leftover == name {
+			if err = m.discardLeftover(current); err == nil {
+				err = m.relocate(current, current.Location, "")
+			}
+		}
+		unlock()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (m *Manager) RemoveLocation(name string) error {
@@ -384,6 +411,9 @@ func (m *Manager) RemoveLocation(name string) error {
 	}
 	if len(mirrors) > 0 {
 		return fmt.Errorf("storage location %q is %w by %s", name, ErrInUse, strings.Join(mirrors, ", "))
+	}
+	if err := m.releaseLeftovers(name); err != nil {
+		return err
 	}
 	available := m.checkLocation(location) == nil
 	if err := m.store.DeletePackageLocation(location.ID); err != nil {

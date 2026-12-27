@@ -193,8 +193,10 @@ func (m *Manager) discardLeftover(mirror *models.PackageMirror) error {
 		if err != nil {
 			return err
 		}
-		if err := store.remove(); err != nil {
-			return fmt.Errorf("delete files left behind by a move: %w", err)
+		if _, err := os.Stat(filepath.Join(store.root, mirrorMarker)); err == nil || mirror.Leftover == DefaultLocation {
+			if err := store.remove(); err != nil {
+				return fmt.Errorf("delete files left behind by a move: %w", err)
+			}
 		}
 	}
 	return m.relocate(mirror, mirror.Location, "")
