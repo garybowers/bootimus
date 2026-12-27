@@ -436,6 +436,7 @@ GET /api/stats
 | `DELETE` | `/api/clients?mac=<MAC>` | Client löschen |
 | `POST` | `/api/assign-images` | Images einem Client zuweisen |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | Das iPXE-Skript rendern, das ein Client erhalten würde (ohne Nebenwirkungen; `mac` weglassen für das anonyme Menü) |
+| `GET` / `POST` | `/api/clients/menu-preview/request` | Eine Folgeanfrage des emulierten Menüs beantworten, etwa eine Passwortprüfung, ohne Nebenwirkungen. `POST` überträgt Passwörter im Body und braucht einen Administrator und HTTPS |
 
 #### Images
 

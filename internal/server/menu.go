@@ -74,7 +74,7 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 			groups = nil
 		}
 
-		theme, err = s.config.Storage.GetMenuTheme()
+		theme, err = s.menuTheme(access.draft)
 		if err != nil {
 			log.Printf("Warning: Failed to load menu theme: %v", err)
 			return bootProtectionUnavailable()

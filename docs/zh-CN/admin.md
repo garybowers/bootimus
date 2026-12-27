@@ -436,6 +436,7 @@ GET /api/stats
 | `DELETE` | `/api/clients?mac=<MAC>` | 删除客户端 |
 | `POST` | `/api/assign-images` | 为客户端分配镜像 |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | 渲染客户端将收到的 iPXE 脚本(无副作用;省略 `mac` 则为匿名菜单) |
+| `GET` / `POST` | `/api/clients/menu-preview/request` | 应答模拟菜单的后续请求(例如密码校验),无副作用。`POST` 在请求体中携带密码,需要管理员和 HTTPS |
 
 #### Images
 

@@ -57,7 +57,7 @@ func TestBootPasswordRejectsLegacyAmbiguity(test *testing.T) {
 				test.Fatal(err)
 			}
 			response := httptest.NewRecorder()
-			if server.checkBootPassword(response, request, bootTestHash(test, scenario.stored)) || response.Code != http.StatusForbidden {
+			if server.bootAuth.checkPassword(response, "192.0.2.20", request.PostForm.Get("password"), bootTestHash(test, scenario.stored)) || response.Code != http.StatusForbidden {
 				test.Fatal("legacy incompatible password accepted; it must be reset")
 			}
 		})

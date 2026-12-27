@@ -56,6 +56,7 @@ function describeFocus(el) {
         position: peers.indexOf(el),
         total: peers.length,
         disabled: false,
+        managed: !!el.closest('.xterm, .emulator'),
     };
 }
 
@@ -101,7 +102,7 @@ function focusIsLost() {
 }
 
 function recoverFocus() {
-    if (!lastFocus || !focusIsLost()) return;
+    if (!lastFocus || !focusIsLost() || lastFocus.managed) return;
     const described = lastFocus;
     if (described.el.isConnected && described.el.disabled) {
         described.disabled = true;
@@ -278,7 +279,7 @@ function requestDialogClose(entry) {
 }
 
 function markDialogDirty(event) {
-    if (!event.target.closest || event.target.closest('[type="search"], [data-no-guard], .xterm')) return;
+    if (!event.target.closest || event.target.closest('[type="search"], [data-no-guard], .xterm, .emulator')) return;
     const entry = dialogStack.find(({ modal }) => modal.contains(event.target));
     if (entry) entry.dirty = event.type !== 'reset';
 }
@@ -331,7 +332,7 @@ function wireDialogBackdrop(modal) {
 }
 
 function setupSubtabs(root) {
-    root.querySelectorAll('.subtabs').forEach(list => {
+    root.querySelectorAll('.subtabs:not([role="tablist"])').forEach(list => {
         list.setAttribute('role', 'tablist');
         list.querySelectorAll('.subtab').forEach(tab => {
             tab.setAttribute('role', 'tab');
