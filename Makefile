@@ -136,7 +136,7 @@ test-postgres:
 	    if [ $$i -eq 60 ]; then echo "PostgreSQL did not start"; docker logs $(PG_TEST_CONTAINER); exit 1; fi; \
 	    sleep 1; \
 	done; \
-	BOOTIMUS_TEST_POSTGRES_DSN='$(PG_TEST_DSN)' go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/
+	BOOTIMUS_TEST_POSTGRES_DSN='$(PG_TEST_DSN)' go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/ ./internal/mirror/
 
 bootloaders:
 	@echo "Building iPXE bootloaders and downloading Secure Boot binaries..."

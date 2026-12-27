@@ -72,6 +72,14 @@ func (m *Manager) StartSync(name string) error {
 	if err != nil {
 		return err
 	}
+	mirror, err := m.store.GetPackageMirror(name)
+	if err == nil {
+		err = m.store.UpdatePackageMirrorSync(mirror.ID, m.startedStatus(mirror))
+	}
+	if err != nil {
+		unlock()
+		return fmt.Errorf("start sync: %w", err)
+	}
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.mu.Lock()
 	m.running[name] = cancel
@@ -125,18 +133,22 @@ func (m *Manager) Sync(ctx context.Context, name string, report func(models.Pack
 	return m.syncLocked(ctx, name, report)
 }
 
+func (m *Manager) startedStatus(mirror *models.PackageMirror) models.PackageSyncStatus {
+	started := m.now()
+	return models.PackageSyncStatus{
+		State:     StateRunning,
+		Message:   "Reading the package lists",
+		StartedAt: &started,
+		SuccessAt: mirror.Sync.SuccessAt,
+	}
+}
+
 func (m *Manager) syncLocked(ctx context.Context, name string, report func(models.PackageSyncStatus)) (*SyncResult, error) {
 	mirror, err := m.store.GetPackageMirror(name)
 	if err != nil {
 		return nil, fmt.Errorf("mirror %q: %w", name, ErrNotFound)
 	}
-	started := m.now()
-	p := &progress{status: models.PackageSyncStatus{
-		State:     StateRunning,
-		Message:   "Reading the package lists",
-		StartedAt: &started,
-		SuccessAt: mirror.Sync.SuccessAt,
-	}}
+	p := &progress{status: m.startedStatus(mirror)}
 	publish := func() {
 		status := p.snapshot()
 		if err := m.store.UpdatePackageMirrorSync(mirror.ID, status); err != nil {

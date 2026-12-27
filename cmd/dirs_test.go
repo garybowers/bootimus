@@ -71,3 +71,24 @@ func TestValidateDirLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateMirrorsDir(t *testing.T) {
+	previous := viper.GetString("mirrors_dir")
+	t.Cleanup(func() { viper.Set("mirrors_dir", previous) })
+	setDirConfig(t, "/srv/bootimus", "", "")
+	for mirrors, valid := range map[string]bool{
+		"":                                true,
+		"/mnt/mirrors":                    true,
+		"/srv/bootimus/packages":          true,
+		"/srv/bootimus":                   false,
+		"/srv":                            false,
+		"/srv/bootimus/isos":              false,
+		"/srv/bootimus/isos/mirrors":      false,
+		"/srv/bootimus/bootloaders/../..": false,
+	} {
+		viper.Set("mirrors_dir", mirrors)
+		if err := validateMirrorsDir(dataDir(), resolveISODir(), resolveBootloadersDir(), resolveMirrorsDir()); (err == nil) != valid {
+			t.Errorf("mirrors_dir %q: error %v, want valid %v", mirrors, err, valid)
+		}
+	}
+}

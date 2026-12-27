@@ -373,7 +373,14 @@ func (m *Manager) SaveChannel(name, channel string, follow bool) (*models.Packag
 		return nil, fmt.Errorf("save channel: %w", err)
 	}
 	m.routes.forget(name)
-	return c, nil
+	if !follow || c.SnapshotID != nil {
+		return c, nil
+	}
+	latest, err := m.Promote(name, channel, "latest")
+	if errors.Is(err, ErrNotFound) {
+		return c, nil
+	}
+	return latest, err
 }
 
 func isNumber(s string) bool {

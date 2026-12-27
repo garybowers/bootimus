@@ -917,3 +917,34 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
     max-width: 140px;
     max-height: 36px;
 }
+
+.mirror-body { padding: 0 12px 12px; }
+.mirror-body:empty { display: none; }
+.card > .mirror-help { margin: 0 12px 12px; }
+.mirror-help, .mirror-sub { color: var(--text-secondary); font-size: 13px; }
+.mirror-sub { font-size: 12px; }
+.mirror-empty { color: var(--text-secondary); padding: 20px; }
+.mirror-message { overflow-wrap: anywhere; white-space: normal; max-width: 480px; }
+.alert.mirror-message { max-width: none; }
+.mirror-link { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.mirror-link:hover { text-decoration: underline; }
+.mirror-actions { white-space: nowrap; }
+.mirror-progress { min-width: 220px; margin-top: 6px; }
+.mirror-heading { display: flex; align-items: center; gap: 12px; padding: 12px 12px 0; }
+.mirror-heading h2 { padding: 0; margin: 0; }
+.card > .mirror-heading + .mirror-body + .toolbar { padding-top: 12px; }
+.mirror-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 0 12px 12px; margin: 0; font-size: 13px; }
+.mirror-facts dt { color: var(--text-secondary); font-size: 12px; margin-bottom: 2px; }
+.mirror-facts dd { margin: 0; overflow-wrap: anywhere; }
+.mirror-release { display: flex; align-items: center; gap: 6px; }
+.mirror-release select { width: auto; padding: 4px 8px; font-size: 12px; }
+.mirror-follow { width: auto; accent-color: var(--accent); }
+.mirror-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 16px; }
+.mirror-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#mirror-form .checkbox-group label { margin-bottom: 0; }
+#mirror-advanced { margin-bottom: 16px; }
+#mirror-advanced summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 8px 0; margin-bottom: 8px; }
+.mirror-setup-file { margin-bottom: 20px; }
+.mirror-setup-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.mirror-setup-head code { overflow-wrap: anywhere; }
+.mirror-setup-file pre { background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; overflow-x: auto; font-size: 12px; }

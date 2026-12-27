@@ -255,7 +255,7 @@ func localPath(p string) bool {
 }
 
 func Warnings(m *models.PackageMirror) []string {
-	var warnings []string
+	warnings := []string{}
 	if !m.VerifySignatures {
 		for _, upstream := range m.Upstreams {
 			if strings.HasPrefix(upstream, "http://") {
