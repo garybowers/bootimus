@@ -1,23 +1,47 @@
 name: CI
 
-# Runs once per change: pull requests test the result of merging into the
-# target branch; pushes to main verify the merge itself (and build the
-# container image). Branches without an open PR don't run CI. Tag pushes are
-# handled by release.yml, which calls this workflow before publishing.
+# Runs once per change, on the pull request, and only the jobs that the changed
+# files can affect. Merging does not run it again. release.yml calls this
+# workflow before publishing, and then every job runs.
+# The slow jobs wait for the Go tests, and none of them start if those fail.
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
   workflow_call:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Decide which checks to run
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      boot: ${{ steps.filter.outputs.boot }}
+      database: ${{ steps.filter.outputs.database }}
+      docker: ${{ steps.filter.outputs.docker }}
+      ui: ${{ steps.filter.outputs.ui }}
+      appliance: ${{ steps.filter.outputs.appliance }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Compare the changed files
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: ./scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
+
   test:
     name: Vet, test & build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +70,8 @@ jobs:
 
   e2e:
     name: PXE boot in QEMU
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.boot == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -96,6 +122,8 @@ jobs:
 
   postgres:
     name: Storage & backup on PostgreSQL
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.database == 'true' }}
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -132,8 +160,9 @@ jobs:
 
   docker:
     name: Docker build (no push)
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.docker == 'true' }}
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
 
@@ -155,6 +184,8 @@ jobs:
 
   ui:
     name: UI smoke in Playwright
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.ui == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -194,6 +225,8 @@ jobs:
 
   analyse:
     name: Static analysis (report only)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -214,37 +247,10 @@ jobs:
           make analyse-ui | tee semgrep.txt
           echo "Semgrep: $(grep -c '┆ ' semgrep.txt || true) findings" >> "$GITHUB_STEP_SUMMARY"
 
-  appliance-changes:
-    name: Detect appliance changes
-    runs-on: ubuntu-latest
-    outputs:
-      appliance: ${{ steps.filter.outputs.appliance }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Decide whether to build the appliance
-        id: filter
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          run=false
-          if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
-            run=true
-          elif [ "$EVENT_NAME" = "pull_request" ]; then
-            if git diff --name-only "$BASE_SHA" HEAD | grep -E '^(appliance/|\.github/workflows/ci\.yml$|Makefile$|\.gitignore$)'; then
-              run=true
-            fi
-          fi
-          echo "appliance=$run" | tee -a "$GITHUB_OUTPUT"
-
   appliance:
     name: Appliance image boot in QEMU
-    needs: appliance-changes
-    if: needs.appliance-changes.outputs.appliance == 'true'
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.appliance == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -309,8 +315,8 @@ jobs:
 
   appliance-arm64:
     name: Appliance image boot in QEMU (arm64)
-    needs: appliance-changes
-    if: needs.appliance-changes.outputs.appliance == 'true'
+    needs: [changes, test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.appliance == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:

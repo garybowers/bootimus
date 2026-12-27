@@ -60,9 +60,11 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **UEFI Secure Boot**: A built-in Microsoft-signed shim bootloader set boots clients with Secure Boot enabled, with no certificate enrolment
 - **Raspberry Pi netboot**: Pi 3 and Pi 4 boards boot with no SD card — embedded UEFI firmware served over TFTP
 - **Modern admin UI**: Sidebar navigation, consistent toolbars, real-time colour-coded logs, REST API with a generated OpenAPI document
+- **Background jobs**: Downloads, extractions, mirror syncs and disk imaging carry on when you leave the page, with progress, cancel and retry in the title bar
+- **Accessibility**: Built towards WCAG 2.2 AA, with keyboard control, screen reader labels, checked contrast in light and dark, and small-screen navigation
 - **Multilingual**: Admin UI in English, German, French, Spanish, Italian, Dutch, Russian and Simplified Chinese
 - **Public files**: Host files that every PXE client can download, alongside files that belong to a single image
-- **Package mirrors**: Local copies of Arch, Debian, Ubuntu, Fedora or any other pacman, apt or rpm repository, with snapshots, updates held back until you release them, and rollback
+- **Package mirrors**: Local copies of Arch, Debian, Ubuntu, Fedora or any other pacman, apt or rpm repository, with snapshots, updates held back until you release them, and rollback, stored on any disk or folder you choose
 - **Prometheus metrics**: `/metrics` on the admin port reports boot attempts, TFTP and HTTP boot requests, proxyDHCP offers, active sessions and client and image counts
 - **Multi-database**: SQLite out of the box, PostgreSQL for production
 - **Docker and bare metal**: Multi-arch images (amd64/arm64) or a single static binary

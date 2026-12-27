@@ -556,6 +556,15 @@ func (m *Manager) Cancel(id string) error {
 	return nil
 }
 
+func (m *Manager) awaitResult(id uint) {
+	m.mu.Lock()
+	e := m.active[id]
+	m.mu.Unlock()
+	if e != nil && !e.view().Active() {
+		<-e.done
+	}
+}
+
 func (m *Manager) Retry(id string) error {
 	number, ok := ownID(id)
 	if !ok {
@@ -565,6 +574,7 @@ func (m *Manager) Retry(id string) error {
 		}
 		return source.Retry(local)
 	}
+	m.awaitResult(number)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.active[number] != nil {
@@ -598,6 +608,7 @@ func (m *Manager) Dismiss(id string) error {
 	if !ok {
 		return m.dismissExternal(id)
 	}
+	m.awaitResult(number)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.active[number] != nil {
@@ -622,7 +633,11 @@ func (m *Manager) ClearFinished() (int, error) {
 		if job.Active() {
 			continue
 		}
-		if err := m.Dismiss(job.ID); err != nil && !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrNotFinished) {
+		err := m.Dismiss(job.ID)
+		if errors.Is(err, ErrNotFound) || errors.Is(err, ErrNotFinished) {
+			continue
+		}
+		if err != nil {
 			return cleared, err
 		}
 		cleared++

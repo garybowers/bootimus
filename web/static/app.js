@@ -1982,7 +1982,7 @@ function openDeploymentProfilesTab() {
     switchClientsSubtab('deployment-profiles');
 }
 
-function effectiveSourceBadge(sources, key) {
+function effectiveSettingBadge(sources, key) {
     const source = (sources || {})[key] || 'default';
     return `<span class="badge badge-disabled" title="Where this value comes from">${escapeHtml(EFFECTIVE_SOURCE_LABELS[source] || source)}</span>`;
 }
@@ -2049,7 +2049,7 @@ function renderClientDetailProvisioningExtra(client, eff) {
         <h4 style="font-size: 13px; margin: 12px 0 6px; color: var(--text-secondary); font-weight: 500;">Effective settings</h4>
         <div class="table-scroll"><table>
             <thead><tr><th>Setting</th><th>Value</th><th>Source</th></tr></thead>
-            <tbody>${settings.map(([label, value, key]) => `<tr><td>${escapeHtml(label)}</td><td>${value}</td><td>${effectiveSourceBadge(sources, key)}</td></tr>`).join('')}</tbody>
+            <tbody>${settings.map(([label, value, key]) => `<tr><td>${escapeHtml(label)}</td><td>${value}</td><td>${effectiveSettingBadge(sources, key)}</td></tr>`).join('')}</tbody>
         </table></div>`;
 }
 

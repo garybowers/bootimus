@@ -85,7 +85,13 @@ async function loadMirrors() {
         mirrorEl(target).innerHTML = `<p class="alert alert-error">${escapeHtml(error.message)}</p>`;
     }
     const busy = mirrorDetail ? mirrorBusy(mirrorDetail) : mirrorList.some(mirrorBusy);
-    if (busy && mirrorTabOpen()) mirrorTimer = setTimeout(loadMirrors, 2000);
+    if (busy) scheduleMirrors();
+}
+
+function scheduleMirrors() {
+    clearTimeout(mirrorTimer);
+    if (!mirrorTabOpen()) return;
+    mirrorTimer = setTimeout(() => autoUpdatesPaused() ? scheduleMirrors() : loadMirrors(), 2000);
 }
 
 function announceMirrorResult(mirror) {
