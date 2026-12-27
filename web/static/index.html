@@ -6,6 +6,7 @@
     <title>Bootimus Admin Panel</title>
     <link rel="icon" type="image/png" href="/favicon.png">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="boot-menu.css">
     <link rel="stylesheet" href="vendor/xterm.css">
 </head>
 <body>
@@ -957,66 +958,90 @@
 
         <!-- Boot Menu Tab -->
         <div id="boot-menu-tab" class="tab-content">
-            <div class="card">
-                <h2>Boot Menu</h2>
-                <p style="color: var(--text-secondary); margin-bottom: 20px;">
-                    Configure the PXE boot menu seen by clients — title, timeout, and default fallback action.
-                    Console resolution may not be supported by all iPXE firmware builds.
-                </p>
-                <form id="theme-form">
-                    <div class="form-group">
-                        <label>Menu Title</label>
-                        <input type="text" id="theme-title" placeholder="Bootimus - Boot Menu">
-                    </div>
-                    <div class="form-group">
-                        <label for="theme-boot-password">Boot menu password</label>
-                        <input type="password" id="theme-boot-password" autocomplete="new-password">
-                        <small id="theme-boot-password-status"></small>
-                        <small>No +, ; or spaces (iPXE v2.0.0 compatibility).</small>
-                        <small>Leave blank to keep the current password. Requires admin HTTPS and a compatible bootloader that trusts its certificate. Local boot stays available; image downloads are not protected.</small>
-                        <label class="checkbox-group"><input type="checkbox" id="theme-remove-boot-password"> Remove the boot menu password</label>
-                    </div>
-                    <div class="form-group">
-                        <label class="checkbox-group"><input type="checkbox" id="theme-locked-local-boot" onchange="document.getElementById('theme-locked-timeout').disabled = !this.checked"> Default to local disk on the locked menu</label>
-                        <label for="theme-locked-timeout">Locked menu timeout (seconds)</label>
-                        <input type="number" id="theme-locked-timeout" min="0" max="86400" value="0" required disabled>
-                        <small>Only applies before the global password is entered. Set a timeout to boot the local disk automatically; 0 waits indefinitely. Any key stops the countdown. Pending network boots remain queued until authentication.</small>
-                    </div>
-                    <div class="form-group">
-                        <label>Menu Timeout (seconds)</label>
-                        <input type="number" id="theme-timeout" min="0" value="30" placeholder="30">
-                        <small style="color: var(--text-secondary);">Time before auto-booting the default entry. Set to 0 to disable (wait forever).</small>
-                    </div>
-                    <div class="form-group">
-                        <label>Default Menu Item</label>
-                        <select id="theme-default-item" class="form-control">
-                            <option value="local">Boot from Local Disk</option>
-                            <option value="shell">Drop to iPXE shell</option>
-                            <option value="reboot">Reboot</option>
-                            <option value="">Auto (next-boot, then first image)</option>
-                        </select>
-                        <small style="color: var(--text-secondary);">Action when the timeout fires. Set to <strong>Boot from Local Disk</strong> to leave clients PXE-booting and have them fall through to local boot. A pending next-boot image always takes priority.</small>
-                    </div>
-                    <div style="display: flex; gap: 10px; margin-top: 10px;">
-                        <button type="submit" class="btn">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                            Save
+            <div class="boot-menu-layout">
+                <div class="card">
+                    <h2 data-i18n="bootmenu.title">Boot Menu</h2>
+                    <p data-i18n="bootmenu.intro" style="color: var(--text-secondary); font-size: 13px;">Choose what clients see when they boot from the network. The preview shows your changes before you save them.</p>
+                    <form id="theme-form">
+                        <fieldset class="boot-menu-section" aria-labelledby="boot-menu-appearance">
+                            <h3 id="boot-menu-appearance" data-i18n="bootmenu.appearance">Appearance</h3>
+                            <div class="form-group">
+                                <label for="theme-title" data-i18n="bootmenu.menu_title">Menu Title</label>
+                                <input type="text" id="theme-title" aria-describedby="theme-title-help" placeholder="Bootimus - Boot Menu">
+                                <small id="theme-title-help" data-i18n="bootmenu.menu_title_help">Shown at the top of the menu and its submenus.</small>
+                            </div>
+                        </fieldset>
+                        <fieldset class="boot-menu-section" aria-labelledby="boot-menu-countdown">
+                            <h3 id="boot-menu-countdown" data-i18n="bootmenu.countdown">Countdown and default entry</h3>
+                            <div class="form-group">
+                                <label for="theme-timeout" data-i18n="bootmenu.timeout">Menu Timeout (seconds)</label>
+                                <input type="number" id="theme-timeout" aria-describedby="theme-timeout-help" min="0" value="30" placeholder="30">
+                                <small id="theme-timeout-help" data-i18n="bootmenu.timeout_help">Time before the default entry starts by itself. Set to 0 to wait for ever.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="theme-default-item" data-i18n="bootmenu.default_item">Default Menu Item</label>
+                                <select id="theme-default-item" aria-describedby="theme-default-item-help" class="form-control">
+                                    <option value="local" data-i18n="bootmenu.default_local">Boot from Local Disk</option>
+                                    <option value="shell" data-i18n="bootmenu.default_shell">Drop to iPXE shell</option>
+                                    <option value="reboot" data-i18n="bootmenu.default_reboot">Reboot</option>
+                                    <option value="" data-i18n="bootmenu.default_auto">Auto (next-boot, then first image)</option>
+                                </select>
+                                <small id="theme-default-item-help" data-i18n="bootmenu.default_item_help">What starts when the time is up. Boot from Local Disk lets clients that always network-boot carry on to their own disk. A pending next-boot image always takes priority.</small>
+                            </div>
+                        </fieldset>
+                        <fieldset class="boot-menu-section" aria-labelledby="boot-menu-password">
+                            <h3 id="boot-menu-password" data-i18n="bootmenu.password_section">Password and locked menu</h3>
+                            <div class="form-group">
+                                <label for="theme-boot-password" data-i18n="bootmenu.password">Boot menu password</label>
+                                <input type="password" id="theme-boot-password" aria-describedby="theme-boot-password-status theme-boot-password-help theme-boot-password-needs" autocomplete="new-password">
+                                <small id="theme-boot-password-status"></small>
+                                <small id="theme-boot-password-help" data-i18n="bootmenu.password_help">Leave blank to keep the current password. No +, ; or spaces (iPXE v2.0.0 compatibility).</small>
+                                <small id="theme-boot-password-needs" data-i18n="bootmenu.password_requirements">Requires admin HTTPS and a compatible bootloader that trusts its certificate. Local boot stays available; image downloads are not protected.</small>
+                                <label class="checkbox-group"><input type="checkbox" id="theme-remove-boot-password"> <span data-i18n="bootmenu.password_remove">Remove the boot menu password</span></label>
+                            </div>
+                            <div id="boot-menu-locked" class="boot-menu-locked" role="group" aria-labelledby="boot-menu-locked-title">
+                                <h4 id="boot-menu-locked-title" data-i18n="bootmenu.locked">While the menu is locked</h4>
+                                <small id="boot-menu-locked-hint" data-i18n="bootmenu.locked_unused">Not in use: these options only matter once a boot menu password is set.</small>
+                                <div class="form-group">
+                                    <label class="checkbox-group"><input type="checkbox" id="theme-locked-local-boot" aria-describedby="boot-menu-locked-hint theme-locked-timeout-help" onchange="document.getElementById('theme-locked-timeout').disabled = !this.checked"> <span data-i18n="bootmenu.locked_local">Default to local disk on the locked menu</span></label>
+                                    <label for="theme-locked-timeout" data-i18n="bootmenu.locked_timeout">Locked menu timeout (seconds)</label>
+                                    <input type="number" id="theme-locked-timeout" aria-describedby="theme-locked-timeout-help" min="0" max="86400" value="0" required disabled>
+                                    <small id="theme-locked-timeout-help" data-i18n="bootmenu.locked_help">Only applies before the menu password is entered. Set a timeout to boot the local disk automatically; 0 waits indefinitely. Any key stops the countdown. Pending network boots stay queued until the password is entered.</small>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <p id="theme-error" class="boot-menu-error" hidden></p>
+                        <div class="boot-menu-save">
+                            <button type="submit" class="btn">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                Save
+                            </button>
+                        </div>
+                    </form>
+                    <section class="boot-menu-section" style="margin: 0 12px 8px;" aria-labelledby="boot-menu-contents">
+                        <h3 id="boot-menu-contents" data-i18n="bootmenu.contents">Menu contents</h3>
+                        <small data-i18n="bootmenu.contents_help" style="margin: 0 0 12px;">Enabled images, image groups and tools appear in the menu by themselves. Each image group is a submenu.</small>
+                        <div class="boot-menu-links">
+                            <button type="button" class="btn read-ok" data-open-tab="images" data-i18n="bootmenu.open_images">Images and groups</button>
+                            <button type="button" class="btn read-ok" data-open-tab="tools" data-i18n="bootmenu.open_tools">Tools</button>
+                        </div>
+                    </section>
+                </div>
+                <div class="card boot-menu-preview">
+                    <h2 data-i18n="bootmenu.preview">Preview as Client</h2>
+                    <p id="boot-menu-preview-help" data-i18n="bootmenu.preview_help" style="color: var(--text-secondary); font-size: 13px;">This is the menu the chosen client would get, running in an emulator. Nothing boots, no boot is logged and next-boot actions stay as they are. Leave the MAC address as unknown for the menu an unregistered client gets.</p>
+                    <div class="boot-menu-picker">
+                        <label><span data-i18n="bootmenu.client">Client</span>
+                            <input type="text" id="menu-preview-mac" aria-describedby="boot-menu-preview-help" value="unknown" placeholder="aa:bb:cc:dd:ee:ff" list="menu-preview-mac-list">
+                        </label>
+                        <datalist id="menu-preview-mac-list"></datalist>
+                        <button class="btn read-ok" type="button" onclick="previewBootMenu(document.getElementById('menu-preview-mac').value)">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                            <span data-i18n="bootmenu.open_script">Open with script</span>
                         </button>
                     </div>
-                </form>
-            </div>
-            <div class="card" style="margin-top: 20px;">
-                <h2>Preview as Client</h2>
-                <p style="color: var(--text-secondary); margin: 0 12px 12px; font-size: 13px;">
-                    Render the exact iPXE script a client would receive, without logging a boot or consuming its next-boot action. Leave the MAC as <code>unknown</code> to see the menu an unregistered client gets.
-                </p>
-                <div style="display: flex; gap: 10px; align-items: center; padding: 0 12px 12px; flex-wrap: wrap;">
-                    <input type="text" id="menu-preview-mac" value="unknown" placeholder="aa:bb:cc:dd:ee:ff" style="width: 220px;" list="menu-preview-mac-list">
-                    <datalist id="menu-preview-mac-list"></datalist>
-                    <button class="btn" type="button" onclick="previewBootMenu(document.getElementById('menu-preview-mac').value)">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                        Preview Menu
-                    </button>
+                    <p id="boot-menu-draft" class="boot-menu-draft" role="status" data-i18n="bootmenu.unsaved" hidden>Unsaved changes: this preview shows settings that clients do not get until you save.</p>
+                    <div id="boot-menu-emulator"></div>
                 </div>
             </div>
         </div>
@@ -1888,10 +1913,16 @@
     <div id="menu-preview-modal" class="modal">
         <div class="modal-content" style="max-width: 860px;">
             <div class="modal-header">
-                <h2>Boot Menu Preview</h2>
+                <h2 data-i18n="bootmenu.preview_title">Boot Menu Preview</h2>
             </div>
             <p id="menu-preview-summary" style="color: var(--text-secondary); margin-bottom: 12px; font-size: 13px;"></p>
-            <pre id="menu-preview-script" style="background: #1a1a1a; color: #e0e0e0; padding: 16px; border-radius: var(--radius-sm); max-height: 60vh; overflow: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.5; white-space: pre; margin: 0 0 16px;"></pre>
+            <p id="menu-preview-draft" class="boot-menu-draft" data-i18n="bootmenu.unsaved" style="margin: 0 0 12px;" hidden>Unsaved changes: this preview shows settings that clients do not get until you save.</p>
+            <div class="subtabs" role="tablist">
+                <button type="button" class="subtab active" role="tab" id="menu-preview-emulator-tab" aria-controls="menu-preview-emulator" aria-selected="true" data-i18n="bootmenu.view_emulator">Emulator</button>
+                <button type="button" class="subtab" role="tab" id="menu-preview-script-tab" aria-controls="menu-preview-script" aria-selected="false" tabindex="-1" data-i18n="bootmenu.view_script">Script</button>
+            </div>
+            <div id="menu-preview-emulator" class="menu-preview-view" role="tabpanel" aria-labelledby="menu-preview-emulator-tab" style="margin: 0 0 16px;"></div>
+            <pre id="menu-preview-script" class="menu-preview-view" role="tabpanel" aria-labelledby="menu-preview-script-tab" tabindex="0" hidden style="background: #1a1a1a; color: #e0e0e0; padding: 16px; border-radius: var(--radius-sm); max-height: 60vh; overflow: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.5; white-space: pre; margin: 0 0 16px;"></pre>
             <button type="button" class="btn btn-primary" onclick="copyMenuPreview()">Copy</button>
             <button type="button" class="btn" onclick="downloadMenuPreview()" style="margin-left: 8px;">Download</button>
             <button type="button" class="btn" onclick="closeModal('menu-preview-modal')" style="margin-left: 8px;">Close</button>
@@ -3144,5 +3175,7 @@
     <script src="i18n.js"></script>
     <script src="app.js"></script>
     <script src="drivers.js"></script>
+    <script src="boot-menu-emulator.js"></script>
+    <script src="boot-menu.js"></script>
 </body>
 </html>

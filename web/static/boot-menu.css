@@ -1,0 +1,125 @@
+.boot-menu-layout {
+    display: grid;
+    grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr);
+    gap: 16px;
+    align-items: start;
+}
+.boot-menu-layout > .card { margin: 0; min-width: 0; }
+
+.boot-menu-section {
+    border: 0;
+    border-top: 1px solid var(--border);
+    padding: 16px 0 4px;
+    margin: 0 0 8px;
+    min-width: 0;
+}
+#theme-form > .boot-menu-section:first-child { border-top: 0; padding-top: 4px; }
+.boot-menu-section h3 { font-size: 14px; font-weight: 600; margin: 0 0 12px; color: var(--text-primary); }
+.boot-menu-section h4 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--text-primary); }
+.boot-menu-section small { display: block; margin-top: 6px; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.boot-menu-section small[hidden] { display: none; }
+.boot-menu-section input[type="text"], .boot-menu-section input[type="password"], .boot-menu-section select { max-width: 420px; }
+.boot-menu-section input[type="number"] { width: 120px; }
+.boot-menu-section .checkbox-group { min-height: 24px; margin: 10px 0 6px; color: var(--text-primary); }
+.boot-menu-error { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--text-primary); border-left: 4px solid var(--danger); padding: 4px 0 4px 10px; }
+.boot-menu-error[hidden] { display: none; }
+.boot-menu-locked {
+    margin: 4px 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+.boot-menu-locked.inactive { background: var(--bg-tertiary); }
+.boot-menu-locked .form-group { margin-bottom: 0; }
+.boot-menu-save { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.boot-menu-links { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+
+.boot-menu-picker { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 0 12px 12px; }
+.boot-menu-picker label { display: block; margin: 0; }
+.boot-menu-picker input { display: block; width: 220px; max-width: 100%; margin-top: 6px; }
+.boot-menu-draft { margin: 0 12px 12px; padding: 8px 12px; border: 1px solid var(--warning); border-radius: var(--radius-sm); font-size: 13px; }
+.boot-menu-draft[hidden] { display: none; }
+#boot-menu-emulator { margin: 0 12px 12px; }
+#menu-preview-modal .subtabs { margin: 0 0 14px; }
+.menu-preview-view[hidden] { display: none; }
+
+.emulator { --emulator-font: clamp(10px, calc((100cqw - 2px) / 48.2), 15px); --emulator-line: 1.32em; container-type: inline-size; position: relative; }
+.emulator-toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.emulator-toolbar .btn, .emulator-actions .btn { min-width: 24px; min-height: 26px; }
+.emulator-toolbar .btn { margin: 0; }
+.emulator-toolbar [hidden] { display: none; }
+.emulator-firmware { display: flex; align-items: center; gap: 8px; margin: 0; }
+.emulator-firmware select { width: auto; min-height: 26px; padding: 3px 8px; font-size: 12px; }
+.emulator-frame { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #000000; }
+.emulator-screen {
+    position: relative;
+    width: 80ch;
+    margin: 0 auto;
+    font-family: 'JetBrains Mono', ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace;
+    font-size: var(--emulator-font);
+    font-variant-ligatures: none;
+    line-height: var(--emulator-line);
+    color: #aaaaaa;
+}
+.emulator-surface { position: relative; outline: none; }
+.emulator-surface:focus-visible, .emulator-frame:focus-within { outline: 2px solid var(--info); outline-offset: 2px; }
+.emulator-surface:focus-visible { outline: none; }
+.emulator-row { height: var(--emulator-line); white-space: pre; overflow: hidden; }
+.emulator-row > span { display: inline-block; height: var(--emulator-line); vertical-align: top; }
+.emulator-item { cursor: pointer; }
+.emulator-input { position: absolute; left: 20ch; width: 40ch; height: var(--emulator-line); white-space: pre; }
+.emulator-input input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: transparent;
+    caret-color: #000000;
+    font: inherit;
+    box-shadow: none;
+}
+.emulator-input input:focus { border: 0; box-shadow: none; }
+.emulator-input input::selection { background: rgba(0, 0, 0, 0.3); color: transparent; }
+.emulator-status { margin: 6px 0 0; font-size: 13px; color: var(--text-primary); min-height: 2.8em; overflow-wrap: anywhere; }
+.emulator-selection { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.emulator-selection:empty { display: none; }
+.emulator-status:empty { min-height: 0; margin: 0; }
+.emulator-help { margin: 0 0 10px; font-size: 12px; color: var(--text-secondary); }
+.emulator-notes { margin: 10px 0 0; padding: 10px 12px 10px 28px; border-radius: var(--radius-sm); background: var(--bg-tertiary); font-size: 12px; overflow-wrap: anywhere; }
+.emulator-notes[hidden], .emulator-outcome[hidden] { display: none; }
+.emulator-outcome { margin: 12px 0 0; padding: 14px; border: 1px solid var(--border); border-left: 4px solid var(--info); border-radius: var(--radius-sm); font-size: 13px; }
+.emulator-outcome h3 { font-size: 14px; font-weight: 600; margin: 0 0 4px; outline: none; }
+.emulator-outcome p { margin: 0 0 10px; color: var(--text-secondary); }
+.emulator-outcome dl > div { display: grid; grid-template-columns: minmax(90px, 130px) minmax(0, 1fr); gap: 10px; margin-bottom: 6px; }
+.emulator-outcome dt { color: var(--text-secondary); }
+.emulator-outcome dd { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.emulator-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.emulator-actions .btn { margin: 0; }
+.emulator-log { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 1250px) {
+    .boot-menu-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1251px) and (min-height: 900px) {
+    .boot-menu-preview { position: sticky; top: 0; }
+}
+@container (min-width: 640px) {
+    .emulator-stage { position: relative; }
+    .emulator-outcome {
+        position: absolute;
+        left: 24px;
+        right: 24px;
+        bottom: 24px;
+        max-height: 72%;
+        overflow-y: auto;
+        background: var(--bg-secondary);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    }
+}
+@media (max-width: 480px) {
+    .emulator-outcome dl > div { grid-template-columns: 1fr; gap: 0; }
+}
