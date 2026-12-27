@@ -384,9 +384,30 @@ Rendere das exakte iPXE-Skript, das ein Client erhalten wird, ohne auf seinen PX
 ### Per Web-Oberfläche
 
 - Klicke **"Preview Menu"** in einer Client-Zeile, oder
-- Öffne **Boot Menu** → **Preview as Client**, gib eine MAC-Adresse ein (oder lass `unknown` für einen nicht registrierten Client stehen) und klicke **"Preview Menu"**
+- Öffne **Boot Menu** → **Preview as Client** und gib eine MAC-Adresse ein (oder lass `unknown` für einen nicht registrierten Client stehen). Der Emulator neben den Einstellungen lädt das Menü dieses Clients; **Open with script** öffnet es zusammen mit dem Skript
 
-Das Modal zeigt, ob die MAC ein registrierter Client ist, ob er das normale Menü oder einen Cluster-Install-Boot bekäme, ein eventuell anstehendes Next-Boot-Image und das vollständige Skript mit den Buttons **Copy** und **Download**.
+Die Vorschau öffnet sich in einem Emulator, der das Skript wie iPXE ausführt, auf einem Bildschirm mit 80 mal 25 Zeichen. Eine zweite Ansicht enthält das Skript selbst mit den Buttons **Copy** und **Download**. Das Modal zeigt außerdem, ob die MAC ein registrierter Client ist, ob er das normale Menü oder einen Cluster-Install-Boot bekäme, und ein eventuell anstehendes Next-Boot-Image.
+
+### Den Emulator benutzen
+
+- Klicke auf den Bildschirm oder wechsle mit Tab dorthin und benutze Pfeiltasten, Bild auf, Bild ab, Pos1, Ende, Eingabe, Esc und eventuelle Tastenkürzel wie am Client. Du kannst auch auf einen Eintrag klicken oder die Buttons **Up**, **Down**, **Enter** und **Esc** benutzen. Mit Tab oder Umschalt+Tab verlässt du den Bildschirm.
+- Der ausgewählte Eintrag und seine Position stehen unter dem Bildschirm, und Screenreader können das ganze Menü als Text vorlesen.
+- Der Countdown steht, bis du auf **Run the countdown** klickst; während du liest, wird also nichts gewählt. Der Text unter dem Bildschirm nennt den Eintrag, den ein Client starten würde.
+- Die Auswahl eines Eintrags endet mit einem Ergebnis: Kernel samt Argumenten und weiteren Dateien, Netzwerklaufwerk, das Programm, an das der Client übergeben würde, oder ein Neustart. Nichts wird heruntergeladen oder gestartet. **Carry on as if it failed** folgt der Fehlerbehandlung des Skripts.
+- **Firmware** wechselt zwischen UEFI und BIOS, für Skripte, die beide unterschiedlich behandeln.
+- Was der Emulator nicht nachbilden kann, steht unter dem Bildschirm: unbekannte Befehle, Client-Einstellungen ohne bekannten Wert, Bilder und genaue Farben. Ein Skript, das nie anhält, wird nach 2000 Befehlen beendet.
+
+Auf der Seite **Boot Menu** zeigt der Emulator auch Einstellungen, die du noch nicht gespeichert hast, und kennzeichnet sie als nicht gespeichert. Ein neues Passwort musst du vor dem Testen speichern.
+
+Der Emulator folgt aktuellen iPXE-Loadern. Dem alten Loader-Set `default` fehlen Passwortformulare; Clients damit können diese Abfragen nicht anzeigen. Der Bildschirm eines Clients kann wegen Auflösung, Schriftart und Zeichen außerhalb von ASCII auch anders aussehen.
+
+### Passwörter testen
+
+Administratoren können an einer emulierten Abfrage ein echtes Passwort eingeben. Bootimus prüft es mit demselben Code, der Clients antwortet, und das Menü läuft danach wie am Client weiter: Ein falsches Passwort wird abgelehnt, das richtige entsperrt das Menü oder das Image. Das gilt für das Menüpasswort, Image-Passwörter und Images im gesperrten Menü.
+
+- Passwörter werden im Body einer HTTPS-Anfrage gesendet, nie in einer URL, und weder protokolliert noch im Browser behalten. Ohne Admin-HTTPS zeigt der Emulator das "unavailable"-Menü, das auch Clients bekommen.
+- Pro Nutzer sind 20 Tests pro Minute möglich. Sie werden getrennt von Clients gezählt, Tests sperren also nie einen Client aus.
+- Schreibgeschützte Nutzer sehen die Abfrage; zum Testen eines Passworts ist ein Administrator nötig.
 
 ### Per API
 
@@ -399,7 +420,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/clients/menu-preview
 ```
 
-Die Antwortdaten enthalten `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` oder `install`) und `script`. Schreibgeschützte Nutzer dürfen diesen Endpunkt aufrufen.
+Die Antwortdaten enthalten `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` oder `install`), `script` und `script_url`, die Adresse, von der ein Client es laden würde. Der optionale Parameter `draft` nimmt ein JSON-Objekt mit noch nicht gespeicherten Einstellungen des Boot-Menüs an (`title`, `menu_timeout`, `default_menu_item`, `locked_menu_local_boot`, `locked_menu_timeout`). Schreibgeschützte Nutzer dürfen diesen Endpunkt aufrufen.
 
 ## Von iSCSI oder AoE booten
 

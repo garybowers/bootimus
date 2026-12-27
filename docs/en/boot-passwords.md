@@ -34,6 +34,10 @@ Image-authentication requests use a five-minute menu token, scoped to the client
 
 The checks apply to ISO images and the global network-boot menu. There are no separate passwords for tools, SAN targets, disk-imaging jobs or Kubernetes node images; the global password covers entry to those boot paths.
 
+## Test a password without a client
+
+The emulator on the **Boot Menu** page runs a client's real menu, including its password prompts. Administrators can type a password there and see the outcome a client gets, without a boot being logged, a next-boot action being consumed or a client's attempts being counted. It cannot tell you whether a client's loader trusts the certificate or whether its keyboard types the characters you expect. See [Previewing a client's boot menu](clients.md#previewing-a-clients-boot-menu).
+
 ## Locked-menu local boot
 
 In **Boot Menu**, enable **Default to local disk on the locked menu** to select local boot before authentication. Set **Locked menu timeout** to 1–86400 seconds for automatic local boot, or 0 to wait indefinitely. Any key stops the countdown; returning to the locked menu starts a new countdown. Both settings are independent of the unlocked menu's default and timeout. Existing installations keep the previous behaviour until enabled.

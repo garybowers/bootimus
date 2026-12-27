@@ -435,9 +435,30 @@ Render the exact iPXE script a client will receive without waiting for it to PXE
 ### Via Web Interface
 
 - Click **"Preview Menu"** on a client row, or
-- Open **Boot Menu** → **Preview as Client**, enter a MAC address (or leave `unknown` for an unregistered client) and click **"Preview Menu"**
+- Open **Boot Menu** → **Preview as Client** and enter a MAC address (or leave `unknown` for an unregistered client). The emulator beside the settings loads that client's menu; **Open with script** opens it together with the script
 
-The modal shows whether the MAC is a registered client, whether it would receive the normal menu or a cluster install boot, any pending next-boot image, and the full script with **Copy** and **Download** buttons.
+The preview opens in an emulator that runs the script the way iPXE does, on an 80 by 25 character screen. A second view holds the script itself with its **Copy** and **Download** buttons. The modal also shows whether the MAC is a registered client, whether it would receive the normal menu or a cluster install boot, and any pending next-boot image.
+
+### Using the emulator
+
+- Click the screen or move to it with Tab, then use the arrow keys, Page Up, Page Down, Home, End, Enter, Esc and any shortcut keys as on a client. You can also click an entry or use the **Up**, **Down**, **Enter** and **Esc** buttons. Tab or Shift+Tab leaves the screen.
+- The selected entry and its position are written below the screen, and screen readers can read the whole menu as text.
+- The countdown is held until you click **Run the countdown**, so nothing is chosen while you read. The text below the screen says which entry a client would start.
+- Choosing an entry ends with a result: the kernel, its arguments and its extra files, the network disk, the program the client would hand over to, or a restart. Nothing is downloaded or started. **Carry on as if it failed** follows the script's own error handling.
+- **Firmware** switches between UEFI and BIOS, for scripts that treat them differently.
+- Anything the emulator cannot reproduce is listed below the screen: unknown commands, client settings it has no value for, pictures and exact colours. A script that never stops is ended after 2000 commands.
+
+On the **Boot Menu** page the emulator also shows settings you have not saved yet, marked as unsaved. A new password has to be saved before you can test it.
+
+The emulator follows current iPXE loaders. The old `default` loader set has no password forms, so clients using it cannot show those prompts. A client's screen can also look different because of its resolution, its font and characters outside ASCII.
+
+### Testing passwords
+
+Administrators can type a real password at an emulated prompt. Bootimus checks it with the same code that answers clients, and the menu then carries on as it would on a client: a wrong password is refused, the right one unlocks the menu or the image. This works for the menu password, image passwords and images shown on the locked menu.
+
+- Passwords are sent in the body of an HTTPS request, never in a URL, and are not logged or kept in the browser. Without admin HTTPS the emulator shows the "unavailable" menu that clients get.
+- Tests are limited to 20 a minute for each user. They are counted apart from clients, so testing never locks a client out.
+- Read-only users see the prompt, but testing a password needs an administrator.
 
 ### Via API
 
@@ -450,7 +471,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/clients/menu-preview
 ```
 
-The response data contains `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` or `install`) and `script`. Read-only users can call this endpoint.
+The response data contains `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` or `install`), `script` and `script_url`, the address a client would load it from. The optional `draft` parameter takes a JSON object with unsaved Boot Menu settings (`title`, `menu_timeout`, `default_menu_item`, `locked_menu_local_boot`, `locked_menu_timeout`). Read-only users can call this endpoint.
 
 ## Booting from iSCSI or AoE
 
