@@ -127,6 +127,7 @@ class BootMenuLayout {
                 view = await this.request('/boot-menu/layout').catch(() => null);
                 if (view) this.revision = view.revision;
             }
+            while (this.dragged) await new Promise(resolve => setTimeout(resolve, 100));
             this.pending--;
             if (this.pending || !view) return;
             this.adopt(view);

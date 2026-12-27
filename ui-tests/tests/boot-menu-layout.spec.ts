@@ -141,6 +141,11 @@ test('entries are dragged into order and into submenus', async ({ page }) => {
   const [alpha, beta] = data.names;
   const submenu = `Drop here ${data.suffix}`;
   await api(page, 'POST', 'groups', { name: submenu, enabled: true });
+  await page.route('**/api/boot-menu/layout', async (route) => {
+    const response = await route.fetch();
+    if (route.request().method() === 'PUT') await new Promise(resolve => setTimeout(resolve, 120));
+    await route.fulfill({ response });
+  });
   await openTab(page, 'boot-menu');
   const grip = (menu: string, name: string) => entry(page, menu, name).locator(':scope > .menu-entry-row .menu-grip');
   const row = (menu: string, name: string) => entry(page, menu, name).locator(':scope > .menu-entry-row');
@@ -148,11 +153,11 @@ test('entries are dragged into order and into submenus', async ({ page }) => {
   await grip('Main menu', beta).dragTo(row('Main menu', alpha), { targetPosition: { x: 60, y: 3 } });
   await expect.poll(async () => (await names(page, 'Main menu')).filter(name => data.names.includes(name))).toEqual([beta, alpha]);
 
-  const box = (await row('Main menu', submenu).boundingBox())!;
-  await grip('Main menu', alpha).dragTo(row('Main menu', submenu), { targetPosition: { x: 60, y: box.height / 2 } });
+  await grip('Main menu', alpha).dragTo(row('Main menu', submenu));
   await expect(entry(page, submenu, alpha)).toBeVisible();
   await expect.poll(async () => await stored(page, submenu)).toContain(alpha);
   await expect(editor(page).getByRole('status')).toContainText(`${alpha} moved to ${submenu}`);
+  await page.unrouteAll({ behavior: 'wait' });
   await data.cleanup();
 });
 

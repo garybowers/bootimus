@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { expect, test as base, type Page } from '@playwright/test';
 
 export const credentials = {
@@ -62,11 +63,11 @@ export async function openClientsSubtab(page: Page, subtab: string) {
 }
 
 export function uniqueSuffix() {
-  return Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
+  return Date.now().toString(36) + randomBytes(2).toString('hex');
 }
 
 export function randomMAC() {
-  const octet = () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0');
+  const octet = () => randomBytes(1).toString('hex');
   return `02:${octet()}:${octet()}:${octet()}:${octet()}:${octet()}`;
 }
 
