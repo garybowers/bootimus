@@ -78,7 +78,7 @@ Active `--proxy-dhcp` sur la réplique si le site n'a pas de serveur DHCP compat
 | Groupes de clients | Inventaire matériel |
 | Images et groupes d'images (métadonnées, méthode de boot, paramètres de boot, sélection WinPE) | Actions de prochain boot et Wake-on-LAN |
 | Cibles SAN | Clients découverts qui n'ont jamais booté qu'au site distant |
-| Thème du menu de boot | Callbacks et état d'installation |
+| Thème et organisation du menu de boot | Callbacks et état d'installation |
 | Profils de distro personnalisés | Utilisateurs, tokens d'API et journal d'audit |
 | Outils de boot activés et leurs fichiers | Tâches planifiées et webhooks |
 | Fichiers d'auto-installation (token admin uniquement) | Clusters Kubernetes et enrôlement des nœuds |

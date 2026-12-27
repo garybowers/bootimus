@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -250,5 +251,31 @@ func TestMenusSurviveSubmenuLoops(test *testing.T) {
 		if !strings.Contains(menuTargets(script, "start"), fmt.Sprintf("group%d", second.ID)) {
 			test.Errorf("arranged %t: the image is out of reach:\n%s", arranged, menuSection(script, "start"))
 		}
+	}
+}
+
+func TestMenuLayoutRouteIsGuardedAndAudited(test *testing.T) {
+	env := newEmulatorEnv(test, false, storagetest.New(test))
+	body := `{"menus":[{"id":0,"entries":["reboot","local"]}]}`
+	if status, _, _ := env.call(http.MethodPut, "/api/boot-menu/layout", env.viewer, body); status != http.StatusForbidden {
+		test.Fatalf("viewer update: %d", status)
+	}
+	if status, _, _ := env.call(http.MethodPut, "/api/boot-menu/layout", "", body); status != http.StatusUnauthorized {
+		test.Fatalf("anonymous update: %d", status)
+	}
+	if status, _, text := env.call(http.MethodPut, "/api/boot-menu/layout", env.admin, body); status != http.StatusOK {
+		test.Fatalf("admin update: %d %s", status, text)
+	}
+	env.server.audit.wait()
+	entries, _, err := env.store.ListAuditLogs(storage.AuditLogFilter{Path: "/api/boot-menu/layout", Limit: 10})
+	if err != nil {
+		test.Fatal(err)
+	}
+	saved := false
+	for _, entry := range entries {
+		saved = saved || entry.Username == "operator" && entry.Method == http.MethodPut
+	}
+	if !saved {
+		test.Fatalf("the change is missing from the audit log: %+v", entries)
 	}
 }

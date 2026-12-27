@@ -93,7 +93,34 @@ Les ISOs placés dans des sous-répertoires sont automatiquement regroupés dans
     └── win11.iso
 ```
 
-Les groupes sont créés automatiquement au démarrage et lors du scan. Ils peuvent aussi être gérés manuellement via l'onglet Groups dans l'UI admin.
+Les groupes sont créés automatiquement au démarrage et lors du scan. Ils peuvent aussi être gérés manuellement via l'onglet Groups dans l'UI admin. Un dossier garde son groupe quand tu renommes ou déplaces ce groupe, et une image que tu déplaces dans un autre groupe y reste après le scan suivant.
+
+### Organiser le menu de boot
+
+Chaque groupe d'images est un sous-menu. **Boot Menu → Menu contents** liste toutes les entrées dans l'ordre du menu et te permet de :
+
+- créer, renommer, décrire, imbriquer, masquer et supprimer des sous-menus
+- réordonner les entrées avec les boutons fléchés ou en les faisant glisser
+- déplacer des images, des sous-menus et des outils dans un sous-menu, ou les remettre dans le menu principal
+- ajouter tes propres titres, et ajouter ou retirer **Boot from Local Disk**, **Drop to iPXE shell** et **Reboot** dans chaque menu
+
+Chaque modification est enregistrée immédiatement et apparaît dans l'émulateur à côté de la liste. Tout fonctionne au clavier seul, et les utilisateurs en lecture seule voient l'organisation.
+
+- **Rien ne change tout seul.** Tant que tu n'organises rien, le menu garde son ordre automatique. **Restore automatic order** le rétablit plus tard. Dans un menu organisé, le champ **Order** d'un groupe ne compte plus.
+- **Les règles d'accès s'appliquent toujours.** La liste montre tout ; un client ne reçoit que les images qu'il peut démarrer. Un sous-menu où un client ne peut rien voir lui est masqué, et les mots de passe d'image sont demandés comme d'habitude.
+- **Rien ne se perd.** Les nouvelles images et les nouveaux groupes apparaissent d'eux-mêmes dans le menu. Supprimer un sous-menu déplace ses images et sous-menus dans le menu principal et remet ses outils dans le menu Tools. Le menu principal propose toujours **Boot from Local Disk**, et chaque sous-menu garde un retour.
+- **Entrée par défaut.** Si l'image du prochain boot, l'image du profil ou la cible SAN d'un client se trouve dans un sous-menu, le menu principal présélectionne ce sous-menu et le sous-menu présélectionne l'entrée. Le compte à rebours s'écoule alors une fois par menu.
+
+**Via l'API** :
+```bash
+curl -u admin:password http://localhost:8081/api/boot-menu/layout
+
+curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+  -H "Content-Type: application/json" \
+  -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
+```
+
+Le menu `0` est le menu principal ; les autres numéros sont des ID de groupe. Une image ou un `group:<id>` listé est déplacé dans ce menu. La liste complète des clés d'entrée se trouve dans la référence API.
 
 ### Scanner les ISOs existants
 

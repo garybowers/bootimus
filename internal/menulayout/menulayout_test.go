@@ -7,7 +7,8 @@ import (
 )
 
 func arrange(listed string, contents Contents) string {
-	return strings.Join(Trim(Arrange(strings.Fields(listed), contents, func(string) bool { return true })), " ")
+	keys := strings.Fields(listed)
+	return strings.Join(Trim(Arrange(keys, contents, func(string) bool { return true }), keys), " ")
 }
 
 func TestArrange(test *testing.T) {
@@ -22,7 +23,8 @@ func TestArrange(test *testing.T) {
 		"new entries precede options":  {"heading:Options: local", root, "tools group:1 group:2 image:a.iso image:b.iso heading:Options: local"},
 		"foreign entries are ignored":  {"image:gone.iso group:9 san lock back local tools group:1 group:2 image:a.iso image:b.iso", root, "local tools group:1 group:2 image:a.iso image:b.iso"},
 		"repeats are ignored":          {"local local tools tools group:1 group:2 image:a.iso image:b.iso", root, "local tools group:1 group:2 image:a.iso image:b.iso"},
-		"empty headings are dropped":   {"heading:One heading:Two local heading:Three", Contents{Root: true}, "heading:Two local"},
+		"emptied sections are dropped": {"heading:One image:gone.iso heading:Two local heading:Three group:9", Contents{Root: true}, "heading:Two local"},
+		"stacked headings are kept":    {"heading:One heading:Two local heading:Three", Contents{Root: true}, "heading:One heading:Two local heading:Three"},
 		"local boot stays at the root": {"shell", Contents{Root: true}, "local shell"},
 		"a submenu keeps a way back":   {"image:a.iso shell", Contents{Images: []string{"a.iso"}}, "image:a.iso back shell"},
 		"the lock entry appears":       {"heading:Options: local", Contents{Root: true, Lock: true}, "heading:Options: lock local"},

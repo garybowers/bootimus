@@ -1018,13 +1018,17 @@
                             </button>
                         </div>
                     </form>
-                    <section class="boot-menu-section" style="margin: 0 12px 8px;" aria-labelledby="boot-menu-contents">
+                    <section class="boot-menu-section" id="boot-menu-layout" style="margin: 0 12px 8px;" aria-labelledby="boot-menu-contents">
                         <h3 id="boot-menu-contents" data-i18n="bootmenu.contents">Menu contents</h3>
-                        <small data-i18n="bootmenu.contents_help" style="margin: 0 0 12px;">Enabled images, image groups and tools appear in the menu by themselves. Each image group is a submenu.</small>
+                        <small data-i18n="bootmenu.layout_help" style="margin: 0 0 12px;">Every entry in menu order, before access rules hide anything from a client. Move entries with the arrow buttons or by dragging, and collect them in submenus. Changes are saved at once.</small>
                         <div class="boot-menu-links">
+                            <button type="button" class="btn btn-primary" data-layout-new data-i18n="bootmenu.new_submenu" hidden>New submenu</button>
+                            <button type="button" class="btn" data-layout-reset data-i18n="bootmenu.reset_layout" hidden>Restore automatic order</button>
                             <button type="button" class="btn read-ok" data-open-tab="images" data-i18n="bootmenu.open_images">Images and groups</button>
                             <button type="button" class="btn read-ok" data-open-tab="tools" data-i18n="bootmenu.open_tools">Tools</button>
                         </div>
+                        <p class="menu-layout-status" role="status"></p>
+                        <div class="menu-layout"></div>
                     </section>
                 </div>
                 <div class="card boot-menu-preview">
@@ -2688,6 +2692,36 @@
     </div>
 
     <!-- Group Modals -->
+    <dialog id="submenu-dialog" class="submenu-dialog" aria-labelledby="submenu-dialog-title">
+        <form novalidate>
+            <h2 id="submenu-dialog-title" data-i18n="bootmenu.new_submenu">New submenu</h2>
+            <div class="form-group">
+                <label for="submenu-name" data-i18n="bootmenu.submenu_name">Name</label>
+                <input type="text" id="submenu-name" name="name" required autocomplete="off">
+                <p id="submenu-error" class="boot-menu-error" role="alert" hidden></p>
+            </div>
+            <div class="form-group">
+                <label for="submenu-description" data-i18n="bootmenu.submenu_description">Description</label>
+                <textarea id="submenu-description" name="description" rows="2" aria-describedby="submenu-description-help"></textarea>
+                <small id="submenu-description-help" data-i18n="bootmenu.submenu_description_help">For administrators only; clients do not see it.</small>
+            </div>
+            <div class="form-group">
+                <label for="submenu-parent" data-i18n="bootmenu.submenu_parent">Inside</label>
+                <select id="submenu-parent" name="parent"></select>
+            </div>
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="submenu-enabled" name="enabled" aria-describedby="submenu-enabled-help" checked>
+                <label for="submenu-enabled" data-i18n="bootmenu.submenu_enabled">Show in the boot menu</label>
+            </div>
+            <small id="submenu-enabled-help" data-i18n="bootmenu.submenu_enabled_help">Hiding a submenu also hides everything in it.</small>
+            <div class="submenu-dialog-actions">
+                <button type="button" class="btn btn-danger" data-submenu-delete data-i18n="bootmenu.submenu_delete">Delete submenu</button>
+                <button type="button" class="btn" data-submenu-cancel data-i18n="common.cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary" data-i18n="common.save">Save</button>
+            </div>
+        </form>
+    </dialog>
+
     <div id="add-group-modal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
@@ -3176,6 +3210,7 @@
     <script src="app.js"></script>
     <script src="drivers.js"></script>
     <script src="boot-menu-emulator.js"></script>
+    <script src="boot-menu-layout.js"></script>
     <script src="boot-menu.js"></script>
 </body>
 </html>

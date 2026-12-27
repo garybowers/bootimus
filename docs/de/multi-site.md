@@ -78,7 +78,7 @@ Aktiviere `--proxy-dhcp` auf der Replik, wenn die Zweigstelle keinen PXE-fähige
 | Client-Gruppen | Hardware-Inventar |
 | Images und Image-Gruppen (Metadaten, Boot-Methode, Boot-Parameter, WinPE-Auswahl) | Next-Boot-Aktionen und Wake-on-LAN |
 | SAN-Ziele | Entdeckte Clients, die nur jemals in der Zweigstelle gebootet haben |
-| Boot-Menü-Theme | Install-Callbacks und -Status |
+| Theme und Anordnung des Boot-Menüs | Install-Callbacks und -Status |
 | Eigene Distro-Profile | Benutzer, API-Token und das Audit-Log |
 | Aktivierte Boot-Tools und ihre Dateien | Geplante Aufgaben und Webhooks |
 | Auto-Install-Dateien (nur mit Admin-Token) | Kubernetes-Cluster und Node-Enrolment |

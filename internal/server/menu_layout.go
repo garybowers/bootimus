@@ -202,9 +202,10 @@ func (layout *arrangedMenus) shows(menu uint) bool {
 }
 
 func (layout *arrangedMenus) keys(menu uint) []string {
-	return menulayout.Trim(menulayout.Arrange(layout.entries(menu), layout.contents(menu), func(key string) bool {
+	listed := layout.entries(menu)
+	return menulayout.Trim(menulayout.Arrange(listed, layout.contents(menu), func(key string) bool {
 		return layout.hasTool(menu, key)
-	}))
+	}), listed)
 }
 
 func (layout *arrangedMenus) label(menu uint) string {

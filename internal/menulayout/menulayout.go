@@ -201,21 +201,31 @@ func insert(keys []string, key string) []string {
 	return keys
 }
 
-func Trim(keys []string) []string {
-	var trimmed []string
-	pending := ""
-	for _, key := range keys {
-		if kind, _ := Split(key); kind == Heading {
-			pending = key
-			continue
+func Trim(keys, listed []string) []string {
+	var deliberate []bool
+	for i, key := range listed {
+		if isHeading(key) {
+			deliberate = append(deliberate, i+1 == len(listed) || isHeading(listed[i+1]))
 		}
-		if pending != "" {
-			trimmed = append(trimmed, pending)
-			pending = ""
+	}
+	var trimmed []string
+	heading := 0
+	for i, key := range keys {
+		if isHeading(key) {
+			kept := heading < len(deliberate) && deliberate[heading]
+			heading++
+			if !kept && (i+1 == len(keys) || isHeading(keys[i+1])) {
+				continue
+			}
 		}
 		trimmed = append(trimmed, key)
 	}
 	return trimmed
+}
+
+func isHeading(key string) bool {
+	kind, _ := Split(key)
+	return kind == Heading
 }
 
 func OnlyOptions(listed []string) bool {
