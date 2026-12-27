@@ -23,11 +23,21 @@ import (
 )
 
 const bootSessionLifetime = 5 * time.Minute
+const bootAttemptLimit = 5
 
 type bootMenuAccess struct {
 	global  bool
 	session string
 	imageID uint
+	draft   *menuDraft
+}
+
+type bootCaller struct {
+	address    string
+	remoteAddr string
+	guard      *bootAuthentication
+	draft      *menuDraft
+	commit     bool
 }
 
 type bootAttemptWindow struct {
@@ -42,6 +52,7 @@ type bootAuthentication struct {
 	mu       sync.Mutex
 	attempts map[string]bootAttemptWindow
 	workers  chan struct{}
+	limit    int
 	now      func() time.Time
 }
 
@@ -50,6 +61,9 @@ func (authentication *bootAuthentication) initialise() {
 		_, authentication.keyError = rand.Read(authentication.key[:])
 		authentication.attempts = make(map[string]bootAttemptWindow)
 		authentication.workers = make(chan struct{}, 4)
+		if authentication.limit == 0 {
+			authentication.limit = bootAttemptLimit
+		}
 		if authentication.now == nil {
 			authentication.now = time.Now
 		}
@@ -104,7 +118,7 @@ func (authentication *bootAuthentication) attempt(address string) bool {
 		}
 		window.until = now.Add(time.Minute)
 	}
-	if window.count >= 5 {
+	if window.count >= authentication.limit {
 		return false
 	}
 	window.count++
@@ -112,20 +126,19 @@ func (authentication *bootAuthentication) attempt(address string) bool {
 	return true
 }
 
-func (server *Server) checkBootPassword(writer http.ResponseWriter, request *http.Request, hash string) bool {
-	if !server.bootAuth.attempt(hostOf(request.RemoteAddr)) {
+func (authentication *bootAuthentication) checkPassword(writer http.ResponseWriter, address, password, hash string) bool {
+	if !authentication.attempt(address) {
 		writer.Header().Set("Retry-After", "60")
 		http.Error(writer, "Too many authentication attempts; wait a minute", http.StatusTooManyRequests)
 		return false
 	}
 	select {
-	case server.bootAuth.workers <- struct{}{}:
-		defer func() { <-server.bootAuth.workers }()
+	case authentication.workers <- struct{}{}:
+		defer func() { <-authentication.workers }()
 	default:
 		http.Error(writer, "Boot authentication is busy", http.StatusServiceUnavailable)
 		return false
 	}
-	password := request.PostForm.Get("password")
 	if password == "" || len(password) > 72 || strings.ContainsAny(password, "+; ") || bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		http.Error(writer, "Boot authentication failed", http.StatusForbidden)
 		return false
@@ -321,32 +334,36 @@ func (server *Server) handleBootAuthentication(writer http.ResponseWriter, reque
 		http.Error(writer, "Invalid authentication request", http.StatusBadRequest)
 		return
 	}
-	mac, valid := bootMAC(request.PostForm.Get("mac"))
+	server.answerBootAuthentication(writer, request.PostForm, bootCaller{address: hostOf(request.RemoteAddr), remoteAddr: request.RemoteAddr, guard: &server.bootAuth, commit: true})
+}
+
+func (server *Server) answerBootAuthentication(writer http.ResponseWriter, fields url.Values, caller bootCaller) {
+	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	writer.Header().Set("X-Content-Type-Options", "nosniff")
+	mac, valid := bootMAC(fields.Get("mac"))
 	if !valid {
 		http.Error(writer, "Invalid client address", http.StatusBadRequest)
 		return
 	}
-	theme, err := server.config.Storage.GetMenuTheme()
+	theme, err := server.menuTheme(caller.draft)
 	if err != nil {
 		http.Error(writer, "Boot protection is unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	globalRequired := theme.BootPasswordRequired || theme.BootPasswordHash != ""
-	address := hostOf(request.RemoteAddr)
-	session := request.PostForm.Get("session")
-	globalAccepted := !globalRequired || server.bootAuth.accepts(session, mac, address, theme.BootPasswordHash)
-	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	switch request.PostForm.Get("action") {
+	session := fields.Get("session")
+	globalAccepted := !globalRequired || caller.guard.accepts(session, mac, caller.address, theme.BootPasswordHash)
+	switch fields.Get("action") {
 	case "menu":
 		if globalRequired && theme.BootPasswordHash == "" {
 			http.Error(writer, "Boot password verification is unavailable on this server", http.StatusServiceUnavailable)
 			return
 		}
-		if !globalAccepted && !server.checkBootPassword(writer, request, theme.BootPasswordHash) {
+		if !globalAccepted && !caller.guard.checkPassword(writer, caller.address, fields.Get("password"), theme.BootPasswordHash) {
 			return
 		}
 		if globalRequired {
-			session = server.bootAuth.session(mac, address, theme.BootPasswordHash)
+			session = caller.guard.session(mac, caller.address, theme.BootPasswordHash)
 			if session == "" {
 				http.Error(writer, "Boot protection is unavailable", http.StatusServiceUnavailable)
 				return
@@ -354,10 +371,10 @@ func (server *Server) handleBootAuthentication(writer http.ResponseWriter, reque
 		} else {
 			session = ""
 		}
-		rendered := server.renderBootMenuWithAccess(mac, request.RemoteAddr, true, bootMenuAccess{global: true, session: session})
+		rendered := server.renderBootMenuWithAccess(mac, caller.remoteAddr, caller.commit, bootMenuAccess{global: true, session: session, draft: caller.draft})
 		fmt.Fprint(writer, rendered.Script)
 	case "image":
-		identifier, err := strconv.ParseUint(request.PostForm.Get("image"), 10, 32)
+		identifier, err := strconv.ParseUint(fields.Get("image"), 10, 32)
 		if err != nil || identifier == 0 {
 			http.Error(writer, "Invalid image", http.StatusBadRequest)
 			return
@@ -376,15 +393,15 @@ func (server *Server) handleBootAuthentication(writer http.ResponseWriter, reque
 				http.Error(writer, "Image password verification is unavailable on this server", http.StatusServiceUnavailable)
 				return
 			}
-			if _, supplied := request.PostForm["password"]; !supplied {
+			if _, supplied := fields["password"]; !supplied {
 				fmt.Fprint(writer, server.imagePasswordForm(mac, image.ID))
 				return
 			}
-			if !server.checkBootPassword(writer, request, image.BootPasswordHash) {
+			if !caller.guard.checkPassword(writer, caller.address, fields.Get("password"), image.BootPasswordHash) {
 				return
 			}
 		}
-		server.serveBootMenuImage(writer, mac, image, bootMenuAccess{global: globalAccepted, session: session, imageID: image.ID})
+		server.serveBootMenuImage(writer, mac, image, bootMenuAccess{global: globalAccepted, session: session, imageID: image.ID, draft: caller.draft}, caller.commit)
 	default:
 		http.Error(writer, "Invalid authentication action", http.StatusBadRequest)
 	}

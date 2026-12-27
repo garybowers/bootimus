@@ -11,6 +11,13 @@ data="$(mktemp -d "${TMPDIR:-/tmp}/bootimus-ui-XXXXXX")"
 admin_password="ui-admin-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 viewer_password="ui-viewer-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 server_pid=""
+scheme="http"
+tls_flags=()
+if [ -n "${BOOTIMUS_UI_TLS:-}" ]; then
+  scheme="https"
+  tls_flags=(--admin-tls)
+fi
+admin_url="$scheme://127.0.0.1:$admin_port"
 
 cleanup() {
   if [ -n "$server_pid" ] && kill -0 "$server_pid" 2>/dev/null; then
@@ -37,11 +44,12 @@ fi
   --http-port "$http_port" \
   --admin-port "$admin_port" \
   --nbd-enabled=false \
+  ${tls_flags[@]+"${tls_flags[@]}"} \
   >"$data/server.log" 2>&1 &
 server_pid=$!
 
 for _ in $(seq 1 60); do
-  if curl -sf "http://127.0.0.1:$admin_port/health" >/dev/null 2>&1; then
+  if curl -skf "$admin_url/health" >/dev/null 2>&1; then
     break
   fi
   if ! kill -0 "$server_pid" 2>/dev/null; then
@@ -51,11 +59,11 @@ for _ in $(seq 1 60); do
   fi
   sleep 0.5
 done
-curl -sf "http://127.0.0.1:$admin_port/health" >/dev/null
+curl -skf "$admin_url/health" >/dev/null
 
 "$bin" user set-password admin --password "$admin_password" --data-dir "$data" >/dev/null
 
-token="$(curl -sf -X POST "http://127.0.0.1:$admin_port/api/login" \
+token="$(curl -skf -X POST "$admin_url/api/login" \
   -H 'Content-Type: application/json' \
   -d "{\"username\":\"admin\",\"password\":\"$admin_password\"}" \
   | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
@@ -65,12 +73,12 @@ if [ -z "$token" ]; then
   exit 1
 fi
 
-curl -sf -X POST "http://127.0.0.1:$admin_port/api/users" \
+curl -skf -X POST "$admin_url/api/users" \
   -H "Authorization: Bearer $token" \
   -H 'Content-Type: application/json' \
   -d "{\"username\":\"viewer\",\"password\":\"$viewer_password\",\"is_admin\":false}" >/dev/null
 
-export BOOTIMUS_UI_URL="http://127.0.0.1:$admin_port"
+export BOOTIMUS_UI_URL="$admin_url"
 export BOOTIMUS_UI_ADMIN_USER="admin"
 export BOOTIMUS_UI_ADMIN_PASSWORD="$admin_password"
 export BOOTIMUS_UI_VIEWER_USER="viewer"

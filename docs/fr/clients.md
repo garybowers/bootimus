@@ -384,9 +384,30 @@ Génère le script iPXE exact qu'un client recevra sans attendre qu'il boote en 
 ### Via l'interface web
 
 - Clique sur **« Preview Menu »** sur une ligne client, ou
-- Ouvre **Boot Menu** → **Preview as Client**, saisis une adresse MAC (ou laisse `unknown` pour un client non enregistré) et clique sur **« Preview Menu »**
+- Ouvre **Boot Menu** → **Preview as Client** et saisis une adresse MAC (ou laisse `unknown` pour un client non enregistré). L'émulateur à côté des réglages charge le menu de ce client ; **Open with script** l'ouvre avec le script
 
-La fenêtre indique si la MAC correspond à un client enregistré, s'il recevrait le menu normal ou un boot d'installation cluster, l'éventuelle image next boot en attente, et le script complet avec des boutons **Copy** et **Download**.
+La prévisualisation s'ouvre dans un émulateur qui exécute le script comme iPXE, sur un écran de 80 sur 25 caractères. Une seconde vue contient le script lui-même avec ses boutons **Copy** et **Download**. La fenêtre indique aussi si la MAC correspond à un client enregistré, s'il recevrait le menu normal ou un boot d'installation cluster, et l'éventuelle image next boot en attente.
+
+### Utiliser l'émulateur
+
+- Clique sur l'écran ou atteins-le avec Tab, puis utilise les flèches, Page préc., Page suiv., Début, Fin, Entrée, Échap et les touches de raccourci comme sur un client. Tu peux aussi cliquer sur une entrée ou utiliser les boutons **Up**, **Down**, **Enter** et **Esc**. Tab ou Maj+Tab quitte l'écran.
+- L'entrée sélectionnée et sa position sont écrites sous l'écran, et les lecteurs d'écran peuvent lire tout le menu sous forme de texte.
+- Le compte à rebours est arrêté jusqu'à ce que tu cliques sur **Run the countdown** : rien n'est choisi pendant que tu lis. Le texte sous l'écran indique l'entrée qu'un client lancerait.
+- Le choix d'une entrée se termine par un résultat : le noyau avec ses arguments et ses fichiers associés, le disque réseau, le programme auquel le client passerait la main, ou un redémarrage. Rien n'est téléchargé ni démarré. **Carry on as if it failed** suit la gestion d'erreurs du script.
+- **Firmware** bascule entre UEFI et BIOS, pour les scripts qui les traitent différemment.
+- Ce que l'émulateur ne peut pas reproduire est indiqué sous l'écran : commandes inconnues, paramètres client sans valeur connue, images et couleurs exactes. Un script qui ne s'arrête jamais est interrompu après 2000 commandes.
+
+Sur la page **Boot Menu**, l'émulateur montre aussi les réglages pas encore enregistrés, signalés comme tels. Un nouveau mot de passe doit être enregistré avant de pouvoir être testé.
+
+L'émulateur suit les chargeurs iPXE actuels. L'ancien jeu `default` n'a pas de formulaires de mot de passe : les clients qui l'utilisent ne peuvent pas afficher ces invites. L'écran d'un client peut aussi différer à cause de sa résolution, de sa police et des caractères hors ASCII.
+
+### Tester les mots de passe
+
+Les administrateurs peuvent saisir un vrai mot de passe dans une invite émulée. Bootimus le vérifie avec le même code que pour les clients, et le menu continue ensuite comme sur un client : un mauvais mot de passe est refusé, le bon déverrouille le menu ou l'image. Cela vaut pour le mot de passe du menu, les mots de passe d'image et les images affichées dans le menu verrouillé.
+
+- Les mots de passe sont envoyés dans le corps d'une requête HTTPS, jamais dans une URL, et ne sont ni journalisés ni conservés dans le navigateur. Sans HTTPS d'administration, l'émulateur montre le menu « unavailable » que reçoivent les clients.
+- Chaque utilisateur a droit à 20 essais par minute. Ils sont comptés séparément des clients : un test ne bloque jamais un client.
+- Les utilisateurs en lecture seule voient l'invite, mais tester un mot de passe demande un administrateur.
 
 ### Via l'API
 
@@ -399,7 +420,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/clients/menu-preview
 ```
 
-Les données de la réponse contiennent `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` ou `install`) et `script`. Les utilisateurs en lecture seule peuvent appeler cet endpoint.
+Les données de la réponse contiennent `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` ou `install`), `script` et `script_url`, l'adresse depuis laquelle un client le chargerait. Le paramètre facultatif `draft` accepte un objet JSON avec des réglages Boot Menu non enregistrés (`title`, `menu_timeout`, `default_menu_item`, `locked_menu_local_boot`, `locked_menu_timeout`). Les utilisateurs en lecture seule peuvent appeler cet endpoint.
 
 ## Booter depuis iSCSI ou AoE
 
