@@ -37,6 +37,9 @@ type Syncer struct {
 	status       Status
 	bootBase     string
 	manifestSeen map[string]string
+	imageGroups  map[uint]uint
+	sanTargets   map[uint]uint
+	clientGroups map[uint]uint
 
 	runMu    sync.Mutex
 	stop     chan struct{}
@@ -65,6 +68,9 @@ func New(cfg Config, deps Deps) *Syncer {
 		deps:         deps,
 		primary:      newPrimary(cfg),
 		manifestSeen: map[string]string{},
+		imageGroups:  map[uint]uint{},
+		sanTargets:   map[uint]uint{},
+		clientGroups: map[uint]uint{},
 		stop:         make(chan struct{}),
 	}
 	if deps.HTTPClient != nil {
@@ -154,7 +160,7 @@ func (s *Syncer) RunNow(ctx context.Context) Status {
 	s.mu.Unlock()
 
 	started := time.Now()
-	run := &syncRun{imageGroups: map[uint]uint{}, sanTargets: map[uint]uint{}, clientGroups: map[uint]uint{}, imageIDs: map[uint]string{}}
+	run := &syncRun{imageGroups: s.imageGroups, sanTargets: s.sanTargets, clientGroups: s.clientGroups, imageIDs: map[uint]string{}}
 	var results []KindResult
 	var firstErr error
 

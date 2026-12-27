@@ -93,7 +93,34 @@ Los ISOs colocados en subdirectorios se agrupan automáticamente en el menú de 
     └── win11.iso
 ```
 
-Los grupos se auto-crean al arrancar y al escanear. También pueden gestionarse manualmente desde la pestaña Groups en la UI admin.
+Los grupos se auto-crean al arrancar y al escanear. También pueden gestionarse manualmente desde la pestaña Groups en la UI admin. Una carpeta conserva su grupo aunque lo renombres o lo muevas, y una imagen que muevas a otro grupo sigue ahí después del siguiente escaneo.
+
+### Organizar el menú de arranque
+
+Cada grupo de imágenes es un submenú. **Boot Menu → Menu contents** muestra todas las entradas en el orden del menú y te permite:
+
+- crear, renombrar, describir, anidar, ocultar y eliminar submenús
+- reordenar las entradas con los botones de flecha o arrastrándolas
+- mover imágenes, submenús y herramientas a un submenú, o de vuelta al menú principal
+- añadir tus propios encabezados, y añadir o quitar **Boot from Local Disk**, **Drop to iPXE shell** y **Reboot** en cada menú
+
+Cada cambio se guarda al momento y aparece en el emulador junto a la lista. Todo funciona solo con el teclado, y los usuarios de solo lectura pueden ver la organización.
+
+- **Nada cambia por sí solo.** Mientras no organices nada, el menú mantiene su orden automático. **Restore automatic order** lo recupera más adelante. En un menú organizado, el campo **Order** de un grupo ya no cuenta.
+- **Las reglas de acceso siguen vigentes.** La lista lo muestra todo; un cliente solo recibe las imágenes que puede arrancar. Un submenú en el que un cliente no puede ver nada queda oculto para él, y las contraseñas de imagen se piden como siempre.
+- **No se pierde nada.** Las imágenes y los grupos nuevos aparecen solos en el menú. Al eliminar un submenú, sus imágenes y submenús pasan al menú principal y sus herramientas vuelven al menú Tools. El menú principal siempre ofrece **Boot from Local Disk**, y cada submenú tiene siempre una vuelta atrás.
+- **Entrada predeterminada.** Si la imagen del próximo arranque, la imagen del perfil o el destino SAN de un cliente está en un submenú, el menú principal preselecciona ese submenú y el submenú preselecciona la entrada. La cuenta atrás corre entonces una vez por menú.
+
+**Vía API**:
+```bash
+curl -u admin:password http://localhost:8081/api/boot-menu/layout
+
+curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+  -H "Content-Type: application/json" \
+  -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
+```
+
+El menú `0` es el principal; los demás números son ID de grupo. Una imagen o un `group:<id>` de la lista se mueve a ese menú. La lista completa de claves de entrada está en la referencia de la API.
 
 ### Escanear ISOs existentes
 

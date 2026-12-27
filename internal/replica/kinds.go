@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -130,10 +131,10 @@ func (s *Syncer) syncImageGroups(ctx context.Context, run *syncRun) (KindResult,
 		if l := findLocal(r.Name, parent); l != nil {
 			matched[l.ID] = true
 			run.imageGroups[r.ID] = l.ID
-			if l.Description != r.Description || l.Order != r.Order || l.Enabled != r.Enabled {
+			if l.Description != r.Description || l.Order != r.Order || l.Enabled != r.Enabled || l.FolderPath != r.FolderPath {
 				upd := *l
 				upd.Parent = nil
-				upd.Description, upd.Order, upd.Enabled = r.Description, r.Order, r.Enabled
+				upd.Description, upd.Order, upd.Enabled, upd.FolderPath = r.Description, r.Order, r.Enabled, r.FolderPath
 				if err := s.deps.Store.UpdateImageGroup(l.ID, &upd); err != nil {
 					return res, err
 				}
@@ -141,7 +142,7 @@ func (s *Syncer) syncImageGroups(ctx context.Context, run *syncRun) (KindResult,
 			}
 			continue
 		}
-		created := models.ImageGroup{Name: r.Name, Description: r.Description, ParentID: parent, Order: r.Order, Enabled: r.Enabled}
+		created := models.ImageGroup{Name: r.Name, Description: r.Description, ParentID: parent, Order: r.Order, Enabled: r.Enabled, FolderPath: r.FolderPath}
 		if err := s.deps.Store.CreateImageGroup(&created); err != nil {
 			return res, err
 		}
@@ -159,7 +160,9 @@ func (s *Syncer) syncImageGroups(ctx context.Context, run *syncRun) (KindResult,
 		}
 		res.Removed++
 	}
-	return res, nil
+	changed, err := s.syncSubmenuEntries(remote, run)
+	res.Changed += changed
+	return res, err
 }
 
 func imageCacheDir(isoDir, filename string) string {
@@ -178,6 +181,7 @@ func copyImageMetadata(dst *models.Image, src models.Image, groupID *uint, bootP
 	dst.BootPasswordRevision = src.BootPasswordRevision
 	dst.BootPasswordSourceAt = src.UpdatedAt
 	dst.GroupID = groupID
+	dst.MenuPlaced = src.MenuPlaced
 	dst.Group = nil
 	dst.Order = src.Order
 	dst.Distro = src.Distro
@@ -586,11 +590,13 @@ func (s *Syncer) syncTheme(ctx context.Context, run *syncRun) (KindResult, error
 		}
 		bootHash = feed.Theme.Hash
 	}
+	entries := mapMenuEntries(remote.MenuEntries, run.imageGroups)
 	res := KindResult{Count: 1}
-	if local.Title == remote.Title && local.MenuTimeout == remote.MenuTimeout && local.DefaultMenuItem == remote.DefaultMenuItem && local.LockedMenuLocalBoot == remote.LockedMenuLocalBoot && local.LockedMenuTimeout == remote.LockedMenuTimeout && local.BootPasswordRequired == remote.BootPasswordRequired && local.BootPasswordHash == bootHash && local.BootPasswordRevision == remote.BootPasswordRevision && local.BootPasswordSourceAt.Equal(remote.UpdatedAt) {
+	if slices.Equal(local.MenuEntries, entries) && local.Title == remote.Title && local.MenuTimeout == remote.MenuTimeout && local.DefaultMenuItem == remote.DefaultMenuItem && local.LockedMenuLocalBoot == remote.LockedMenuLocalBoot && local.LockedMenuTimeout == remote.LockedMenuTimeout && local.BootPasswordRequired == remote.BootPasswordRequired && local.BootPasswordHash == bootHash && local.BootPasswordRevision == remote.BootPasswordRevision && local.BootPasswordSourceAt.Equal(remote.UpdatedAt) {
 		return res, nil
 	}
 	local.Title, local.MenuTimeout, local.DefaultMenuItem = remote.Title, remote.MenuTimeout, remote.DefaultMenuItem
+	local.MenuEntries = entries
 	local.LockedMenuLocalBoot, local.LockedMenuTimeout = remote.LockedMenuLocalBoot, remote.LockedMenuTimeout
 	local.BootPasswordRequired, local.BootPasswordHash = remote.BootPasswordRequired, bootHash
 	local.BootPasswordRevision = remote.BootPasswordRevision

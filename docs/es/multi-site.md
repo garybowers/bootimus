@@ -78,7 +78,7 @@ Activa `--proxy-dhcp` en la réplica si la sucursal no tiene un servidor DHCP co
 | Grupos de clientes | Inventario de hardware |
 | Imágenes y grupos de imágenes (metadatos, método de arranque, parámetros de arranque, selección WinPE) | Acciones de siguiente arranque y Wake-on-LAN |
 | Destinos SAN | Clientes descubiertos que solo han arrancado en la sucursal |
-| Tema del menú de arranque | Callbacks y estado de instalación |
+| Tema y organización del menú de arranque | Callbacks y estado de instalación |
 | Perfiles de distro personalizados | Usuarios, tokens de API y el registro de auditoría |
 | Herramientas de arranque activadas y sus archivos | Tareas programadas y webhooks |
 | Archivos de auto-instalación (solo con token admin) | Clústeres Kubernetes e inscripción de nodos |

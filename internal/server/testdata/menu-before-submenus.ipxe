@@ -1,0 +1,574 @@
+### 02:00:00:00:00:01 
+#!ipxe
+
+:start
+menu Head office
+item --gap -- Tools:
+item tools Tools >>
+item --gap -- Groups:
+item group2 Windows
+item group1 Linux
+item --gap -- Images:
+item iso2 Alpha (5.0 GB) [kernel]
+item iso1 zeta (1.5 KB)
+item --gap -- Options:
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --default local --timeout 25000 selected || goto start
+goto ${selected}
+
+:group3
+menu Head office - Servers
+item --gap -- Images:
+item iso4 Rocky (1.0 GB)
+item --gap -- Navigation:
+item group1 Back to Linux
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group3
+goto ${selected}
+
+:group2
+menu Head office - Windows
+item --gap -- Images:
+item iso5 Windows 11 (6.0 GB)
+item --gap -- Navigation:
+item start Back to Main Menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group2
+goto ${selected}
+
+:group1
+menu Head office - Linux
+item --gap -- Subgroups:
+item group3 Servers
+item --gap -- Images:
+item iso3 Debian (700.0 MB)
+item --gap -- Navigation:
+item start Back to Main Menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group1
+goto ${selected}
+
+:iso1
+echo Booting zeta...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=1 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:01
+goto start
+:iso2
+echo Booting Alpha...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=2 ||
+echo Loading kernel and initrd...
+kernel http://192.0.2.10:8080/boot/alpha/vmlinuz iso-url=http://192.0.2.10:8080/isos/alpha.iso ip=dhcp
+initrd http://192.0.2.10:8080/boot/alpha/initrd
+boot || goto failed
+goto start
+:iso3
+echo Booting Debian...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=3 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:01
+goto group1
+:iso4
+echo Booting Rocky...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=4 ||
+echo Using NBD (Network Block Device) mount...
+kernel http://192.0.2.10:8080/bootenv/vmlinuz-lts
+initrd http://192.0.2.10:8080/bootenv/initramfs-bootimus
+imgargs vmlinuz-lts init=/init iso=linux/servers/rocky.iso server=192.0.2.10 nbdport=10809 console=tty0 console=ttyS0
+boot || goto failed
+goto group3
+:iso5
+echo This image needs HTTPS password authentication and a compatible bootloader.
+sleep 2
+goto start
+:iso6
+echo Booting Old...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=6 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:01
+goto group5
+:tools
+menu Head office - Tools
+item tool-house-tool House tool
+item --gap --
+item back << Back to main menu
+choose selected || goto start
+goto ${selected}
+
+:back
+goto start
+
+:tool-house-tool
+echo Booting House tool...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&tool=house-tool ||
+chain http://192.0.2.10:8080/tools/house-tool/tool.efi || goto failed
+
+:local
+clear bootimus_password
+clear bootimus_session
+echo Booting from local disk...
+set localboot 1
+iseq ${platform} pcbios && sanboot --no-describe --drive 0x80 ||
+exit
+
+:shell
+clear bootimus_password
+clear bootimus_session
+echo Dropping to iPXE shell...
+shell
+
+:reboot
+clear bootimus_password
+clear bootimus_session
+reboot
+
+:uki_needs_uefi
+echo This image is a unified kernel image and needs a UEFI client.
+goto failed
+
+:failed
+echo Boot failed, returning to menu in 5 seconds...
+sleep 5
+goto start
+### 02:00:00:00:00:01 session
+#!ipxe
+
+set bootimus_session session
+:start
+menu Head office
+item --gap -- Tools:
+item tools Tools >>
+item --gap -- Groups:
+item group2 Windows
+item group1 Linux
+item --gap -- Images:
+item iso2 Alpha (5.0 GB) [kernel]
+item iso1 zeta (1.5 KB)
+item --gap -- Options:
+item lock Lock network-boot menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --default local --timeout 25000 selected || goto start
+goto ${selected}
+
+:group3
+menu Head office - Servers
+item --gap -- Images:
+item iso4 Rocky (1.0 GB)
+item --gap -- Navigation:
+item group1 Back to Linux
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group3
+goto ${selected}
+
+:group2
+menu Head office - Windows
+item --gap -- Images:
+item iso5 Windows 11 (6.0 GB)
+item --gap -- Navigation:
+item start Back to Main Menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group2
+goto ${selected}
+
+:group1
+menu Head office - Linux
+item --gap -- Subgroups:
+item group3 Servers
+item --gap -- Images:
+item iso3 Debian (700.0 MB)
+item --gap -- Navigation:
+item start Back to Main Menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group1
+goto ${selected}
+
+:iso1
+echo Booting zeta...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=1 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:01
+goto start
+:iso2
+echo Booting Alpha...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=2 ||
+echo Loading kernel and initrd...
+kernel http://192.0.2.10:8080/boot/alpha/vmlinuz iso-url=http://192.0.2.10:8080/isos/alpha.iso ip=dhcp
+initrd http://192.0.2.10:8080/boot/alpha/initrd
+boot || goto failed
+goto start
+:iso3
+echo Booting Debian...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=3 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:01
+goto group1
+:iso4
+echo Booting Rocky...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=4 ||
+echo Using NBD (Network Block Device) mount...
+kernel http://192.0.2.10:8080/bootenv/vmlinuz-lts
+initrd http://192.0.2.10:8080/bootenv/initramfs-bootimus
+imgargs vmlinuz-lts init=/init iso=linux/servers/rocky.iso server=192.0.2.10 nbdport=10809 console=tty0 console=ttyS0
+boot || goto failed
+goto group3
+:iso5
+echo This image needs HTTPS password authentication and a compatible bootloader.
+sleep 2
+goto start
+:iso6
+echo Booting Old...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=6 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:01
+goto group5
+:tools
+menu Head office - Tools
+item tool-house-tool House tool
+item --gap --
+item back << Back to main menu
+choose selected || goto start
+goto ${selected}
+
+:back
+goto start
+
+:tool-house-tool
+echo Booting House tool...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&tool=house-tool ||
+chain http://192.0.2.10:8080/tools/house-tool/tool.efi || goto failed
+
+:lock
+clear bootimus_password
+clear bootimus_session
+exit
+:local
+clear bootimus_password
+clear bootimus_session
+echo Booting from local disk...
+set localboot 1
+iseq ${platform} pcbios && sanboot --no-describe --drive 0x80 ||
+exit
+
+:shell
+clear bootimus_password
+clear bootimus_session
+echo Dropping to iPXE shell...
+shell
+
+:reboot
+clear bootimus_password
+clear bootimus_session
+reboot
+
+:uki_needs_uefi
+echo This image is a unified kernel image and needs a UEFI client.
+goto failed
+
+:failed
+echo Boot failed, returning to menu in 5 seconds...
+sleep 5
+goto start
+### 02:00:00:00:00:02 
+#!ipxe
+
+:start
+menu Head office
+item --gap -- Tools:
+item tools Tools >>
+item --gap -- Groups:
+item group2 Windows
+item group1 Linux
+item --gap -- Images:
+item iso2 Alpha (5.0 GB) [kernel]
+item iso1 zeta (1.5 KB)
+item --gap -- SAN:
+item san Boot from SAN: lun0
+item --gap -- Options:
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --default san --timeout 25000 selected || goto start
+goto ${selected}
+
+:group3
+menu Head office - Servers
+item --gap -- Images:
+item iso4 Rocky (1.0 GB)
+item --gap -- Navigation:
+item group1 Back to Linux
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group3
+goto ${selected}
+
+:group2
+menu Head office - Windows
+item --gap -- Images:
+item iso5 Windows 11 (6.0 GB)
+item --gap -- Navigation:
+item start Back to Main Menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group2
+goto ${selected}
+
+:group1
+menu Head office - Linux
+item --gap -- Subgroups:
+item group3 Servers
+item --gap -- Images:
+item iso3 Debian (700.0 MB)
+item --gap -- Navigation:
+item start Back to Main Menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group1
+goto ${selected}
+
+:iso1
+echo Booting zeta...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=1 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:02
+goto start
+:iso2
+echo Booting Alpha...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=2 ||
+echo Loading kernel and initrd...
+kernel http://192.0.2.10:8080/boot/alpha/vmlinuz iso-url=http://192.0.2.10:8080/isos/alpha.iso ip=dhcp
+initrd http://192.0.2.10:8080/boot/alpha/initrd
+boot || goto failed
+goto start
+:iso3
+echo Booting Debian...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=3 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:02
+goto group1
+:iso4
+echo Booting Rocky...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=4 ||
+echo Using NBD (Network Block Device) mount...
+kernel http://192.0.2.10:8080/bootenv/vmlinuz-lts
+initrd http://192.0.2.10:8080/bootenv/initramfs-bootimus
+imgargs vmlinuz-lts init=/init iso=linux/servers/rocky.iso server=192.0.2.10 nbdport=10809 console=tty0 console=ttyS0
+boot || goto failed
+goto group3
+:iso5
+echo This image needs HTTPS password authentication and a compatible bootloader.
+sleep 2
+goto start
+:iso6
+echo Booting Old...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=6 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:02
+goto group5
+:tools
+menu Head office - Tools
+item tool-house-tool House tool
+item --gap --
+item back << Back to main menu
+choose selected || goto start
+goto ${selected}
+
+:back
+goto start
+
+:tool-house-tool
+echo Booting House tool...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&tool=house-tool ||
+chain http://192.0.2.10:8080/tools/house-tool/tool.efi || goto failed
+
+:san
+echo Booting from SAN target lun0...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&san=1 ||
+sanboot --no-describe --drive 0x80 iscsi:192.0.2.9::::iqn.2026-01.lan:disk0 || goto failed
+
+:local
+clear bootimus_password
+clear bootimus_session
+echo Booting from local disk...
+set localboot 1
+iseq ${platform} pcbios && sanboot --no-describe --drive 0x80 ||
+exit
+
+:shell
+clear bootimus_password
+clear bootimus_session
+echo Dropping to iPXE shell...
+shell
+
+:reboot
+clear bootimus_password
+clear bootimus_session
+reboot
+
+:uki_needs_uefi
+echo This image is a unified kernel image and needs a UEFI client.
+goto failed
+
+:failed
+echo Boot failed, returning to menu in 5 seconds...
+sleep 5
+goto start
+### 02:00:00:00:00:02 session
+#!ipxe
+
+set bootimus_session session
+:start
+menu Head office
+item --gap -- Tools:
+item tools Tools >>
+item --gap -- Groups:
+item group2 Windows
+item group1 Linux
+item --gap -- Images:
+item iso2 Alpha (5.0 GB) [kernel]
+item iso1 zeta (1.5 KB)
+item --gap -- SAN:
+item san Boot from SAN: lun0
+item --gap -- Options:
+item lock Lock network-boot menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --default san --timeout 25000 selected || goto start
+goto ${selected}
+
+:group3
+menu Head office - Servers
+item --gap -- Images:
+item iso4 Rocky (1.0 GB)
+item --gap -- Navigation:
+item group1 Back to Linux
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group3
+goto ${selected}
+
+:group2
+menu Head office - Windows
+item --gap -- Images:
+item iso5 Windows 11 (6.0 GB)
+item --gap -- Navigation:
+item start Back to Main Menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group2
+goto ${selected}
+
+:group1
+menu Head office - Linux
+item --gap -- Subgroups:
+item group3 Servers
+item --gap -- Images:
+item iso3 Debian (700.0 MB)
+item --gap -- Navigation:
+item start Back to Main Menu
+item local Boot from Local Disk
+item shell Drop to iPXE shell
+item reboot Reboot
+choose --timeout 25000 selected || goto group1
+goto ${selected}
+
+:iso1
+echo Booting zeta...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=1 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:02
+goto start
+:iso2
+echo Booting Alpha...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=2 ||
+echo Loading kernel and initrd...
+kernel http://192.0.2.10:8080/boot/alpha/vmlinuz iso-url=http://192.0.2.10:8080/isos/alpha.iso ip=dhcp
+initrd http://192.0.2.10:8080/boot/alpha/initrd
+boot || goto failed
+goto start
+:iso3
+echo Booting Debian...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=3 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:02
+goto group1
+:iso4
+echo Booting Rocky...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=4 ||
+echo Using NBD (Network Block Device) mount...
+kernel http://192.0.2.10:8080/bootenv/vmlinuz-lts
+initrd http://192.0.2.10:8080/bootenv/initramfs-bootimus
+imgargs vmlinuz-lts init=/init iso=linux/servers/rocky.iso server=192.0.2.10 nbdport=10809 console=tty0 console=ttyS0
+boot || goto failed
+goto group3
+:iso5
+echo This image needs HTTPS password authentication and a compatible bootloader.
+sleep 2
+goto start
+:iso6
+echo Booting Old...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=6 ||
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:02
+goto group5
+:tools
+menu Head office - Tools
+item tool-house-tool House tool
+item --gap --
+item back << Back to main menu
+choose selected || goto start
+goto ${selected}
+
+:back
+goto start
+
+:tool-house-tool
+echo Booting House tool...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&tool=house-tool ||
+chain http://192.0.2.10:8080/tools/house-tool/tool.efi || goto failed
+
+:san
+echo Booting from SAN target lun0...
+chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&san=1 ||
+sanboot --no-describe --drive 0x80 iscsi:192.0.2.9::::iqn.2026-01.lan:disk0 || goto failed
+
+:lock
+clear bootimus_password
+clear bootimus_session
+exit
+:local
+clear bootimus_password
+clear bootimus_session
+echo Booting from local disk...
+set localboot 1
+iseq ${platform} pcbios && sanboot --no-describe --drive 0x80 ||
+exit
+
+:shell
+clear bootimus_password
+clear bootimus_session
+echo Dropping to iPXE shell...
+shell
+
+:reboot
+clear bootimus_password
+clear bootimus_session
+reboot
+
+:uki_needs_uefi
+echo This image is a unified kernel image and needs a UEFI client.
+goto failed
+
+:failed
+echo Boot failed, returning to menu in 5 seconds...
+sleep 5
+goto start
