@@ -571,7 +571,7 @@ input, textarea, select {
     color: var(--text-primary); font-size: 14px; transition: all 0.2s;
 }
 input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
-.checkbox-group { display: flex; align-items: center; gap: 10px; }
+.checkbox-group { display: flex; align-items: center; gap: 10px; min-height: 26px; }
 .checkbox-group label { margin-bottom: 0; }
 input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; flex: none; padding: 0; accent-color: var(--accent); vertical-align: middle; }
 
@@ -1103,9 +1103,6 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
     .subtabs { flex-wrap: wrap; margin-left: 0; margin-right: 0; }
     .toolbar-filter { margin-left: 0; min-width: 0; max-width: none; flex: 1 1 160px; }
     #images-tab .table-scroll { margin-left: 0; margin-right: 0; }
-    .info-item { flex-wrap: wrap; }
-    .info-label { max-width: none; }
-    .info-value { text-align: left; }
     .modal-content { padding: 16px; }
     .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
     .modal-content [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }

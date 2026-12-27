@@ -286,7 +286,6 @@ function closeModal(modalId) {
     const modal = document.getElementById(modalId);
     modal.classList.remove('active');
     dialogClosed(modal);
-    if (modalId === 'get-images-modal' && typeof clearGetISOPolling === 'function') clearGetISOPolling();
     if (modalId === 'console-modal') disconnectClientConsole();
 }
 
@@ -5676,11 +5675,6 @@ function renderGetISOComplete(rowKey, distroName, releaseLabel, verified) {
             <span class="get-iso-status-text" style="color: var(--success);" title="${verified ? 'SHA-256 matched the published checksum' : 'No published checksum was found, so the file was not verified'}">✓ Downloaded${verified ? ' and verified' : ' (unverified)'}</span>
             <button type="button" class="btn btn-sm" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distroName)}, ${jsArg(releaseLabel)})">Again</button>
         </div>`;
-}
-
-function clearGetISOPolling() {
-    for (const id of getISOActiveDownloads.values()) clearInterval(id);
-    getISOActiveDownloads.clear();
 }
 
 function showDownloadModal() {

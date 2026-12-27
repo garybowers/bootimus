@@ -30,10 +30,10 @@ function focusableIn(root) {
     return [...root.querySelectorAll(FOCUSABLE_SELECTOR)].filter(isShown);
 }
 
-function focusElement(el) {
+function focusElement(el, options) {
     if (!el) return false;
     if (!el.matches(FOCUSABLE_SELECTOR) && !el.hasAttribute('tabindex')) el.tabIndex = -1;
-    el.focus();
+    el.focus(options);
     return document.activeElement === el;
 }
 
@@ -124,7 +124,7 @@ function recoverFocus() {
     const target = findFocus(described);
     clearTimeout(focusFallbackTimer);
     if (target && !target.disabled) {
-        focusElement(target);
+        focusElement(target, { preventScroll: !!target.closest('[data-keeps-scroll]') });
         return;
     }
     focusFallbackTimer = setTimeout(() => {
@@ -204,6 +204,7 @@ function renderKeepingScroll(container, html) {
     const before = container.querySelector('.table-scroll');
     const left = before ? before.scrollLeft : 0;
     const top = before ? before.scrollTop : 0;
+    container.setAttribute('data-keeps-scroll', '');
     container.innerHTML = html;
     const after = container.querySelector('.table-scroll');
     if (after) {
