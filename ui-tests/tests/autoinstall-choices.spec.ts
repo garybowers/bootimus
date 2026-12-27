@@ -26,11 +26,11 @@ test('Windows answer-file choices persist and clear in image properties', async 
     await page.locator('#upload-form button[type="submit"]').click();
     expect((await upload).ok()).toBeTruthy();
     await page.locator('#images-table tr[onclick]').getByText(filename, { exact: true }).click();
-    await page.locator('#image-properties-modal').getByRole('button', { name: 'Auto-Install', exact: true }).click();
+    await page.locator('#image-properties-modal').getByRole('tab', { name: 'Auto-Install', exact: true }).click();
     await expect(page.locator('#image-props-answer-files')).toBeHidden();
-    await page.getByRole('button', { name: 'Properties', exact: true }).click();
+    await page.getByRole('tab', { name: 'Properties', exact: true }).click();
     await page.selectOption('#image-props-distro', 'windows');
-    await page.locator('#image-properties-modal').getByRole('button', { name: 'Auto-Install', exact: true }).click();
+    await page.locator('#image-properties-modal').getByRole('tab', { name: 'Auto-Install', exact: true }).click();
     await expect(page.locator('#image-props-answer-files')).toBeVisible();
     for (const name of files) await page.getByRole('checkbox', { name: `windows/${name}`, exact: true }).check();
     await page.setViewportSize({ width: 420, height: 900 });
@@ -42,7 +42,7 @@ test('Windows answer-file choices persist and clear in image properties', async 
     await page.reload();
     await openTab(page, 'images');
     await page.locator('#images-table tr[onclick]').getByText(filename, { exact: true }).click();
-    await page.locator('#image-properties-modal').getByRole('button', { name: 'Auto-Install', exact: true }).click();
+    await page.locator('#image-properties-modal').getByRole('tab', { name: 'Auto-Install', exact: true }).click();
     for (const name of files) await expect(page.getByRole('checkbox', { name: `windows/${name}`, exact: true })).toBeChecked();
     await page.setViewportSize({ width: 420, height: 900 });
     await page.screenshot({ path: test.info().outputPath('answer-file-choices-mobile.png') });
@@ -56,7 +56,7 @@ test('Windows answer-file choices persist and clear in image properties', async 
     await loginAsAdmin(page);
     await openTab(page, 'images');
     await page.locator('#images-table tr[onclick]').getByText(filename, { exact: true }).click();
-    await page.locator('#image-properties-modal').getByRole('button', { name: 'Auto-Install', exact: true }).click();
+    await page.locator('#image-properties-modal').getByRole('tab', { name: 'Auto-Install', exact: true }).click();
     for (const name of files) await page.getByRole('checkbox', { name: `windows/${name}`, exact: true }).uncheck();
     const clear = page.waitForResponse(r => r.url().includes('/api/images?filename=') && r.request().method() === 'PUT');
     await page.getByRole('button', { name: 'Save Properties', exact: true }).click();

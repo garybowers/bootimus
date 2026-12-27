@@ -18,7 +18,9 @@ type MirrorJobs struct {
 }
 
 var mirrorJobStates = map[string]string{
+	"":                      jobs.StateSucceeded,
 	mirror.StateRunning:     jobs.StateRunning,
+	mirror.StateMoving:      jobs.StateRunning,
 	mirror.StateOK:          jobs.StateSucceeded,
 	mirror.StateFailed:      jobs.StateFailed,
 	mirror.StateCancelled:   jobs.StateCancelled,
@@ -33,7 +35,8 @@ func (s MirrorJobs) Jobs() ([]jobs.Job, error) {
 	var list []jobs.Job
 	for _, m := range mirrors {
 		state, known := mirrorJobStates[m.Sync.State]
-		if !known || m.Sync.StartedAt == nil {
+		moving := m.Sync.MoveTarget != ""
+		if !known || m.Sync.StartedAt == nil || (m.Sync.State == "" && !moving) {
 			continue
 		}
 		job := jobs.Job{
@@ -49,6 +52,10 @@ func (s MirrorJobs) Jobs() ([]jobs.Job, error) {
 			StartedAt:  m.Sync.StartedAt,
 			FinishedAt: m.Sync.FinishedAt,
 		}
+		if moving {
+			job.Kind, job.Source = "mirror_move", ""
+			job.Details = map[string]string{"destination": m.Sync.MoveTarget}
+		}
 		switch state {
 		case jobs.StateRunning:
 			job.CanCancel = true
@@ -57,6 +64,9 @@ func (s MirrorJobs) Jobs() ([]jobs.Job, error) {
 			if m.Sync.BytesTotal > 0 {
 				job.Stage = stageDownloading
 				job.Percent = float64(m.Sync.BytesDone) / float64(m.Sync.BytesTotal) * 100
+			}
+			if moving {
+				job.Stage = "moving"
 			}
 		case jobs.StateSucceeded:
 			job.Percent = 100
@@ -79,7 +89,18 @@ func mirrorName(id string) string {
 }
 
 func (s MirrorJobs) Cancel(id string) error { return s.Mirrors.CancelSync(mirrorName(id)) }
-func (s MirrorJobs) Retry(id string) error  { return s.Mirrors.StartSync(mirrorName(id)) }
+
+func (s MirrorJobs) Retry(id string) error {
+	name := mirrorName(id)
+	m, err := s.Mirrors.Get(name)
+	if err != nil {
+		return jobs.ErrNotFound
+	}
+	if m.Sync.MoveTarget != "" {
+		return s.Mirrors.StartMove(name, m.Sync.MoveTarget)
+	}
+	return s.Mirrors.StartSync(name)
+}
 
 type DiskImageJobs struct {
 	Imaging *diskimage.Manager

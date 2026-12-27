@@ -1,6 +1,7 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
+import { scan, setTheme, settle, themes } from './accessibility-helpers';
 import { expect, loginAsAdmin, loginAsViewer, openTab, test, uniqueSuffix } from './helpers';
 
 const image = 'first half, second half';
@@ -46,7 +47,7 @@ async function startOrigin(): Promise<Origin> {
 const jobsButton = (page: Page) => page.locator('#jobs-button');
 const panel = (page: Page) => page.getByRole('region', { name: 'Jobs' });
 const job = (page: Page, name: string) => panel(page).getByRole('listitem').filter({ hasText: name });
-const toast = (page: Page, text: string) => page.locator('body > div').filter({ hasText: text }).last();
+const toast = (page: Page, text: string) => page.locator('#notification-container .notification').filter({ hasText: text });
 
 async function openGetImages(page: Page) {
   await openTab(page, 'images');
@@ -201,6 +202,34 @@ test('the job list works from the keyboard and on a narrow screen', async ({ pag
     await origin.close();
   }
 });
+
+for (const theme of themes) {
+  test(`jobs in every state have no WCAG A or AA violations in the ${theme} theme`, async ({ page }) => {
+    await loginAsAdmin(page);
+    await openGetImages(page);
+    const names = await page.locator('.get-iso-url').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value.split('/').pop()!));
+    const states = ['running', 'queued', 'failed', 'interrupted', 'cancelled'];
+    const finished = new Date().toISOString();
+    const list = states.map((state, i) => ({
+      id: String(i + 1), kind: 'image_download', target: names[i], title: names[i], source: 'example.com', state, stage: 'downloading',
+      bytes_done: 5e8, bytes_total: 1e9, bytes_per_second: 1e7, percent: 50, created_at: finished, error: state === 'failed' ? 'HTTP 503: Service Unavailable' : '',
+      ...(i < 2 ? { can_cancel: true } : { can_retry: true, finished_at: finished }),
+    }));
+    list.push({ ...list[0], id: 'mirror:debian:1', kind: 'mirror_move', target: 'debian', title: 'debian', stage: 'moving', bytes_total: 0 });
+    list.push({ ...list[2], id: '9', kind: 'tool_download', title: 'GParted Live', state: 'succeeded', error: '' });
+    await page.route('**/api/jobs', (route) => route.fulfill({ json: { success: true, data: list } }));
+    await setTheme(page, theme);
+    await page.evaluate('refreshJobs()');
+    await expect(page.locator('.get-iso-row').first().getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+    await settle(page);
+    expect(await scan(page)).toEqual([]);
+    await page.evaluate("closeModal('get-images-modal')");
+    await jobsButton(page).click();
+    await expect(panel(page).getByRole('listitem')).toHaveCount(7);
+    await settle(page);
+    expect(await scan(page)).toEqual([]);
+  });
+}
 
 test('viewers see jobs but cannot change them', async ({ page, browser }) => {
   const origin = await startOrigin();

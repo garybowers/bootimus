@@ -77,7 +77,7 @@ test('copied details name the features but no addresses, paths or accounts', asy
   await expect(features).toContainText('Windows shares: not working');
   await page.evaluate(() => { (window as any).copyText = async (text: string) => { (window as any).copied = text; }; });
   await page.locator('#about-copy').click();
-  await expect(page.getByText('Details copied.')).toBeVisible();
+  await expect(page.locator('#notification-container').getByText('Details copied.')).toBeVisible();
   const copied: string = await page.evaluate(() => (window as any).copied);
   expect(copied).toContain('LDAP on, Single sign-on on');
   expect(copied).toContain('Windows shares not working');

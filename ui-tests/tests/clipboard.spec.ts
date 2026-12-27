@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers';
 
-const script = resolve(__dirname, '../../web/static/app.js');
+const scripts = ['i18n.js', 'accessibility.js', 'app.js'].map(name => resolve(__dirname, '../../web/static', name));
 const markup = readFileSync(resolve(__dirname, '../../web/static/index.html'), 'utf8')
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
   .replace(/<link\b[^>]*>/g, '');
@@ -26,9 +26,9 @@ async function loadCopyButtons(page: Page, origin = 'http://bootimus.test') {
   // the real app after DOMContentLoaded to isolate copying from server polling.
   await page.route(`${origin}/`, route => route.fulfill({ contentType: 'text/html', body: markup }));
   await page.goto(`${origin}/`);
-  await page.addScriptTag({ path: script });
+  for (const path of scripts) await page.addScriptTag({ path });
   await page.evaluate(({ buttons, curl, menu, token, codes, fileURL }) => {
-    for (const child of Array.from(document.body.children)) (child as HTMLElement).hidden = true;
+    for (const child of Array.from(document.body.children)) (child as HTMLElement).hidden = child.id !== 'notification-container';
     const fixture = document.createElement('div');
     fixture.innerHTML = buttons.map(button =>
       `<div class="api-curl"><code></code><button id="copy-${button.id}" onclick="${button.handler}">${button.id}</button></div>`
@@ -43,6 +43,10 @@ async function loadCopyButtons(page: Page, origin = 'http://bootimus.test') {
     setup.textContent = `menuPreviewData = ${JSON.stringify({ script: menu })};`;
     document.body.appendChild(setup);
   }, { buttons, curl, menu, token, codes, fileURL });
+}
+
+function notification(page: Page, text: string | RegExp) {
+  return page.locator('#notification-container').getByText(text, { exact: true });
 }
 
 async function expectPasted(page: Page, text: string) {
@@ -60,7 +64,7 @@ for (const button of buttons) {
     const textareas = await page.locator('textarea').count();
     const copy = page.locator(`#copy-${button.id}`);
     await copy.click();
-    if (button.message) await expect(page.getByText(button.message, { exact: true })).toBeVisible();
+    if (button.message) await expect(notification(page, button.message)).toBeVisible();
     else await expect(copy).toHaveClass('copied');
     await expect(copy).toBeFocused();
     await expect(page.locator('textarea')).toHaveCount(textareas);
@@ -76,7 +80,7 @@ test('HTTPS uses the Clipboard API without the fallback', async ({ page, context
     document.execCommand = () => { throw new Error('Unexpected fallback'); };
   });
   await page.locator('#copy-token').click();
-  await expect(page.getByText('Token copied', { exact: true })).toBeVisible();
+  await expect(notification(page, 'Token copied')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(token);
 });
 
@@ -86,7 +90,7 @@ test('a rejected Clipboard API write falls back to copying', async ({ page }) =>
     navigator.clipboard.writeText = async () => { throw new DOMException('Denied', 'NotAllowedError'); };
   });
   await page.locator('#copy-token').click();
-  await expect(page.getByText('Token copied', { exact: true })).toBeVisible();
+  await expect(notification(page, 'Token copied')).toBeVisible();
   await expectPasted(page, token);
 });
 
@@ -103,7 +107,7 @@ for (const failure of ['false', 'throw']) {
     for (const button of buttons) {
       const copy = page.locator(`#copy-${button.id}`);
       await copy.click();
-      const error = page.getByText(/Failed to copy|Copy failed/).last();
+      const error = notification(page, /Failed to copy|Copy failed/).last();
       await expect(error).toBeVisible();
       await expect(copy).toBeFocused();
       await expect(page.locator('textarea')).toHaveCount(textareas);

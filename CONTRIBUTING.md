@@ -107,6 +107,8 @@ make test-ui
 
 On failure Playwright keeps a screenshot, a trace and a page snapshot under `ui-tests/test-results/`; open a trace with `npx playwright show-trace <file>.zip`. CI runs the suite on every pull request and uploads `ui-tests/playwright-report/` and `ui-tests/test-results/` when it fails.
 
+`accessibility.spec.ts` runs [axe](https://github.com/dequelabs/axe-core) over every page and dialog in both themes and fails on any WCAG 2.2 A or AA violation; `accessibility-behaviour.spec.ts` covers what axe cannot see, such as keyboard use, focus and announcements. When you add a page or a dialog, add it to the lists in `accessibility-helpers.ts`. Open dialogs with `openModal` and report results with `showAlert`, so that focus and announcements keep working.
+
 To add a test, create a `*.spec.ts` next to the others and import `test`, `expect` and the helpers from `./helpers`: `loginAsAdmin`, `loginAsViewer`, `openTab`, `openClientsSubtab`, `createClientViaUI`, `randomMAC` and `uniqueSuffix`. The `test` export auto-accepts confirm dialogs and fails any test whose page throws an uncaught exception. Prefer role, label and id selectors; add a `data-testid` only where nothing stable exists. Keep each test under a few seconds and independent of the others.
 
 ## Static analysis

@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { mkdtemp, readdir, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { scan, setTheme, settle, themes } from './accessibility-helpers';
 import { expect, loginAsAdmin, loginAsViewer, openTab, test, uniqueSuffix } from './helpers';
 
 type Upstream = { url: string; publish: (packages: Record<string, string>) => void; close: () => Promise<void> };
@@ -35,6 +37,14 @@ async function startUpstream(): Promise<Upstream> {
   };
 }
 
+async function expectAccessible(page: Page) {
+  for (const theme of themes) {
+    await setTheme(page, theme);
+    await settle(page);
+    expect(await scan(page), theme).toEqual([]);
+  }
+}
+
 test('a mirror can be added, synced, held back, promoted, rolled back and removed', async ({ page }) => {
   const upstream = await startUpstream();
   const name = `own-${uniqueSuffix()}`;
@@ -60,6 +70,7 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
     await expect(page.locator('#mirror-form-result')).toContainText('2 packages');
     await page.locator('#mirror-form button[type="submit"]').click();
     await expect(page.locator('#mirror-detail-title')).toHaveText(name);
+    await expect(page.locator('#mirror-detail-title')).toBeFocused();
     await expect(page.locator('#mirror-facts')).toContainText('Never synced');
     await expect(page.locator('#mirror-facts')).toContainText('Manual only');
 
@@ -73,11 +84,13 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
     await sync(2);
     await expect(channel('stable')).toContainText('Behind');
     await expect(channel('testing')).not.toContainText('Behind');
+    await expectAccessible(page);
     await channel('stable').getByRole('button', { name: 'Compare with Latest' }).click();
     await expect(page.locator('#mirror-compare-summary')).toHaveText('1 updated, 1 added, 1 removed');
     await page.fill('#mirror-compare-filter', 'alp');
     await expect(page.locator('#mirror-compare-table tbody tr')).toHaveCount(1);
     await expect(page.locator('#mirror-compare-table')).toContainText('2.0');
+    await expectAccessible(page);
     await page.locator('#mirror-compare-modal .modal-close').click();
 
     await channel('stable').getByRole('button', { name: 'Promote' }).click();
@@ -87,6 +100,7 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
 
     await channel('stable').getByRole('button', { name: 'Machine Setup' }).click();
     await expect(page.locator('#mirror-setup-files')).toContainText(`/mirror/${name}/stable`);
+    await expectAccessible(page);
     await page.locator('#mirror-setup-modal .modal-close').click();
 
     await page.fill('#mirror-channel-form input[name="channel"]', 'canary');

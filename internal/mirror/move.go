@@ -73,11 +73,12 @@ func (m *Manager) movingStatus(target string) func(*models.PackageMirror) models
 	return func(mirror *models.PackageMirror) models.PackageSyncStatus {
 		started := m.now()
 		return models.PackageSyncStatus{
-			State:     StateMoving,
-			Message:   fmt.Sprintf("Moving to %s", target),
-			Upstream:  mirror.Sync.Upstream,
-			StartedAt: &started,
-			SuccessAt: mirror.Sync.SuccessAt,
+			State:      StateMoving,
+			Message:    fmt.Sprintf("Moving to %s", target),
+			Upstream:   mirror.Sync.Upstream,
+			MoveTarget: target,
+			StartedAt:  &started,
+			SuccessAt:  mirror.Sync.SuccessAt,
 		}
 	}
 }

@@ -21,20 +21,20 @@ async function requestImageDownload(request) {
     } else if (!answer.success) {
         throw new Error(answer.error);
     }
-    notifyJobs(message, type);
+    showAlert(message, type);
     await refreshJobs();
     return answer.success || answer.data.reason === 'in_progress';
 }
 
 async function startImageDownload(request) {
     if (!request.url) {
-        notifyJobs(t('images.url_required'), 'error');
+        showAlert(t('images.url_required'), 'error');
         return false;
     }
     try {
         return await requestImageDownload(request);
     } catch (error) {
-        notifyJobs(fillJobText('images.download_failed', { error: error.message }), 'error');
+        showAlert(fillJobText('images.download_failed', { error: error.message }), 'error');
         return false;
     }
 }

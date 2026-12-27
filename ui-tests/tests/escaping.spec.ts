@@ -229,7 +229,7 @@ test('client and image names with markup and quotes render as text', async ({ pa
   await expectNothingInjected(page);
   await clientRow.getByText(mac, { exact: true }).click();
   await expect(page.locator('#client-detail-tab')).toBeVisible();
-  await expect(page.locator('#client-detail-header h1')).toHaveText(clientName);
+  await expect(page.locator('#client-detail-header h2')).toHaveText(clientName);
   await page.locator('#client-detail-actions button', { hasText: 'Edit' }).click();
   await expect(page.locator('#edit-images-select option', { hasText: imageName })).toHaveAttribute('value', filename);
   await expectNothingInjected(page);

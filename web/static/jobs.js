@@ -35,16 +35,23 @@ function reportJobHere(kind, target, here = true) {
     else jobsReportedHere.delete(`${kind}:${target}`);
 }
 
+function mirrorShown(job) {
+    return job.kind.startsWith('mirror_') && mirrorDetail?.name === job.target && !autoUpdatesPaused()
+        && document.querySelector('.nav-item.active')?.dataset.tab === 'mirrors';
+}
+
 function scheduleJobs(delay) {
     clearTimeout(jobsTimer);
-    jobsTimer = setTimeout(refreshJobs, delay);
+    jobsTimer = setTimeout(() => refreshJobs(autoUpdatesPaused()), delay);
 }
 
 function jobsMayChange() {
-    if (jobsLoaded) scheduleJobs(JOBS_CHANGE_DELAY);
+    if (!jobsLoaded) return;
+    clearTimeout(jobsTimer);
+    jobsTimer = setTimeout(refreshJobs, JOBS_CHANGE_DELAY);
 }
 
-async function refreshJobs() {
+async function refreshJobs(quietly = false) {
     clearTimeout(jobsTimer);
     if (!getToken() && document.getElementById('main-app').style.display === 'none') return;
     if (jobsLoaded && document.hidden) return;
@@ -59,8 +66,11 @@ async function refreshJobs() {
     } catch (_) {
         jobsFailed = true;
     }
-    renderJobs();
-    renderImageDownloads();
+    renderJobsButton();
+    if (!quietly) {
+        renderJobs();
+        renderImageDownloads();
+    }
     scheduleJobs(jobList.some(jobActive) ? JOBS_BUSY_INTERVAL : JOBS_IDLE_INTERVAL);
 }
 
@@ -90,13 +100,13 @@ function reportFinishedJobs() {
     const panelOpen = !document.getElementById('jobs-panel').hidden;
     const unread = panelOpen ? [] : [...seen.unread, ...troubled.map(jobKey)].filter(key => keys.includes(key));
     saveSeenJobs(keys, unread);
-    const loud = fresh.filter(job => job.state !== 'cancelled' && !jobsReportedHere.has(`${job.kind}:${job.target}`));
+    const loud = fresh.filter(job => job.state !== 'cancelled' && !jobsReportedHere.has(`${job.kind}:${job.target}`) && !mirrorShown(job));
     fresh.forEach(job => reportJobHere(job.kind, job.target, false));
     if (loud.length > 3) {
         const failed = loud.filter(job => job.state !== 'succeeded').length;
-        notifyJobs(t('jobs.notify.many', { succeeded: loud.length - failed, failed }), failed ? 'error' : 'success');
+        showAlert(t('jobs.notify.many', { succeeded: loud.length - failed, failed }), failed ? 'error' : 'success');
     } else {
-        loud.forEach(job => notifyJobs(jobNotice(job), job.state === 'succeeded' ? 'success' : 'error'));
+        loud.forEach(job => showAlert(jobNotice(job), job.state === 'succeeded' ? 'success' : 'error'));
     }
     return fresh;
 }
@@ -110,15 +120,8 @@ function fillJobText(key, values) {
     return t(key).replace(/{{(\w+)}}/g, (_, name) => values[name] ?? '');
 }
 
-function notifyJobs(message, type) {
-    showNotification(message, type);
-    const live = document.getElementById('jobs-live');
-    live.textContent = '';
-    setTimeout(() => { live.textContent = message; }, 100);
-}
-
 async function refreshPagesAfter(finished) {
-    if (!jobsLoaded) return;
+    if (!jobsLoaded || autoUpdatesPaused()) return;
     const kinds = new Set(finished.map(job => job.kind));
     if (kinds.has('image_download') || kinds.has('boot_files') || kinds.has('netboot_files')) await loadImages();
     if (kinds.has('tool_download') && document.querySelector('.nav-item.active')?.dataset.tab === 'tools') loadTools();
@@ -231,7 +234,7 @@ function jobItemHTML(job) {
         ${actions ? `<div class="job-actions">${actions}</div>` : ''}`;
 }
 
-function renderJobs() {
+function renderJobsButton() {
     const button = document.getElementById('jobs-button');
     const active = jobList.filter(jobActive).length;
     const unread = readSeenJobs()?.unread.length || 0;
@@ -246,7 +249,9 @@ function renderJobs() {
     ].filter(Boolean).join(', ');
     button.setAttribute('aria-label', label);
     button.title = label;
+}
 
+function renderJobs() {
     const panel = document.getElementById('jobs-panel');
     if (panel.hidden) return;
     const groups = { running: [], queued: [], recent: [] };
@@ -289,6 +294,7 @@ function setJobsOpen(open, returnFocus) {
     if (open) {
         const seen = readSeenJobs();
         if (seen) saveSeenJobs(seen.known, []);
+        renderJobsButton();
         renderJobs();
         refreshJobs();
     } else if (returnFocus) {
@@ -302,9 +308,9 @@ async function changeJob(action, id) {
         const res = await authFetch(`${API_BASE}/jobs/${action}${query}`, { method: 'POST' });
         const answer = await res.json();
         if (!answer.success) throw new Error(answer.error);
-        if (action === 'clear') notifyJobs(t('jobs.cleared'), 'success');
+        if (action === 'clear') showAlert(t('jobs.cleared'), 'success');
     } catch (error) {
-        notifyJobs(fillJobText('jobs.action_failed', { error: error.message }), 'error');
+        showAlert(fillJobText('jobs.action_failed', { error: error.message }), 'error');
     }
     await refreshJobs();
 }
@@ -333,7 +339,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (!event.composedPath().includes(menu)) setJobsOpen(false);
     });
     document.addEventListener('change', event => {
-        if (event.target.id === 'lang-select') setTimeout(() => { renderJobs(); renderImageDownloads(); });
+        if (event.target.id === 'lang-select') setTimeout(() => { renderJobsButton(); renderJobs(); renderImageDownloads(); });
     });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && jobsLoaded) refreshJobs(); });
     window.addEventListener('beforeunload', event => { if (uploadsRunning()) event.preventDefault(); });

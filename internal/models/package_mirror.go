@@ -100,6 +100,7 @@ type PackageSyncStatus struct {
 	State      string     `json:"state"`
 	Message    string     `gorm:"type:text" json:"message,omitempty"`
 	Upstream   string     `json:"upstream,omitempty"`
+	MoveTarget string     `json:"move_target,omitempty"`
 	StartedAt  *time.Time `json:"started_at,omitempty"`
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
 	SuccessAt  *time.Time `json:"success_at,omitempty"`

@@ -13,6 +13,7 @@ For optional global and per-image boot passwords, see [boot menu passwords](boot
 - [Boot Logs](#boot-logs)
 - [Housekeeping and Retention](#housekeeping-and-retention)
 - [Audit Log](#audit-log)
+- [Accessibility](#accessibility)
 - [REST API](#rest-api)
 - [Automation Examples](#automation-examples)
 - [Security Best Practises](#security-best-practises)
@@ -374,6 +375,32 @@ curl -H "Authorization: Bearer $TOKEN" \
 ```
 
 The response contains `entries` (newest first) and `total`, so `offset` can be used to page.
+
+## Accessibility
+
+The admin UI is built and tested against the Web Content Accessibility Guidelines (WCAG) 2.2, level AA. It has not been certified, and some gaps remain: parts of the interface are only available in English, and it has not yet been tested by people who use a screen reader every day.
+
+**Keyboard**
+
+| Key | What it does |
+|-----|--------------|
+| Tab, Shift+Tab | Move between controls. The first stop on every page is **Skip to main content** |
+| Enter, Space | Press the button, open the row, or sort by the column that has the focus |
+| Left and right arrow, Home, End | Move between the tabs inside a page, such as Clients and Client Groups |
+| Escape | Close the dialog, menu or account menu. If you have typed something, Bootimus asks before discarding it |
+| Ctrl+Shift+Enter | Leave the remote console. While the terminal has the focus it receives every other key, including Tab and Escape |
+
+**Display**
+
+- There is a light and a dark theme, and both follow the contrast rules. Status is shown by shape and text as well as colour.
+- The pages reflow for small screens and for browser zoom up to 400%. When space is short, the **Menu** button opens the navigation.
+- Animation is switched off when your system asks for reduced motion.
+- **Pause automatic updates** in the account menu stops the pages from refreshing by themselves. Your browser remembers the choice.
+- Notifications are read out by screen readers. Errors stay until you dismiss them.
+
+**Report a problem**
+
+If something is hard or impossible to use, open an issue at [github.com/garybowers/bootimus/issues](https://github.com/garybowers/bootimus/issues). Say which page it is on, what you were trying to do, and which browser and assistive technology you use.
 
 ## REST API
 
