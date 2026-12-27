@@ -3062,6 +3062,8 @@ func (h *Handler) GetServerInfo(w http.ResponseWriter, r *http.Request) {
 	_, pendingErr := storage.PendingRestore(h.dataDir)
 	info := map[string]interface{}{
 		"version":         h.version,
+		"build":           currentBuild(h.version),
+		"database":        databaseEngine(h.storage),
 		"restore_pending": pendingErr == nil,
 		"configuration": map[string]string{
 			"data_directory": h.dataDir,

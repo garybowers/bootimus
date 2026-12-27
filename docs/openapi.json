@@ -6207,7 +6207,7 @@
         "tags": [
           "Server"
         ],
-        "summary": "Version, uptime, paths and network information.",
+        "summary": "Version, build, database type, uptime, paths and network information.",
         "operationId": "getApiServerInfo",
         "responses": {
           "200": {

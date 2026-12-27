@@ -70,6 +70,11 @@
             </p>
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
+            <a class="header-support" href="https://github.com/sponsors/garybowers" target="_blank" rel="noopener noreferrer" data-i18n-title="about.sponsor" title="Support Bootimus">
+                <svg class="support-heart" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                <span class="header-support-label" data-i18n="about.sponsor">Support Bootimus</span>
+                <span class="visually-hidden" data-i18n="about.new_tab">(opens in a new tab)</span>
+            </a>
             <select id="lang-select" data-i18n-aria-label="lang.label" class="lang-select" title="Language"></select>
             <button id="theme-toggle-btn" class="theme-switch" type="button" role="switch" aria-checked="false" data-i18n-aria-label="ui.toggle_dark_mode" data-i18n-title="ui.toggle_dark_mode" aria-label="Toggle dark mode" title="Toggle dark mode" onclick="toggleTheme()">
                 <svg class="theme-switch-icon theme-switch-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
@@ -2264,32 +2269,58 @@
     </div>
 
     <div id="about-modal" class="modal">
-        <div class="modal-content" style="max-width: 420px; text-align: center;">
-            <div style="margin-bottom: 20px;">
-                <div style="font-size: 48px; margin-bottom: 8px;">🚀</div>
-                <h2 style="font-size: 22px; font-weight: 700; margin-bottom: 4px; padding: 0;">Bootimus</h2>
-                <p data-i18n="app.product_subtitle" style="color: var(--text-secondary); font-size: 13px; margin: 0;">PXE/HTTP Boot Server</p>
-                <p id="about-version" style="color: var(--text-muted); font-size: 12px; margin: 6px 0 0;"></p>
+        <div class="modal-content about-content">
+            <div class="modal-header about-header">
+                <h2>
+                    <svg viewBox="9 7 91 24" width="172" role="img" aria-label="Bootimus">
+                        <text font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="15" font-weight="700" letter-spacing="-0.3" y="23" x="10"><tspan fill="#ffb000">[</tspan><tspan fill="currentColor">bootimus</tspan><tspan fill="#ffb000">]</tspan></text>
+                    </svg>
+                </h2>
             </div>
-            <div style="text-align: left; font-size: 13px; color: var(--text-secondary); line-height: 1.8; border-top: 1px solid var(--border); padding-top: 16px;">
-                <p><strong data-i18n="about.website" style="color: var(--text-primary);">Website</strong><br>
-                <a href="https://bootimus.com" target="_blank" style="color: var(--teal);">bootimus.com</a></p>
-                <p style="margin-top: 12px;"><strong data-i18n="about.github" style="color: var(--text-primary);">GitHub</strong><br>
-                <a href="https://github.com/garybowers/bootimus" target="_blank" style="color: var(--teal);">github.com/garybowers/bootimus</a></p>
-                <p style="margin-top: 12px;"><strong data-i18n="about.report_issues" style="color: var(--text-primary);">Report Issues</strong><br>
-                <a href="https://github.com/garybowers/bootimus/issues" target="_blank" style="color: var(--teal);">github.com/garybowers/bootimus/issues</a></p>
-                <p style="margin-top: 12px;"><strong data-i18n="about.docker_hub" style="color: var(--text-primary);">Docker Hub</strong><br>
-                <a href="https://hub.docker.com/r/garybowers/bootimus" target="_blank" style="color: var(--teal);">hub.docker.com/r/garybowers/bootimus</a></p>
-                <p style="margin-top: 12px;"><strong data-i18n="about.sponsor" style="color: var(--text-primary);">Support Bootimus</strong><br>
-                <a href="https://github.com/sponsors/garybowers" target="_blank" style="color: var(--teal);">github.com/sponsors/garybowers</a></p>
-                <p style="margin-top: 12px;"><strong data-i18n="about.licence" style="color: var(--text-primary);">Licence</strong><br>
-                Apache License 2.0</p>
-                <div id="about-sponsors" hidden style="margin-top: 12px;">
-                    <strong data-i18n="about.sponsors" style="color: var(--text-primary);">Sponsors</strong>
+            <p class="about-subtitle" data-i18n="app.product_subtitle">PXE/HTTP Boot Server</p>
+            <div class="about-build">
+                <dl id="about-details" class="about-details"></dl>
+                <button type="button" id="about-copy" class="btn btn-sm read-ok" data-i18n="about.copy" onclick="copyAboutDetails()">Copy details</button>
+            </div>
+            <ul id="about-features" class="about-features" data-i18n-aria-label="about.features" aria-label="Features"></ul>
+            <div class="about-links">
+                <a class="about-link about-docs" href="https://bootimus.com/docs/" target="_blank" rel="noopener noreferrer">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    <span data-i18n="about.docs">Documentation</span>
+                    <span class="visually-hidden" data-i18n="about.new_tab">(opens in a new tab)</span>
+                </a>
+                <a class="about-link about-notes" id="about-release-notes" href="https://github.com/garybowers/bootimus/releases" target="_blank" rel="noopener noreferrer">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                    <span data-i18n="about.release_notes">Release notes</span>
+                    <span class="visually-hidden" data-i18n="about.new_tab">(opens in a new tab)</span>
+                </a>
+                <a class="about-link about-bug" href="https://github.com/garybowers/bootimus/issues/new" target="_blank" rel="noopener noreferrer">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span data-i18n="about.report_bug">Report a bug</span>
+                    <span class="visually-hidden" data-i18n="about.new_tab">(opens in a new tab)</span>
+                </a>
+                <a class="about-link about-code" href="https://github.com/garybowers/bootimus" target="_blank" rel="noopener noreferrer">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                    <span data-i18n="about.source">Source code</span>
+                    <span class="visually-hidden" data-i18n="about.new_tab">(opens in a new tab)</span>
+                </a>
+            </div>
+            <div class="about-support">
+                <div class="about-support-row">
+                    <svg class="support-heart" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                    <p><strong data-i18n="about.sponsor">Support Bootimus</strong><span data-i18n="about.sponsor_text">Bootimus is free and open source. Sponsors help keep it going.</span></p>
+                    <a class="btn support-button read-ok" href="https://github.com/sponsors/garybowers" target="_blank" rel="noopener noreferrer"><span data-i18n="about.sponsor_action">Sponsor</span><span class="visually-hidden" data-i18n="about.new_tab">(opens in a new tab)</span></a>
+                </div>
+                <div id="about-sponsors" hidden>
+                    <strong data-i18n="about.sponsors">Sponsors</strong>
                     <div id="about-sponsors-list" class="sponsor-list"></div>
                 </div>
             </div>
-            <button type="button" data-i18n="common.close" class="btn" onclick="closeModal('about-modal')" style="margin-top: 16px;">Close</button>
+            <p class="about-footer">
+                <a href="https://github.com/garybowers/bootimus/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache License 2.0<span class="visually-hidden" data-i18n="about.new_tab">(opens in a new tab)</span></a>
+                <a href="https://bootimus.com" target="_blank" rel="noopener noreferrer">bootimus.com<span class="visually-hidden" data-i18n="about.new_tab">(opens in a new tab)</span></a>
+                <a href="https://hub.docker.com/r/garybowers/bootimus" target="_blank" rel="noopener noreferrer">Docker Hub<span class="visually-hidden" data-i18n="about.new_tab">(opens in a new tab)</span></a>
+            </p>
         </div>
     </div>
 
@@ -3403,6 +3434,7 @@
     <script src="vendor/addon-fit.js"></script>
     <script src="i18n.js"></script>
     <script src="mirrors-i18n.js"></script>
+    <script src="about.js"></script>
     <script src="app.js"></script>
     <script src="drivers.js"></script>
     <script src="mirrors.js"></script>
