@@ -497,6 +497,9 @@ Voir le [guide des miroirs de paquets](package-mirrors.md) pour le déroulement.
 |--------|----------|-------------|
 | `GET` | `/api/downloads` | Liste les téléchargements actifs |
 | `GET` | `/api/downloads/progress?filename=<name>` | Progression du téléchargement |
+| `GET` | `/api/jobs` | Liste les tâches en attente, en cours et récentes |
+| `POST` | `/api/jobs/cancel?id=<id>`, `/api/jobs/retry?id=<id>` | Annule ou relance une tâche |
+| `POST` | `/api/jobs/dismiss?id=<id>`, `/api/jobs/clear` | Retire de la liste les tâches terminées |
 
 #### Logs
 

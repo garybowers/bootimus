@@ -497,6 +497,9 @@ GET /api/stats
 |--------|----------|-------------|
 | `GET` | `/api/downloads` | 列出进行中的下载 |
 | `GET` | `/api/downloads/progress?filename=<name>` | 获取下载进度 |
+| `GET` | `/api/jobs` | 列出等待中、运行中和最近的任务 |
+| `POST` | `/api/jobs/cancel?id=<id>`, `/api/jobs/retry?id=<id>` | 取消或重试任务 |
+| `POST` | `/api/jobs/dismiss?id=<id>`, `/api/jobs/clear` | 从列表中移除已结束的任务 |
 
 #### Logs
 

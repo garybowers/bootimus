@@ -497,6 +497,9 @@ Consulta la [guía de réplicas de paquetes](package-mirrors.md) para el flujo d
 |--------|----------|-------------|
 | `GET` | `/api/downloads` | Lista descargas activas |
 | `GET` | `/api/downloads/progress?filename=<name>` | Progreso de descarga |
+| `GET` | `/api/jobs` | Lista tareas en espera, en curso y recientes |
+| `POST` | `/api/jobs/cancel?id=<id>`, `/api/jobs/retry?id=<id>` | Cancela o reintenta una tarea |
+| `POST` | `/api/jobs/dismiss?id=<id>`, `/api/jobs/clear` | Quita de la lista las tareas terminadas |
 
 #### Logs
 

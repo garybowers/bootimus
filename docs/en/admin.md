@@ -527,6 +527,9 @@ See [Auto-enrolment rules](deployment-profiles.md#auto-enrolment-rules).
 |--------|----------|-------------|
 | `GET` | `/api/downloads` | List active downloads |
 | `GET` | `/api/downloads/progress?filename=<name>` | Get download progress |
+| `GET` | `/api/jobs` | List queued, running and recent jobs |
+| `POST` | `/api/jobs/cancel?id=<id>`, `/api/jobs/retry?id=<id>` | Cancel or retry a job |
+| `POST` | `/api/jobs/dismiss?id=<id>`, `/api/jobs/clear` | Remove finished jobs from the list |
 
 #### Logs
 

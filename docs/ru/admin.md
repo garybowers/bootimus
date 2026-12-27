@@ -497,6 +497,9 @@ GET /api/stats
 |--------|----------|-------------|
 | `GET` | `/api/downloads` | Активные загрузки |
 | `GET` | `/api/downloads/progress?filename=<name>` | Прогресс загрузки |
+| `GET` | `/api/jobs` | Ожидающие, выполняемые и недавние задания |
+| `POST` | `/api/jobs/cancel?id=<id>`, `/api/jobs/retry?id=<id>` | Отменить или повторить задание |
+| `POST` | `/api/jobs/dismiss?id=<id>`, `/api/jobs/clear` | Убрать завершённые задания из списка |
 
 #### Logs
 

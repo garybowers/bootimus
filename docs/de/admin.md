@@ -497,6 +497,9 @@ Den Ablauf beschreibt der [Leitfaden für Paketspiegel](package-mirrors.md).
 |--------|----------|-------------|
 | `GET` | `/api/downloads` | Laufende Downloads auflisten |
 | `GET` | `/api/downloads/progress?filename=<name>` | Download-Fortschritt abrufen |
+| `GET` | `/api/jobs` | Wartende, laufende und letzte Aufgaben auflisten |
+| `POST` | `/api/jobs/cancel?id=<id>`, `/api/jobs/retry?id=<id>` | Aufgabe abbrechen oder wiederholen |
+| `POST` | `/api/jobs/dismiss?id=<id>`, `/api/jobs/clear` | Beendete Aufgaben aus der Liste entfernen |
 
 #### Logs
 
