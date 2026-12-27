@@ -2,6 +2,7 @@ package extractor
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"io/fs"
@@ -16,30 +17,33 @@ import (
 	"github.com/kdomanski/iso9660"
 )
 
-func ExtractTree(isoPath, destDir string) error {
+func ExtractTree(ctx context.Context, isoPath, destDir string) error {
 	if err := os.MkdirAll(destDir, 0755); err != nil {
 		return err
 	}
 
-	tarErr := extractWithBsdtar(isoPath, destDir, nil)
+	tarErr := extractWithBsdtar(ctx, isoPath, destDir, nil)
 	if tarErr == nil {
 		return nil
 	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 
 	log.Printf("bsdtar tree extraction unavailable or failed (%v), using the built-in ISO9660 reader; long file names may be shortened", tarErr)
-	if err := extractTreeViaISO9660(isoPath, destDir); err != nil {
+	if err := extractTreeViaISO9660(ctx, isoPath, destDir); err != nil {
 		return fmt.Errorf("iso9660 tree extraction failed: %w (bsdtar: %v)", err, tarErr)
 	}
 	return nil
 }
 
-func extractWithBsdtar(isoPath, destDir string, progress *ProgressReporter) error {
+func extractWithBsdtar(ctx context.Context, isoPath, destDir string, progress *ProgressReporter) error {
 	bsdtarPath, err := exec.LookPath("bsdtar")
 	if err != nil {
 		return err
 	}
 
-	cmd := exec.Command(bsdtarPath, "-xvf", isoPath, "-C", destDir)
+	cmd := exec.CommandContext(ctx, bsdtarPath, "-xvf", isoPath, "-C", destDir)
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		return err
@@ -110,7 +114,7 @@ func makeTreeWritable(root string) {
 	})
 }
 
-func extractTreeViaISO9660(isoPath, destDir string) error {
+func extractTreeViaISO9660(ctx context.Context, isoPath, destDir string) error {
 	f, err := os.Open(isoPath)
 	if err != nil {
 		return err
@@ -130,10 +134,10 @@ func extractTreeViaISO9660(isoPath, destDir string) error {
 		return err
 	}
 	defer dest.Close()
-	return extractTreeNode(root, dest, ".")
+	return extractTreeNode(ctx, root, dest, ".")
 }
 
-func extractTreeNode(node *iso9660.File, dest *os.Root, destRel string) error {
+func extractTreeNode(ctx context.Context, node *iso9660.File, dest *os.Root, destRel string) error {
 	if node.IsDir() {
 		if err := dest.MkdirAll(destRel, 0755); err != nil {
 			return err
@@ -150,7 +154,7 @@ func extractTreeNode(node *iso9660.File, dest *os.Root, destRel string) error {
 			if !pathsafe.EntryName(name) {
 				return fmt.Errorf("%w: %q", ErrUnsafeEntry, name)
 			}
-			if err := extractTreeNode(child, dest, filepath.Join(destRel, name)); err != nil {
+			if err := extractTreeNode(ctx, child, dest, filepath.Join(destRel, name)); err != nil {
 				return err
 			}
 		}
@@ -162,6 +166,18 @@ func extractTreeNode(node *iso9660.File, dest *os.Root, destRel string) error {
 		return err
 	}
 	defer out.Close()
-	_, err = io.Copy(out, node.Reader())
+	_, err = io.Copy(out, cancellable{ctx, node.Reader()})
 	return err
+}
+
+type cancellable struct {
+	ctx context.Context
+	io.Reader
+}
+
+func (r cancellable) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.Reader.Read(p)
 }

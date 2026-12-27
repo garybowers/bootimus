@@ -36,6 +36,7 @@ import (
 	"bootimus/internal/diskimage"
 	"bootimus/internal/housekeeping"
 	"bootimus/internal/imagescan"
+	"bootimus/internal/jobs"
 	"bootimus/internal/metrics"
 	"bootimus/internal/mirror"
 	"bootimus/internal/models"
@@ -168,6 +169,7 @@ type Server struct {
 	housekeeping          *housekeeping.Runner
 	replica               *replica.Syncer
 	mirrors               *mirror.Manager
+	jobs                  *jobs.Manager
 	catalogue             *catalogue.Checker
 	bootLogDedup          map[string]time.Time
 	bootLogDedupMu        sync.Mutex
@@ -399,6 +401,7 @@ func New(cfg *Config) *Server {
 		if cfg.MirrorsDir != "" {
 			s.mirrors = mirror.NewManager(cfg.Storage, cfg.MirrorsDir)
 		}
+		s.housekeeping.Register(jobs.HistoryTask{Store: cfg.Storage})
 	}
 	s.loadBootloaderConfig()
 	return s
@@ -966,6 +969,11 @@ func (s *Server) Shutdown() error {
 	if s.scheduler != nil {
 		s.scheduler.Stop()
 		log.Println("Scheduler stopped")
+	}
+
+	if s.jobs != nil {
+		s.jobs.Stop()
+		log.Println("Background jobs stopped")
 	}
 
 	if s.mirrors != nil {
@@ -1630,6 +1638,7 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	adminHandler.DiskImaging = s.diskImages
 	adminHandler.Catalogue = s.catalogue
 	adminHandler.Mirrors = s.mirrors
+	s.startJobs(adminHandler)
 
 	staticFS, err := fs.Sub(web.Static, "static")
 	if err != nil {
@@ -1860,6 +1869,11 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 
 	mux.HandleFunc("/api/images/download", adminWrap(adminHandler.DownloadISO))
 	mux.HandleFunc("/api/images/verify", adminWrap(adminHandler.VerifyImage))
+	mux.HandleFunc("/api/jobs", readWrap(adminHandler.ListJobs))
+	mux.HandleFunc("/api/jobs/cancel", adminWrap(adminHandler.CancelJob))
+	mux.HandleFunc("/api/jobs/retry", adminWrap(adminHandler.RetryJob))
+	mux.HandleFunc("/api/jobs/dismiss", adminWrap(adminHandler.DismissJob))
+	mux.HandleFunc("/api/jobs/clear", adminWrap(adminHandler.ClearJobs))
 	mux.HandleFunc("/api/downloads", readWrap(adminHandler.ListDownloads))
 	mux.HandleFunc("/api/downloads/progress", readWrap(adminHandler.GetDownloadProgress))
 
@@ -2980,6 +2994,17 @@ func (s *Server) bootloaderSetExists(name string) bool {
 	}
 	info, err := os.Stat(filepath.Join(s.config.BootDir, name))
 	return err == nil && info.IsDir()
+}
+
+func (s *Server) startJobs(adminHandler *admin.Handler) {
+	if s.config.Storage == nil {
+		return
+	}
+	s.jobs = jobs.New(s.config.Storage)
+	adminHandler.Jobs = s.jobs
+	if err := adminHandler.StartJobs(); err != nil {
+		log.Printf("Jobs: failed to read earlier jobs: %v", err)
+	}
 }
 
 func (s *Server) startReplica(adminHandler *admin.Handler) {

@@ -28,9 +28,11 @@ import (
 	_ "bootimus/internal/bmc/redfish"
 	"bootimus/internal/catalogue"
 	"bootimus/internal/diskimage"
+	"bootimus/internal/download"
 	"bootimus/internal/extractor"
 	"bootimus/internal/housekeeping"
 	"bootimus/internal/imagescan"
+	"bootimus/internal/jobs"
 	"bootimus/internal/mirror"
 	"bootimus/internal/models"
 	"bootimus/internal/pathsafe"
@@ -84,6 +86,8 @@ type Handler struct {
 	DiskImaging        *diskimage.Manager
 	Catalogue          *catalogue.Checker
 	Mirrors            *mirror.Manager
+	Jobs               *jobs.Manager
+	stallTimeout       time.Duration
 	verifier           *catalogue.Verifier
 }
 
@@ -1405,10 +1409,11 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			dst, err := os.Create(filePath)
+			workFile := download.WorkFile(h.isoDir)
+			dst, err := os.OpenFile(workFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 			if err != nil {
 				part.Close()
-				log.Printf("Failed to create file %s: %v", filePath, err)
+				log.Printf("Failed to create file %s: %v", workFile, err)
 				h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: "Failed to create file"})
 				return
 			}
@@ -1420,8 +1425,17 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 			if err == nil {
 				err = closeErr
 			}
+			if err == nil {
+				err = download.Commit(workFile, filePath)
+			}
+			if errors.Is(err, download.ErrExists) {
+				os.Remove(workFile)
+				log.Printf("Upload rejected: file already exists on filesystem: %s", filename)
+				h.sendJSON(w, http.StatusConflict, Response{Success: false, Error: "An image with this filename already exists"})
+				return
+			}
 			if err != nil {
-				os.Remove(filePath)
+				os.Remove(workFile)
 				log.Printf("Failed to save file %s: %v", filename, err)
 				h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: "Failed to save file"})
 				return
@@ -1589,15 +1603,25 @@ func (h *Handler) ExtractImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	bootFiles, err := h.extractImageFiles(filename, image)
+	if !h.jobsReady(w) {
+		return
+	}
+	_, err = h.runJob(r.Context(), extractionRequest(filename))
+	if r.Context().Err() != nil {
+		return
+	}
 	if err != nil {
 		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
+		return
+	}
+	if image, err = h.storage.GetImage(filename); err != nil {
+		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Image not found"})
 		return
 	}
 
 	h.sendJSON(w, http.StatusOK, Response{
 		Success: true,
-		Message: fmt.Sprintf("Successfully extracted %s boot files", bootFiles.Distro),
+		Message: fmt.Sprintf("Successfully extracted %s boot files", image.Distro),
 		Data:    image,
 	})
 }
@@ -1610,24 +1634,33 @@ func (h *Handler) ExtractImageByFilename(filename string) error {
 	if image.BootMethod == imagescan.BootMethodUKI {
 		return nil
 	}
-	_, err = h.extractImageFiles(filename, image)
+	_, err = h.runJob(context.Background(), extractionRequest(filename))
 	return err
 }
 
-func (h *Handler) extractImageFiles(filename string, image *models.Image) (*extractor.BootFiles, error) {
+func (h *Handler) extractImageFiles(ctx context.Context, run *jobs.Run, filename string) (err error) {
 	mu := h.bootWimLock(filename)
 	mu.Lock()
 	defer mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	image, err := h.storage.GetImage(filename)
+	if err != nil {
+		return errors.New("Image not found")
+	}
 	log.Printf("Admin: Starting kernel/initrd extraction - %s (re-extract: %v)", filename, image.Extracted)
 
 	ext, err := extractor.New(h.isoDir)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to create extractor: %v", err)
+		return fmt.Errorf("Failed to create extractor: %v", err)
 	}
+	ext.SetContext(ctx)
 
 	isoPath := filepath.Join(h.isoDir, filename)
 
 	reporter := extractor.NewProgressReporter()
+	reporter.Observe(func(progress extractor.ProgressSnapshot) { run.Progress(progress.Done, progress.Total) })
 	reporter.SetStage("Scanning ISO...")
 	if info, statErr := os.Stat(isoPath); statErr == nil {
 		reporter.SetTotalBytes(info.Size())
@@ -1648,6 +1681,14 @@ func (h *Handler) extractImageFiles(filename string, image *models.Image) (*extr
 	}()
 
 	reporter.SetStage("Extracting boot files...")
+	run.Stage(stageExtracting)
+	workPath := h.extractedTree(filename)
+	if _, err := os.Lstat(workPath); err == nil {
+		workPath = h.bootFilesDir(filename)
+	}
+	if err := run.WorkPath(workPath); err != nil {
+		return err
+	}
 	bootFiles, err := ext.Extract(isoPath)
 	if err != nil {
 		h.extractionMu.Lock()
@@ -1655,11 +1696,17 @@ func (h *Handler) extractImageFiles(filename string, image *models.Image) (*extr
 		state.errMsg = err.Error()
 		h.extractionMu.Unlock()
 
+		if ctx.Err() != nil {
+			h.discardPartialExtraction(filename, workPath)
+			return ctx.Err()
+		}
+
 		image.ExtractionError = err.Error()
 		h.storage.UpdateImage(filename, image)
-		return nil, fmt.Errorf("Failed to extract boot files: %v", err)
+		return fmt.Errorf("Failed to extract boot files: %v", err)
 	}
 	reporter.SetStage("Saving metadata...")
+	run.Stage(stageSaving)
 
 	if err := ext.SaveMetadata(filename, bootFiles); err != nil {
 		log.Printf("Failed to save extraction metadata: %v", err)
@@ -1721,7 +1768,7 @@ func (h *Handler) extractImageFiles(filename string, image *models.Image) (*extr
 	log.Printf("Setting boot_method to 'kernel' for image ID=%d, filename=%s", image.ID, image.Filename)
 
 	if err := h.storage.UpdateImage(filename, image); err != nil {
-		return nil, err
+		return err
 	}
 
 	log.Printf("Admin: Image extraction completed - %s (distro: %s, kernel: %s, initrd: %s)",
@@ -1732,7 +1779,7 @@ func (h *Handler) extractImageFiles(filename string, image *models.Image) (*extr
 	state.status = "done"
 	h.extractionMu.Unlock()
 
-	return bootFiles, nil
+	return run.WorkPath("")
 }
 
 func (h *Handler) ExtractProgress(w http.ResponseWriter, r *http.Request) {
@@ -1744,8 +1791,16 @@ func (h *Handler) ExtractProgress(w http.ResponseWriter, r *http.Request) {
 
 	h.extractionMu.RLock()
 	state, ok := h.extractionStates[filename]
+	var status, errMsg string
+	if ok {
+		status, errMsg = state.status, state.errMsg
+	}
 	h.extractionMu.RUnlock()
 
+	if !ok && h.jobActive(jobBootFiles, filename) {
+		h.sendJSON(w, http.StatusOK, Response{Success: true, Data: map[string]any{"status": "running", "stage": "Waiting for other jobs...", "percent": 0, "error": ""}})
+		return
+	}
 	if !ok {
 		h.sendJSON(w, http.StatusOK, Response{Success: true, Data: map[string]any{"status": "idle"}})
 		return
@@ -1753,10 +1808,10 @@ func (h *Handler) ExtractProgress(w http.ResponseWriter, r *http.Request) {
 
 	snap := state.reporter.Snapshot()
 	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: map[string]any{
-		"status":  state.status,
+		"status":  status,
 		"stage":   snap.Stage,
 		"percent": snap.Percent,
-		"error":   state.errMsg,
+		"error":   errMsg,
 	}})
 }
 
@@ -2856,18 +2911,20 @@ func (h *Handler) DownloadTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.toolsManager.InProgress(name) {
-		h.sendJSON(w, http.StatusConflict, Response{Success: false, Error: fmt.Sprintf("%s is already downloading", displayName)})
+	if !h.jobsReady(w) {
+		return
+	}
+	job, err := h.Jobs.Submit(jobs.Request{Kind: jobToolDownload, Target: name, Title: displayName, Parameters: jobParameters{Name: name}})
+	if errors.Is(err, jobs.ErrActive) {
+		h.sendJSON(w, http.StatusConflict, Response{Success: false, Error: fmt.Sprintf("%s is already downloading", displayName), Data: map[string]string{"job_id": job.ID}})
+		return
+	}
+	if err != nil {
+		h.jobError(w, err)
 		return
 	}
 
-	go func() {
-		if err := h.toolsManager.Download(name, nil); err != nil {
-			log.Printf("Tool download failed for %s: %v", name, err)
-		}
-	}()
-
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: fmt.Sprintf("Downloading %s...", displayName)})
+	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: fmt.Sprintf("Downloading %s...", displayName), Data: map[string]string{"job_id": job.ID}})
 }
 
 func (h *Handler) DeleteTool(w http.ResponseWriter, r *http.Request) {
@@ -3044,7 +3101,11 @@ func (h *Handler) ToolProgress(w http.ResponseWriter, r *http.Request) {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Tool name required"})
 		return
 	}
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: h.toolsManager.GetProgress(name)})
+	progress := h.toolsManager.GetProgress(name)
+	if !h.toolsManager.InProgress(name) && h.jobActive(jobToolDownload, name) {
+		progress = tools.DownloadProgress{Status: "starting"}
+	}
+	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: progress})
 }
 
 func (h *Handler) GetServerInfo(w http.ResponseWriter, r *http.Request) {
@@ -3319,124 +3380,6 @@ func (h *Handler) ResetUserPassword(w http.ResponseWriter, r *http.Request) {
 	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Password reset successfully"})
 }
 
-type DownloadProgress struct {
-	URL             string    `json:"url"`
-	Filename        string    `json:"filename"`
-	TotalBytes      int64     `json:"total_bytes"`
-	DownloadedBytes int64     `json:"downloaded_bytes"`
-	Percentage      float64   `json:"percentage"`
-	Speed           string    `json:"speed"`
-	Status          string    `json:"status"`
-	Error           string    `json:"error,omitempty"`
-	StartTime       time.Time `json:"start_time"`
-	Verification    string    `json:"verification,omitempty"`
-	Checksum        string    `json:"checksum,omitempty"`
-}
-
-type downloadOptions struct {
-	Description      string
-	SHA256           string
-	ChecksumURL      string
-	CatalogueID      string
-	CatalogueRelease string
-}
-
-func (dm *DownloadManager) SetVerification(filename, verification, checksum string) {
-	dm.mu.Lock()
-	defer dm.mu.Unlock()
-	if progress, ok := dm.downloads[filename]; ok {
-		progress.Verification = verification
-		progress.Checksum = checksum
-	}
-}
-
-type DownloadManager struct {
-	mu        sync.RWMutex
-	downloads map[string]*DownloadProgress
-}
-
-var downloadMgr = &DownloadManager{
-	downloads: make(map[string]*DownloadProgress),
-}
-
-func (dm *DownloadManager) TryBegin(url, filename string) bool {
-	dm.mu.Lock()
-	defer dm.mu.Unlock()
-	if p, ok := dm.downloads[filename]; ok && p.Status == "downloading" {
-		return false
-	}
-	dm.downloads[filename] = &DownloadProgress{
-		URL:       url,
-		Filename:  filename,
-		Status:    "downloading",
-		StartTime: time.Now(),
-	}
-	return true
-}
-
-func (dm *DownloadManager) Add(url, filename string, totalBytes int64) {
-	dm.mu.Lock()
-	defer dm.mu.Unlock()
-	dm.downloads[filename] = &DownloadProgress{
-		URL:        url,
-		Filename:   filename,
-		TotalBytes: totalBytes,
-		Status:     "downloading",
-		StartTime:  time.Now(),
-	}
-}
-
-func (dm *DownloadManager) Update(filename string, downloadedBytes int64) {
-	dm.mu.Lock()
-	defer dm.mu.Unlock()
-	if progress, ok := dm.downloads[filename]; ok {
-		progress.DownloadedBytes = downloadedBytes
-		if progress.TotalBytes > 0 {
-			progress.Percentage = float64(downloadedBytes) / float64(progress.TotalBytes) * 100
-		}
-
-		elapsed := time.Since(progress.StartTime).Seconds()
-		if elapsed > 0 {
-			bytesPerSec := float64(downloadedBytes) / elapsed
-			progress.Speed = formatBytes(int64(bytesPerSec)) + "/s"
-		}
-	}
-}
-
-func (dm *DownloadManager) Complete(filename string) {
-	dm.mu.Lock()
-	defer dm.mu.Unlock()
-	if progress, ok := dm.downloads[filename]; ok {
-		progress.Status = "completed"
-		progress.Percentage = 100
-	}
-}
-
-func (dm *DownloadManager) Error(filename, errMsg string) {
-	dm.mu.Lock()
-	defer dm.mu.Unlock()
-	if progress, ok := dm.downloads[filename]; ok {
-		progress.Status = "error"
-		progress.Error = errMsg
-	}
-}
-
-func (dm *DownloadManager) Get(filename string) *DownloadProgress {
-	dm.mu.RLock()
-	defer dm.mu.RUnlock()
-	return dm.downloads[filename]
-}
-
-func (dm *DownloadManager) GetAll() []*DownloadProgress {
-	dm.mu.RLock()
-	defer dm.mu.RUnlock()
-	result := make([]*DownloadProgress, 0, len(dm.downloads))
-	for _, p := range dm.downloads {
-		result = append(result, p)
-	}
-	return result
-}
-
 func formatBytes(bytes int64) string {
 	const unit = 1024
 	if bytes < unit {
@@ -3448,277 +3391,6 @@ func formatBytes(bytes int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %cB", float64(bytes)/float64(div), "KMGTPE"[exp])
-}
-
-func isoDownloadFilename(rawURL, requested string) (string, error) {
-	if requested == "" {
-		filename := filepath.Base(rawURL)
-		if !imagescan.IsSupportedFilename(filename) {
-			return "", fmt.Errorf("URL must point to an .iso file or a unified kernel image (.efi)")
-		}
-		return filename, nil
-	}
-	if requested == "." || requested == ".." || strings.ContainsAny(requested, `/\`) {
-		return "", fmt.Errorf("filename must be a plain file name without directories")
-	}
-	if !imagescan.IsSupportedFilename(requested) {
-		return "", fmt.Errorf("filename must end in .iso or .efi")
-	}
-	return requested, nil
-}
-
-func (h *Handler) DownloadISO(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		URL              string `json:"url"`
-		Filename         string `json:"filename"`
-		Description      string `json:"description"`
-		SHA256           string `json:"sha256"`
-		ChecksumURL      string `json:"checksum_url"`
-		CatalogueID      string `json:"catalogue_id"`
-		CatalogueRelease string `json:"catalogue_release"`
-	}
-
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid request"})
-		return
-	}
-
-	if req.URL == "" {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "URL is required"})
-		return
-	}
-
-	opts := downloadOptions{
-		Description:      req.Description,
-		ChecksumURL:      catalogue.ChecksumURLFor(req.URL, req.ChecksumURL),
-		CatalogueID:      req.CatalogueID,
-		CatalogueRelease: req.CatalogueRelease,
-	}
-	if req.SHA256 != "" {
-		sum, err := catalogue.NormaliseSHA256(req.SHA256)
-		if err != nil {
-			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
-			return
-		}
-		opts.SHA256 = sum
-	}
-
-	filename, err := isoDownloadFilename(req.URL, req.Filename)
-	if err != nil {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
-		return
-	}
-
-	destPath := filepath.Join(h.isoDir, filename)
-	if _, err := os.Stat(destPath); err == nil {
-		h.sendJSON(w, http.StatusConflict, Response{Success: false, Error: "File already exists"})
-		return
-	}
-
-	if !downloadMgr.TryBegin(req.URL, filename) {
-		h.sendJSON(w, http.StatusConflict, Response{
-			Success: false,
-			Error:   "Download already in progress",
-			Data:    map[string]string{"filename": filename},
-		})
-		return
-	}
-
-	go h.downloadISO(req.URL, filename, destPath, opts)
-
-	h.sendJSON(w, http.StatusAccepted, Response{
-		Success: true,
-		Message: "Download started",
-		Data: map[string]string{
-			"filename": filename,
-			"url":      req.URL,
-		},
-	})
-}
-
-func (h *Handler) resolveExpectedChecksum(url, filename string, opts downloadOptions) (string, string) {
-	if opts.SHA256 != "" {
-		return opts.SHA256, "request"
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	if opts.ChecksumURL != "" {
-		sum, err := catalogue.FetchChecksum(ctx, opts.ChecksumURL, filename)
-		if err != nil {
-			log.Printf("Checksum for %s not available from %s: %v", filename, opts.ChecksumURL, err)
-			return "", ""
-		}
-		return sum, opts.ChecksumURL
-	}
-	if opts.CatalogueID == "" {
-		return "", ""
-	}
-	sum, source, err := catalogue.DiscoverChecksum(ctx, url, filename)
-	if err != nil {
-		log.Printf("No published checksum found next to %s: %v", url, err)
-		return "", ""
-	}
-	return sum, source
-}
-
-func (h *Handler) downloadISO(url, filename, destPath string, opts downloadOptions) {
-	log.Printf("Starting ISO download: %s from %s", filename, url)
-
-	downloadMgr.Add(url, filename, 0)
-
-	expected, checksumSource := h.resolveExpectedChecksum(url, filename, opts)
-	verification := "unverified"
-	if expected != "" {
-		log.Printf("Verifying %s against SHA-256 from %s", filename, checksumSource)
-		verification = "pending"
-	}
-	downloadMgr.SetVerification(filename, verification, expected)
-
-	client := &http.Client{
-		Timeout: 0,
-	}
-
-	resp, err := client.Get(url)
-	if err != nil {
-		log.Printf("Failed to download ISO %s: %v", filename, err)
-		downloadMgr.Error(filename, err.Error())
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		errMsg := fmt.Sprintf("HTTP %d: %s", resp.StatusCode, resp.Status)
-		log.Printf("Failed to download ISO %s: %s", filename, errMsg)
-		downloadMgr.Error(filename, errMsg)
-		return
-	}
-
-	downloadMgr.Add(url, filename, resp.ContentLength)
-	downloadMgr.SetVerification(filename, verification, expected)
-
-	out, err := os.Create(destPath)
-	if err != nil {
-		log.Printf("Failed to create file %s: %v", destPath, err)
-		downloadMgr.Error(filename, err.Error())
-		return
-	}
-	defer out.Close()
-
-	buffer := make([]byte, 32*1024)
-	var downloaded int64
-	hasher := sha256.New()
-
-	for {
-		n, err := resp.Body.Read(buffer)
-		if n > 0 {
-			hasher.Write(buffer[:n])
-			_, writeErr := out.Write(buffer[:n])
-			if writeErr != nil {
-				log.Printf("Failed to write to file %s: %v", destPath, writeErr)
-				downloadMgr.Error(filename, writeErr.Error())
-				os.Remove(destPath)
-				return
-			}
-			downloaded += int64(n)
-			downloadMgr.Update(filename, downloaded)
-		}
-
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			log.Printf("Failed to download ISO %s: %v", filename, err)
-			downloadMgr.Error(filename, err.Error())
-			os.Remove(destPath)
-			return
-		}
-	}
-
-	actual := hex.EncodeToString(hasher.Sum(nil))
-	if expected != "" && actual != expected {
-		out.Close()
-		os.Remove(destPath)
-		log.Printf("Checksum mismatch for %s: expected %s, got %s", filename, expected, actual)
-		downloadMgr.SetVerification(filename, "mismatch", expected)
-		downloadMgr.Error(filename, fmt.Sprintf("SHA-256 mismatch: expected %s but the download hashed to %s; the file has been removed", expected, actual))
-		return
-	}
-	if expected != "" {
-		downloadMgr.SetVerification(filename, "verified", actual)
-	}
-
-	syncFile := models.SyncFile{Name: strings.TrimSuffix(filename, filepath.Ext(filename)), Filename: filename, Size: downloaded}
-	if strings.EqualFold(filepath.Ext(filename), ".efi") {
-		img, err := uki.Inspect(destPath)
-		if err != nil {
-			log.Printf("Downloaded %s is not a unified kernel image: %v", filename, err)
-			downloadMgr.Error(filename, "not a unified kernel image")
-			os.Remove(destPath)
-			return
-		}
-		syncFile.BootMethod = imagescan.BootMethodUKI
-		syncFile.BootParams = img.Cmdline
-	}
-
-	defer downloadMgr.Complete(filename)
-	log.Printf("Completed ISO download: %s (%d bytes)", filename, downloaded)
-
-	if h.storage != nil {
-		isoFiles := []models.SyncFile{syncFile}
-
-		if err := h.storage.SyncImages(isoFiles); err != nil {
-			log.Printf("Failed to sync downloaded ISO to database: %v", err)
-		}
-
-		if img, err := h.storage.GetImage(filename); err == nil {
-			changed := true
-			now := time.Now()
-			img.Checksum = actual
-			img.ChecksumVerified = expected != ""
-			img.ChecksumCheckedAt = &now
-			img.CatalogueID = opts.CatalogueID
-			img.CatalogueRelease = opts.CatalogueRelease
-			img.UpdateAvailable = false
-			img.UpdateVersion = ""
-			img.UpdateFilename = ""
-			img.UpdateURL = ""
-			if opts.Description != "" {
-				img.Description = opts.Description
-			}
-			if syncFile.BootMethod == "" {
-				h.detectAndSetDistro(img)
-				if img.Distro != "" {
-					changed = true
-				}
-			}
-			if changed {
-				if err := h.storage.UpdateImage(filename, img); err != nil {
-					log.Printf("Failed to save image metadata for %s: %v", filename, err)
-				}
-			}
-		}
-	}
-}
-
-func (h *Handler) GetDownloadProgress(w http.ResponseWriter, r *http.Request) {
-	filename := r.URL.Query().Get("filename")
-	if filename == "" {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Filename required"})
-		return
-	}
-
-	progress := downloadMgr.Get(filename)
-	if progress == nil {
-		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Download not found"})
-		return
-	}
-
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: progress})
-}
-
-func (h *Handler) ListDownloads(w http.ResponseWriter, r *http.Request) {
-	downloads := downloadMgr.GetAll()
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: downloads})
 }
 
 func (h *Handler) VerifyImage(w http.ResponseWriter, r *http.Request) {

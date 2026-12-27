@@ -404,7 +404,7 @@ func TestExtractTreeFallbackStaysInsideTheDestination(t *testing.T) {
 		isoPath := filepath.Join(env.parent, "sample.iso")
 		writeTestISO(t, isoPath, map[string]string{"link.txt": "replaced", "boot/vmlinuz": "kernel"})
 		before := env.filesOutsideDest(t)
-		if err := ExtractTree(isoPath, env.destDir); err == nil {
+		if err := ExtractTree(t.Context(), isoPath, env.destDir); err == nil {
 			t.Error("ExtractTree succeeded although an entry could not be written inside the destination")
 		}
 		env.assertNothingOutside(t, before)
@@ -416,7 +416,7 @@ func TestExtractTreeFallbackStaysInsideTheDestination(t *testing.T) {
 			isoPath := filepath.Join(env.parent, "sample.iso")
 			writePatchedTestISO(t, isoPath, unsafeISOFiles(c.placeholder), c.placeholder, c.replacement)
 			before := env.filesOutsideDest(t)
-			if err := ExtractTree(isoPath, env.destDir); !errors.Is(err, ErrUnsafeEntry) {
+			if err := ExtractTree(t.Context(), isoPath, env.destDir); !errors.Is(err, ErrUnsafeEntry) {
 				t.Errorf("error = %v, want ErrUnsafeEntry", err)
 			}
 			env.assertNothingOutside(t, before)

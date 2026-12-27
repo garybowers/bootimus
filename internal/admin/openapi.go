@@ -37,6 +37,10 @@ func qMAC(desc string) APIParam {
 	return APIParam{Name: "mac", In: "query", Description: desc, Required: true}
 }
 
+func qJob() APIParam {
+	return APIParam{Name: "id", In: "query", Description: "Job ID from /api/jobs", Required: true}
+}
+
 func qFilename(desc string) APIParam {
 	return APIParam{Name: "filename", In: "query", Description: desc, Required: true}
 }
@@ -150,8 +154,15 @@ var APISections = []APISection{
 		{Method: "POST", Path: "/api/assign-images", Summary: "Assign images to a client.", Body: "{mac_address, image_filenames[]}"},
 		{Method: "POST", Path: "/api/scan", Summary: "Scan the filesystem for new ISOs."},
 		{Method: "GET", Path: "/api/isos", Summary: "List ISO files on disk.", Public: true},
-		{Method: "GET", Path: "/api/downloads", Summary: "List active downloads.", ReadOnly: true},
+		{Method: "GET", Path: "/api/downloads", Summary: "List image downloads, running and recent.", ReadOnly: true},
 		{Method: "GET", Path: "/api/downloads/progress", Summary: "Download progress.", Params: []APIParam{qFilename("ISO filename")}, ReadOnly: true},
+	}},
+	{Tag: "Jobs", Description: "Long-running work: image, boot file, netboot and tool downloads, package mirror syncs and disk image jobs.", Endpoints: []APIEndpoint{
+		{Method: "GET", Path: "/api/jobs", Summary: "List queued, running and recently finished jobs.", ReadOnly: true},
+		{Method: "POST", Path: "/api/jobs/cancel", Summary: "Cancel a queued or running job.", Params: []APIParam{qJob()}},
+		{Method: "POST", Path: "/api/jobs/retry", Summary: "Start a failed, cancelled or interrupted job again.", Params: []APIParam{qJob()}},
+		{Method: "POST", Path: "/api/jobs/dismiss", Summary: "Remove a finished job from the list. Its files stay.", Params: []APIParam{qJob()}},
+		{Method: "POST", Path: "/api/jobs/clear", Summary: "Remove every finished job from the list. Their files stay."},
 	}},
 	{Tag: "Disk Images", Description: "Clonezilla disk capture and deploy.", Endpoints: []APIEndpoint{
 		{Method: "GET", Path: "/api/disk-images", Summary: "Disk imaging readiness and the list of captured disk images.", ReadOnly: true},

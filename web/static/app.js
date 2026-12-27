@@ -1023,6 +1023,7 @@ async function testWebhook() {
 const HOUSEKEEPING_TASK_LABELS = {
     boot_logs: 'Boot logs',
     inventory_history: 'Inventory history',
+    jobs: 'Finished jobs',
     discovered_clients: 'Discovered clients',
     audit_logs: 'Audit log',
     catalogue_check: 'Catalogue check',

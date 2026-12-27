@@ -123,6 +123,16 @@ type Storage interface {
 	SavePackageChannel(channel *models.PackageChannel) error
 	DeletePackageChannel(id uint) error
 
+	ListJobs() ([]*models.Job, error)
+	GetJob(id uint) (*models.Job, error)
+	CreateJob(job *models.Job) error
+	UpdateJob(job *models.Job) error
+	DeleteJobs(ids []uint) error
+	DeleteJobsFinishedBefore(cutoff time.Time) (int64, error)
+	ListJobDismissals() ([]models.JobDismissal, error)
+	SaveJobDismissal(dismissal *models.JobDismissal) error
+	DeleteJobDismissalsBefore(cutoff time.Time) (int64, error)
+
 	GetWebhookConfig() (*models.WebhookConfig, error)
 	UpdateWebhookConfig(cfg *models.WebhookConfig) error
 

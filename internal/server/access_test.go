@@ -40,6 +40,7 @@ var viewerReadRoutes = map[string]bool{
 	"/api/active-sessions":           true,
 	"/api/downloads":                 true,
 	"/api/downloads/progress":        true,
+	"/api/jobs":                      true,
 	"/api/files":                     true,
 	"/api/drivers":                   true,
 	"/api/drivers/status":            true,
@@ -137,6 +138,7 @@ func newAccessEnv(t *testing.T) *accessEnv {
 	t.Cleanup(srv.mirrors.Stop)
 	mux := http.NewServeMux()
 	srv.setupAdminInterface(mux)
+	t.Cleanup(srv.jobs.Stop)
 	t.Cleanup(srv.audit.wait)
 
 	adminTok, _ := mgr.GenerateToken("admin", true)

@@ -40,7 +40,7 @@ func TestExtractTree(t *testing.T) {
 	}
 
 	destDir := t.TempDir()
-	if err := ExtractTree(isoPath, destDir); err != nil {
+	if err := ExtractTree(t.Context(), isoPath, destDir); err != nil {
 		t.Fatalf("ExtractTree: %v", err)
 	}
 

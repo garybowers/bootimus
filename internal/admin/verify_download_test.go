@@ -9,7 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
+
+	"bootimus/internal/storage/storagetest"
 )
 
 func newDownloadTestServer(t *testing.T, body []byte, sumsPath string) *httptest.Server {
@@ -27,33 +28,16 @@ func newDownloadTestServer(t *testing.T, body []byte, sumsPath string) *httptest
 	}))
 }
 
-func waitForDownload(t *testing.T, filename string) *DownloadProgress {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if p := downloadMgr.Get(filename); p != nil && p.Status != "downloading" {
-			return p
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("download did not finish")
-	return nil
-}
-
 func TestDownloadRemovesFileOnChecksumMismatch(t *testing.T) {
-	body := []byte("iso payload")
-	srv := newDownloadTestServer(t, body, "")
+	srv := newDownloadTestServer(t, []byte("iso payload"), "")
 	defer srv.Close()
-	h := &Handler{isoDir: t.TempDir()}
-	dest := filepath.Join(h.isoDir, "test.iso")
-	downloadMgr.TryBegin(srv.URL+"/pub/test.iso", "test.iso")
-	h.downloadISO(srv.URL+"/pub/test.iso", "test.iso", dest, downloadOptions{SHA256: strings.Repeat("0", 64)})
-	p := waitForDownload(t, "test.iso")
+	h := newJobsHandler(t, storagetest.New(t))
+	p := h.finishDownload(t, imageDownload{URL: srv.URL + "/pub/test.iso", Filename: "test.iso", SHA256: strings.Repeat("0", 64)})
 	if p.Status != "error" || p.Verification != "mismatch" || !strings.Contains(p.Error, "mismatch") {
 		t.Fatalf("progress = %+v", p)
 	}
-	if _, err := os.Stat(dest); !os.IsNotExist(err) {
-		t.Fatal("mismatched download was not removed")
+	if entries, err := os.ReadDir(h.isoDir); err != nil || len(entries) != 0 {
+		t.Fatalf("mismatched download was not removed: %v, %v", entries, err)
 	}
 }
 
@@ -61,11 +45,8 @@ func TestDownloadVerifiesAgainstDiscoveredChecksumFile(t *testing.T) {
 	body := []byte("another iso payload")
 	srv := newDownloadTestServer(t, body, "/pub/SHA256SUMS")
 	defer srv.Close()
-	h := &Handler{isoDir: t.TempDir()}
-	dest := filepath.Join(h.isoDir, "test.iso")
-	downloadMgr.TryBegin(srv.URL+"/pub/test.iso", "test.iso")
-	h.downloadISO(srv.URL+"/pub/test.iso", "test.iso", dest, downloadOptions{CatalogueID: "demo"})
-	p := waitForDownload(t, "test.iso")
+	h := newJobsHandler(t, storagetest.New(t))
+	p := h.finishDownload(t, imageDownload{URL: srv.URL + "/pub/test.iso", Filename: "test.iso", CatalogueID: "demo"})
 	if p.Status != "completed" || p.Verification != "verified" {
 		t.Fatalf("progress = %+v", p)
 	}
@@ -73,7 +54,7 @@ func TestDownloadVerifiesAgainstDiscoveredChecksumFile(t *testing.T) {
 	if p.Checksum != hex.EncodeToString(sum[:]) {
 		t.Fatalf("checksum = %q", p.Checksum)
 	}
-	if got, err := os.ReadFile(dest); err != nil || string(got) != string(body) {
+	if got, err := os.ReadFile(filepath.Join(h.isoDir, "test.iso")); err != nil || string(got) != string(body) {
 		t.Fatalf("file content wrong: %v", err)
 	}
 }
@@ -81,11 +62,8 @@ func TestDownloadVerifiesAgainstDiscoveredChecksumFile(t *testing.T) {
 func TestDownloadWithoutChecksumIsUnverified(t *testing.T) {
 	srv := newDownloadTestServer(t, []byte("plain"), "")
 	defer srv.Close()
-	h := &Handler{isoDir: t.TempDir()}
-	dest := filepath.Join(h.isoDir, "test.iso")
-	downloadMgr.TryBegin(srv.URL+"/plain/test.iso", "test.iso")
-	h.downloadISO(srv.URL+"/plain/test.iso", "test.iso", dest, downloadOptions{})
-	p := waitForDownload(t, "test.iso")
+	h := newJobsHandler(t, storagetest.New(t))
+	p := h.finishDownload(t, imageDownload{URL: srv.URL + "/plain/test.iso", Filename: "test.iso"})
 	if p.Status != "completed" || p.Verification != "unverified" {
 		t.Fatalf("progress = %+v", p)
 	}
