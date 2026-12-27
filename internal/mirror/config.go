@@ -43,6 +43,9 @@ func ValidName(name string) bool {
 
 func Normalise(m *models.PackageMirror) {
 	m.Name = strings.TrimSpace(m.Name)
+	if m.Location = strings.TrimSpace(m.Location); m.Location == "" {
+		m.Location = DefaultLocation
+	}
 	m.Format = strings.ToLower(strings.TrimSpace(m.Format))
 	m.Layout = trimPath(m.Layout)
 	m.Schedule = strings.TrimSpace(m.Schedule)

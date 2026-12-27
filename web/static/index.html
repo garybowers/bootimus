@@ -1225,6 +1225,14 @@
                     </div>
                     <div id="mirrors-table" class="mirror-body"></div>
                 </div>
+                <div class="card">
+                    <h2 data-i18n="mirrors.location.title">Storage</h2>
+                    <p class="mirror-help" data-i18n="mirrors.location.help"></p>
+                    <div class="toolbar admin-only">
+                        <button class="btn" type="button" onclick="showMirrorLocationForm()" data-i18n="mirrors.location.add">Add Storage Location</button>
+                    </div>
+                    <div id="mirror-locations" class="mirror-body"></div>
+                </div>
             </div>
             <div id="mirrors-detail-view" hidden>
                 <div class="card">
@@ -1486,6 +1494,10 @@
                     <input type="text" id="mirror-name" name="name" required maxlength="63" autocomplete="off">
                     <small class="mirror-sub" data-i18n="mirrors.form.name_help"></small>
                 </div>
+                <div class="form-group" id="mirror-location-group">
+                    <label for="mirror-location" data-i18n="mirrors.location.stored_in"></label>
+                    <select id="mirror-location" name="location"></select>
+                </div>
                 <div class="form-group">
                     <label for="mirror-format" data-i18n="mirrors.form.format"></label>
                     <select id="mirror-format" name="format">
@@ -1595,6 +1607,52 @@
                     <button type="submit" class="btn btn-primary" data-i18n="common.save">Save</button>
                     <button type="button" class="btn" id="mirror-form-check" data-i18n="mirrors.form.check"></button>
                     <button type="button" class="btn" onclick="closeModal('mirror-form-modal')" data-i18n="common.cancel">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="mirror-location-modal" class="modal slide-panel">
+        <div class="modal-content">
+            <div class="modal-header"><h2 id="mirror-location-title"></h2></div>
+            <form id="mirror-location-form">
+                <div class="form-group">
+                    <label for="mirror-location-name" data-i18n="mirrors.name"></label>
+                    <input type="text" id="mirror-location-name" name="name" required maxlength="63" autocomplete="off" aria-describedby="mirror-location-name-help">
+                    <small class="mirror-sub" id="mirror-location-name-help" data-i18n="mirrors.location.name_help"></small>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-location-path" data-i18n="mirrors.location.folder"></label>
+                    <input type="text" id="mirror-location-path" name="path" required autocomplete="off" spellcheck="false" placeholder="/mnt/disk/mirrors" aria-describedby="mirror-location-path-help">
+                    <small class="mirror-sub" id="mirror-location-path-help" data-i18n="mirrors.location.path_help"></small>
+                </div>
+                <p id="mirror-location-moved" class="alert alert-info" data-i18n="mirrors.location.moved_help" hidden></p>
+                <div class="form-group">
+                    <div class="checkbox-group"><input type="checkbox" id="mirror-location-take-over" name="take_over" aria-describedby="mirror-location-take-over-help"><label for="mirror-location-take-over" data-i18n="mirrors.location.take_over"></label></div>
+                    <small class="mirror-sub" id="mirror-location-take-over-help" data-i18n="mirrors.location.take_over_help"></small>
+                </div>
+                <div id="mirror-location-result"></div>
+                <div class="mirror-buttons">
+                    <button type="submit" class="btn btn-primary" data-i18n="common.save">Save</button>
+                    <button type="button" class="btn" onclick="closeModal('mirror-location-modal')" data-i18n="common.cancel">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="mirror-move-modal" class="modal slide-panel">
+        <div class="modal-content">
+            <div class="modal-header"><h2 id="mirror-move-title"></h2></div>
+            <form id="mirror-move-form">
+                <div class="form-group">
+                    <label for="mirror-move-location" data-i18n="mirrors.location.move_to"></label>
+                    <select id="mirror-move-location" name="location" required aria-describedby="mirror-move-help"></select>
+                </div>
+                <p class="mirror-sub" id="mirror-move-help" data-i18n="mirrors.location.move_help"></p>
+                <div id="mirror-move-result"></div>
+                <div class="mirror-buttons">
+                    <button type="submit" class="btn btn-primary" data-i18n="mirrors.location.move">Move</button>
+                    <button type="button" class="btn" onclick="closeModal('mirror-move-modal')" data-i18n="common.cancel">Cancel</button>
                 </div>
             </form>
         </div>

@@ -68,17 +68,31 @@ func (m *Manager) StartSync(name string) error {
 	if _, err := m.Get(name); err != nil {
 		return err
 	}
+	return m.background(name, m.startedStatus, func(ctx context.Context) {
+		result, err := m.syncLocked(ctx, name, nil)
+		switch {
+		case err != nil:
+			log.Printf("Mirrors: Sync of %s failed: %v", name, err)
+		case result.Changed:
+			log.Printf("Mirrors: Synced %s, new snapshot %d", name, result.Snapshot.ID)
+		default:
+			log.Printf("Mirrors: Synced %s, nothing has changed", name)
+		}
+	})
+}
+
+func (m *Manager) background(name string, started func(*models.PackageMirror) models.PackageSyncStatus, work func(ctx context.Context)) error {
 	unlock, err := m.lock(name)
 	if err != nil {
 		return err
 	}
 	mirror, err := m.store.GetPackageMirror(name)
 	if err == nil {
-		err = m.store.UpdatePackageMirrorSync(mirror.ID, m.startedStatus(mirror))
+		err = m.store.UpdatePackageMirrorSync(mirror.ID, started(mirror))
 	}
 	if err != nil {
 		unlock()
-		return fmt.Errorf("start sync: %w", err)
+		return fmt.Errorf("start working on %s: %w", name, err)
 	}
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.mu.Lock()
@@ -94,15 +108,7 @@ func (m *Manager) StartSync(name string) error {
 			delete(m.running, name)
 			m.mu.Unlock()
 		}()
-		result, err := m.syncLocked(ctx, name, nil)
-		switch {
-		case err != nil:
-			log.Printf("Mirrors: Sync of %s failed: %v", name, err)
-		case result.Changed:
-			log.Printf("Mirrors: Synced %s, new snapshot %d", name, result.Snapshot.ID)
-		default:
-			log.Printf("Mirrors: Synced %s, nothing has changed", name)
-		}
+		work(ctx)
 	}()
 	return nil
 }
@@ -113,9 +119,9 @@ func (m *Manager) CancelSync(name string) error {
 	m.mu.Unlock()
 	if !ok {
 		if m.isLocked(name) {
-			return errors.New("this sync was started from the command line; stop it there")
+			return errors.New("this was started from the command line; stop it there")
 		}
-		return errors.New("this mirror is not syncing")
+		return errors.New("this mirror is not syncing or moving")
 	}
 	cancel()
 	return nil
@@ -148,11 +154,36 @@ func (m *Manager) syncLocked(ctx context.Context, name string, report func(model
 	if err != nil {
 		return nil, fmt.Errorf("mirror %q: %w", name, ErrNotFound)
 	}
-	p := &progress{status: m.startedStatus(mirror)}
+	var result *SyncResult
+	err = m.supervise(mirror, &progress{status: m.startedStatus(mirror)}, report, func(p *progress) error {
+		result, err = m.runSync(ctx, mirror, p)
+		finished := m.now()
+		p.update(func(s *models.PackageSyncStatus) {
+			s.FinishedAt = &finished
+			switch {
+			case err != nil && ctx.Err() != nil:
+				s.State, s.Message = StateCancelled, "The sync was stopped. The next one carries on from where it stopped."
+				err = ctx.Err()
+			case err != nil:
+				s.State, s.Message = StateFailed, err.Error()
+			default:
+				s.State, s.SuccessAt = StateOK, &finished
+				s.Message = "Nothing has changed upstream."
+				if result.Changed {
+					s.Message = fmt.Sprintf("Created snapshot %d.", result.Snapshot.ID)
+				}
+			}
+		})
+		return err
+	})
+	return result, err
+}
+
+func (m *Manager) supervise(mirror *models.PackageMirror, p *progress, report func(models.PackageSyncStatus), work func(*progress) error) error {
 	publish := func() {
 		status := p.snapshot()
 		if err := m.store.UpdatePackageMirrorSync(mirror.ID, status); err != nil {
-			log.Printf("Mirrors: Failed to save sync progress for %s: %v", name, err)
+			log.Printf("Mirrors: Failed to save progress for %s: %v", mirror.Name, err)
 		}
 		if report != nil {
 			report(status)
@@ -176,32 +207,14 @@ func (m *Manager) syncLocked(ctx context.Context, name string, report func(model
 			}
 		}
 	}()
-	result, err := m.runSync(ctx, mirror, p)
+	err := work(p)
 	close(done)
 	reporter.Wait()
-
-	finished := m.now()
-	p.update(func(s *models.PackageSyncStatus) {
-		s.FinishedAt = &finished
-		switch {
-		case err != nil && ctx.Err() != nil:
-			s.State, s.Message = StateCancelled, "The sync was stopped. The next one carries on from where it stopped."
-			err = ctx.Err()
-		case err != nil:
-			s.State, s.Message = StateFailed, err.Error()
-		default:
-			s.State, s.SuccessAt = StateOK, &finished
-			s.Message = "Nothing has changed upstream."
-			if result.Changed {
-				s.Message = fmt.Sprintf("Created snapshot %d.", result.Snapshot.ID)
-			}
-		}
-	})
 	publish()
-	return result, err
+	return err
 }
 
-func (m *Manager) latest(mirror *models.PackageMirror) (*models.PackageSnapshot, *Manifest, error) {
+func (m *Manager) latest(mirror *models.PackageMirror, store *blobStore) (*models.PackageSnapshot, *Manifest, error) {
 	snapshots, err := m.store.ListPackageSnapshots(mirror.ID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("list snapshots: %w", err)
@@ -209,7 +222,7 @@ func (m *Manager) latest(mirror *models.PackageMirror) (*models.PackageSnapshot,
 	if len(snapshots) == 0 {
 		return nil, nil, nil
 	}
-	manifest, err := m.files(mirror.Name).readManifest(snapshots[0].Digest)
+	manifest, err := store.readManifest(snapshots[0].Digest)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
 	}
@@ -245,14 +258,20 @@ func (m *Manager) planFrom(ctx context.Context, mirror *models.PackageMirror, st
 }
 
 func (m *Manager) runSync(ctx context.Context, mirror *models.PackageMirror, p *progress) (*SyncResult, error) {
-	store := m.files(mirror.Name)
+	store, err := m.claim(mirror.Location, mirror.Name)
+	if err != nil {
+		return nil, err
+	}
+	if err := m.discardLeftover(mirror); err != nil {
+		return nil, err
+	}
 	if err := store.clearTmp(); err != nil {
 		return nil, fmt.Errorf("clear unfinished downloads: %w", err)
 	}
 	if err := store.prepare(); err != nil {
 		return nil, err
 	}
-	latest, previous, err := m.latest(mirror)
+	latest, previous, err := m.latest(mirror, store)
 	if err != nil {
 		return nil, err
 	}
@@ -315,7 +334,7 @@ func (m *Manager) runSync(ctx context.Context, mirror *models.PackageMirror, p *
 	}
 	for _, c := range channels {
 		if c.Follow {
-			if err := m.move(mirror.Name, c, result.Snapshot.ID); err != nil {
+			if err := m.moveChannel(mirror.Name, c, result.Snapshot.ID); err != nil {
 				return nil, err
 			}
 		}
@@ -513,15 +532,26 @@ func (m *Manager) Preview(ctx context.Context, mirror *models.PackageMirror) (*P
 			return nil, err
 		}
 		defer unlock()
-		store = m.files(mirror.Name)
-		if _, previous, err = m.latest(mirror); err != nil {
+		saved, err := m.Get(mirror.Name)
+		if err != nil {
+			return nil, err
+		}
+		mirror.Location = saved.Location
+		if store, err = m.claim(mirror.Location, mirror.Name); err != nil {
+			return nil, err
+		}
+		if _, previous, err = m.latest(mirror, store); err != nil {
 			return nil, err
 		}
 	} else {
-		if err := os.MkdirAll(m.root, 0755); err != nil {
+		base, err := m.base(mirror.Location)
+		if err != nil {
+			return nil, err
+		}
+		if err := os.MkdirAll(base, 0755); err != nil {
 			return nil, fmt.Errorf("create mirrors directory: %w", err)
 		}
-		dir, err := os.MkdirTemp(m.root, ".preview-*")
+		dir, err := os.MkdirTemp(base, ".preview-*")
 		if err != nil {
 			return nil, fmt.Errorf("create temporary directory: %w", err)
 		}
@@ -536,7 +566,7 @@ func (m *Manager) Preview(ctx context.Context, mirror *models.PackageMirror) (*P
 	}
 	_, tasks, unknown := pendingTasks(store, planned, previous)
 	files, bytes := downloadSize(tasks)
-	free, err := freeSpace(m.root)
+	free, err := freeSpace(store.root)
 	if err != nil {
 		return nil, err
 	}
