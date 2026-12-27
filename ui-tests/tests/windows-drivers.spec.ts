@@ -21,7 +21,7 @@ async function windowsImage(page: Page): Promise<string> {
   expect((await saved).ok()).toBeTruthy();
   await page.locator('#image-properties-modal').getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.locator('#images-table tr[onclick]').getByText(filename, { exact: true }).click();
-  await page.getByRole('button', { name: 'Drivers', exact: true }).click();
+  await page.getByRole('tab', { name: 'Drivers', exact: true }).click();
   await expect(page.locator('#image-drivers-status')).toHaveText('No driver changes');
   return filename;
 }
@@ -49,7 +49,7 @@ test('Windows driver packs upload, persist and require applying removals', async
   await page.reload();
   await openTab(page, 'images');
   await page.locator('#images-table tr[onclick]').getByText(filename, { exact: true }).click();
-  await page.getByRole('button', { name: 'Drivers', exact: true }).click();
+  await page.getByRole('tab', { name: 'Drivers', exact: true }).click();
   await expect(page.locator('#image-drivers-status')).toHaveText('Pending changes');
   await page.getByRole('button', { name: `Remove ${name}`, exact: true }).click();
   await expect(page.locator('#image-drivers-list')).toContainText('No driver packs uploaded.');
@@ -71,15 +71,15 @@ test('driver build progress and errors remain visible without another upload', a
     status = 'applying';
     await route.fulfill({ status: 202, json: { success: true, data: { status } } });
   });
-  await page.getByRole('button', { name: 'Properties', exact: true }).click();
-  await page.getByRole('button', { name: 'Drivers', exact: true }).click();
+  await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+  await page.getByRole('tab', { name: 'Drivers', exact: true }).click();
   await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
   await expect(page.locator('#image-drivers-status')).toContainText('Applying');
   await expect(page.getByRole('button', { name: 'Upload packs', exact: true })).toBeDisabled();
   await expect(page.locator('#image-drivers-status')).toHaveText('Applied');
   status = 'failed';
-  await page.getByRole('button', { name: 'Properties', exact: true }).click();
-  await page.getByRole('button', { name: 'Drivers', exact: true }).click();
+  await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+  await page.getByRole('tab', { name: 'Drivers', exact: true }).click();
   await expect(page.locator('#image-drivers-error')).toContainText('original backup missing');
   await expect(page.getByRole('button', { name: 'Apply changes', exact: true })).toBeEnabled();
   await page.locator('#image-props-delete-btn').click();
@@ -92,7 +92,7 @@ test('read-only users can inspect driver packs without changing them', async ({ 
   await loginAsViewer(page);
   await openTab(page, 'images');
   await page.locator('#images-table tr[onclick]').getByText(filename, { exact: true }).click();
-  await page.getByRole('button', { name: 'Drivers', exact: true }).click();
+  await page.getByRole('tab', { name: 'Drivers', exact: true }).click();
   await expect(page.locator('#image-drivers-status')).toHaveText('No driver changes');
   await expect(page.getByRole('button', { name: 'Upload packs', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Apply changes', exact: true })).toBeHidden();

@@ -127,10 +127,13 @@ function recoverFocus() {
 }
 
 function headingFor(el) {
-    const scope = el.closest('details, .modal-content, .card, .tab-content') || document.body;
-    const headings = [...scope.querySelectorAll('h2, h3, h4, summary')].filter(heading =>
-        isShown(heading) && heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-    return headings.length ? headings[headings.length - 1].textContent.trim().replace(/\s+/g, ' ') : '';
+    let scope = el;
+    while ((scope = scope.parentElement && scope.parentElement.closest('details, [role="tabpanel"], .modal-content, .card, .tab-content'))) {
+        const headings = [...scope.querySelectorAll('h2, h3, h4, summary')].filter(heading =>
+            heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (headings.length) return headings[headings.length - 1].textContent.trim().replace(/\s+/g, ' ');
+    }
+    return '';
 }
 
 const scrollRegionObserver = new ResizeObserver(entries => entries.forEach(({ target }) => updateScrollRegion(target)));

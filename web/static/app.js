@@ -4496,7 +4496,7 @@ async function loadBootloaders() {
 
             // File list
             if (files.length > 0) {
-                html += `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px;">`;
+                html += `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px;">`;
                 for (const file of files) {
                     html += `<div style="background: var(--bg-secondary); padding: 10px 14px; border-radius: var(--radius-sm); display: flex; justify-content: space-between; align-items: center; font-size: 14px;">`;
                     html += `<span>${escapeHtml(file.name)}</span>`;
