@@ -1,6 +1,7 @@
 package mirror
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -17,6 +18,7 @@ const (
 )
 
 type route struct {
+	store   *blobStore
 	digest  string
 	moved   time.Time
 	expires time.Time
@@ -94,6 +96,10 @@ func (c *routeCache) find(name, channel string) (route, error) {
 	if err != nil {
 		return route{}, err
 	}
+	store, err := m.openAt(mirror.Location, name)
+	if err != nil {
+		return route{}, err
+	}
 	moved := snapshot.CreatedAt
 	if !strings.HasPrefix(channel, snapshotPrefix) {
 		current, err := m.channel(name, channel)
@@ -104,10 +110,10 @@ func (c *routeCache) find(name, channel string) (route, error) {
 			moved = *current.MovedAt
 		}
 	}
-	return route{digest: snapshot.Digest, moved: moved}, nil
+	return route{store: store, digest: snapshot.Digest, moved: moved}, nil
 }
 
-func (c *routeCache) load(name, digest string) (*Manifest, error) {
+func (c *routeCache) load(store *blobStore, digest string) (*Manifest, error) {
 	if manifest := c.cached(digest); manifest != nil {
 		return manifest, nil
 	}
@@ -116,7 +122,7 @@ func (c *routeCache) load(name, digest string) (*Manifest, error) {
 	if manifest := c.cached(digest); manifest != nil {
 		return manifest, nil
 	}
-	manifest, err := c.manager.files(name).readManifest(digest)
+	manifest, err := store.readManifest(digest)
 	if err != nil {
 		return nil, err
 	}
@@ -160,11 +166,16 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	name, channel, file := parts[0], parts[1], parts[2]
 	found, err := m.routes.lookup(name, channel)
+	if errors.Is(err, ErrUnavailable) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "The storage of this mirror is not available", http.StatusServiceUnavailable)
+		return
+	}
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	manifest, err := m.routes.load(name, found.digest)
+	manifest, err := m.routes.load(found.store, found.digest)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -174,7 +185,7 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	blob, err := os.Open(m.files(name).blobPath(entry.SHA256))
+	blob, err := os.Open(found.store.blobPath(entry.SHA256))
 	if err != nil {
 		http.NotFound(w, r)
 		return

@@ -34,3 +34,18 @@ func Join(root, rel string) (string, bool) {
 	}
 	return filepath.Join(root, clean), true
 }
+
+func Contains(parent, child string) bool {
+	rel, err := filepath.Rel(absolute(parent), absolute(child))
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+}
+
+func absolute(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		return abs
+	}
+	return filepath.Clean(path)
+}

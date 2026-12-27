@@ -132,3 +132,42 @@ func TestDeletingAPackageSnapshotClearsTheRollbackTarget(t *testing.T) {
 		t.Errorf("snapshots left: %+v", snapshots)
 	}
 }
+
+func TestPackageLocations(t *testing.T) {
+	store := newTestStore(t)
+	location := &models.PackageLocation{Name: "disk", Path: "/mnt/disk", Token: "secret"}
+	if err := store.SavePackageLocation(location); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SavePackageLocation(&models.PackageLocation{Name: "disk", Path: "/mnt/other", Token: "x"}); err == nil {
+		t.Error("a second location with the same name was accepted")
+	}
+	location.Path = "/mnt/new"
+	if err := store.SavePackageLocation(location); err != nil {
+		t.Fatal(err)
+	}
+	locations, err := store.ListPackageLocations()
+	if err != nil || len(locations) != 1 || locations[0].Path != "/mnt/new" || locations[0].Token != "secret" {
+		t.Fatalf("locations = %+v, %v", locations, err)
+	}
+
+	mirror := addPackageMirror(t, store, "own")
+	if got, _ := store.GetPackageMirror("own"); got.Location != "default" {
+		t.Errorf("a new mirror is stored in %q", got.Location)
+	}
+	if err := store.SetPackageMirrorLocation(mirror.ID, "disk", "default"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdatePackageMirror(mirror); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.GetPackageMirror("own"); got.Location != "disk" || got.Leftover != "default" {
+		t.Errorf("stored in %q, leftover %q", got.Location, got.Leftover)
+	}
+	if err := store.DeletePackageLocation(location.ID); err != nil {
+		t.Fatal(err)
+	}
+	if locations, _ := store.ListPackageLocations(); len(locations) != 0 {
+		t.Error("the location is still there")
+	}
+}

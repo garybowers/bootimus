@@ -3,7 +3,8 @@ package cmd
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
+
+	"bootimus/internal/pathsafe"
 
 	"github.com/spf13/viper"
 )
@@ -49,19 +50,8 @@ func validateMirrorsDir(data, iso, bootloaders, mirrors string) error {
 	return nil
 }
 
-func absClean(path string) string {
-	if abs, err := filepath.Abs(path); err == nil {
-		return abs
-	}
-	return filepath.Clean(path)
-}
-
 func dirContains(parent, child string) bool {
-	rel, err := filepath.Rel(absClean(parent), absClean(child))
-	if err != nil {
-		return false
-	}
-	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+	return pathsafe.Contains(parent, child)
 }
 
 func validateDirLayout(data, iso, bootloaders string) error {

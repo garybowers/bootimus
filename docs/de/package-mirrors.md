@@ -118,6 +118,7 @@ Schlägt eine Prüfung fehl, schlägt die Synchronisierung fehl, und jeder Kanal
 
 | Einstellung | CLI-Flag | Standard | Bedeutung |
 |-------------|----------|----------|-----------|
+| Storage location | `--location` | `default` | Wo die Dateien liegen, siehe [Speicherorte](#speicherorte). Später mit **Move** oder `bootimus mirror move` änderbar |
 | Automatic sync | `--schedule` | Aus | Cron-Zeitplan, z. B. `0 3 * * 1`; leer heißt nur manuell |
 | Snapshots to keep | `--keep` | 4 | Ältere Snapshots werden nach einer Synchronisierung gelöscht, außer ein Kanal verwendet sie; `0` behält alle |
 | Disk space to leave free | `--min-free` | 20 GB | Eine Synchronisierung, die diesen Platz brauchen würde, startet nicht |
@@ -128,7 +129,32 @@ Schlägt eine Prüfung fehl, schlägt die Synchronisierung fehl, und jeder Kanal
 
 Ändern kannst du sie mit **Edit** oder `bootimus mirror set <name>`.
 
-Spiegel liegen in `mirrors/` im Datenverzeichnis. Sie können groß werden; `--mirrors-dir` legt sie auf [eine andere Platte](deployment.md#getrennte-verzeichnisse-für-isos-und-bootloader). Backups enthalten die Einstellungen, aber nicht die heruntergeladenen Pakete.
+## Speicherorte
+
+Spiegel liegen in `mirrors/` im Datenverzeichnis, sofern du keinen anderen Ort wählst. Sie können groß werden, deshalb kann jeder auf einer eigenen Platte oder in einem eigenen Ordner liegen.
+
+Klicke auf der Seite Package Mirrors unter **Storage** auf **Add Storage Location** und wähle den Speicherort dann beim Hinzufügen eines Spiegels aus. Zu jedem Speicherort wird der freie Platz angezeigt. Auf der Kommandozeile:
+
+```bash
+bootimus mirror location add big-disk /mnt/big/mirrors
+bootimus mirror location list
+bootimus mirror add debian --preset debian-13 --location big-disk
+```
+
+- Bootimus legt den Ordner an, wenn der übergeordnete existiert. Er darf sich nicht mit dem Daten-, ISO- oder Bootloader-Verzeichnis oder einem anderen Speicherort überschneiden.
+- Binde die Platte bei Docker zuerst in den Container ein, zum Beispiel mit `-v /mnt/big:/big`, und verwende den Pfad innerhalb des Containers.
+- `--mirrors-dir` legt den Standard-Speicherort selbst auf [eine andere Platte](deployment.md#getrennte-verzeichnisse-für-isos-und-bootloader).
+- Backups enthalten die Einstellungen, aber nicht die heruntergeladenen Pakete.
+
+### Einen Spiegel verschieben
+
+Klicke bei einem Spiegel auf **Move** oder führe `bootimus mirror move debian big-disk` aus. Rechner können währenddessen weiter installieren. Beim Kopieren auf eine andere Platte wird die Prüfsumme jedes Pakets geprüft, und die alte Kopie wird erst gelöscht, wenn die neue vollständig ist. Nach einem abgebrochenen Verschieben bleibt der Spiegel, wo er war.
+
+### Wenn eine Platte fehlt
+
+Bootimus legt kleine Markierungsdateien in einem Speicherort ab. Fehlen sie, etwa weil die Platte nicht eingehängt ist, brechen Synchronisierungen mit einem Fehler ab, statt die darunterliegende Platte zu füllen, und Rechner erhalten einen Fehler, bis die Platte wieder da ist.
+
+Ist die Platte jetzt woanders eingehängt, ändere den Speicherort mit **Edit** oder `bootimus mirror location set big-disk /neuer/pfad`. Ist sie verloren, richte den Speicherort mit `--take-over` auf einen leeren Ordner und synchronisiere erneut. Dabei entstehen neue Snapshots, und Kanäle, die ihnen nicht folgen, müssen neu freigegeben werden.
 
 ## Adressen
 

@@ -118,6 +118,7 @@ If a check fails, the sync fails and every channel stays on its current snapshot
 
 | Setting | CLI flag | Default | Meaning |
 |---------|----------|---------|---------|
+| Storage location | `--location` | `default` | Where the files are kept; see [Storage](#storage). Change it later with **Move** or `bootimus mirror move` |
 | Automatic sync | `--schedule` | Off | Cron schedule, such as `0 3 * * 1`; empty means manual only |
 | Snapshots to keep | `--keep` | 4 | Older snapshots are deleted after a sync, except those a channel uses; `0` keeps them all |
 | Disk space to leave free | `--min-free` | 20 GB | A sync that would use this space does not start |
@@ -128,7 +129,32 @@ If a check fails, the sync fails and every channel stays on its current snapshot
 
 Change them with **Edit** or `bootimus mirror set <name>`.
 
-Mirrors are stored in `mirrors/` in the data directory. They can be large; `--mirrors-dir` puts them on [another disk](deployment.md#separate-iso-and-bootloader-directories). Backups include the settings but not the downloaded packages.
+## Storage
+
+Mirrors are stored in `mirrors/` in the data directory unless you choose another place. They can be large, so each one can live on its own disk or in its own folder.
+
+Under **Storage** on the Package Mirrors page, click **Add Storage Location**, then choose it when you add a mirror. Each location shows its free space. On the command line:
+
+```bash
+bootimus mirror location add big-disk /mnt/big/mirrors
+bootimus mirror location list
+bootimus mirror add debian --preset debian-13 --location big-disk
+```
+
+- Bootimus creates the folder if the one above it exists. It must not overlap the data, ISO or bootloader directories, or another storage location.
+- In Docker, mount the disk into the container first, for example `-v /mnt/big:/big`, and use the path inside the container.
+- `--mirrors-dir` moves the default location itself to [another disk](deployment.md#separate-iso-and-bootloader-directories).
+- Backups include the settings but not the downloaded packages.
+
+### Moving a Mirror
+
+Click **Move** on a mirror, or run `bootimus mirror move debian big-disk`. Machines can keep installing during the move. When files are copied to another disk, the checksum of every package is checked, and the old copy is only deleted once the new one is complete. A stopped move leaves the mirror where it was.
+
+### When a Disk Is Missing
+
+Bootimus leaves small marker files in a storage location. If they are not there, for example because the disk is not mounted, syncs stop with an error instead of filling the disk underneath, and machines get an error until the disk is back.
+
+If the disk is now mounted somewhere else, **Edit** the location or run `bootimus mirror location set big-disk /new/path`. If it is lost, point the location at an empty folder with `--take-over` and sync again. New snapshots are created, and channels that do not follow them have to be promoted again.
 
 ## Addresses
 

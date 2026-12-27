@@ -118,6 +118,7 @@ Si falla una comprobación, falla la sincronización y cada canal sigue en su in
 
 | Ajuste | Opción de CLI | Por defecto | Significado |
 |--------|---------------|-------------|-------------|
+| Storage location | `--location` | `default` | Dónde se guardan los archivos; consulta [Almacenamiento](#almacenamiento). Se cambia después con **Move** o `bootimus mirror move` |
 | Automatic sync | `--schedule` | Desactivada | Programación cron, como `0 3 * * 1`; vacía significa solo manual |
 | Snapshots to keep | `--keep` | 4 | Las instantáneas antiguas se eliminan tras una sincronización, salvo las que usa un canal; `0` las conserva todas |
 | Disk space to leave free | `--min-free` | 20 GB | Una sincronización que usaría este espacio no empieza |
@@ -128,7 +129,32 @@ Si falla una comprobación, falla la sincronización y cada canal sigue en su in
 
 Cámbialos con **Edit** o `bootimus mirror set <name>`.
 
-Las réplicas se guardan en `mirrors/` en el directorio de datos. Pueden ser grandes; `--mirrors-dir` las coloca en [otro disco](deployment.md#directorios-separados-para-isos-y-bootloaders). Las copias de seguridad incluyen los ajustes, pero no los paquetes descargados.
+## Almacenamiento
+
+Las réplicas se guardan en `mirrors/` en el directorio de datos si no eliges otro sitio. Pueden ser grandes, así que cada una puede estar en su propio disco o carpeta.
+
+En **Storage**, en la página Package Mirrors, haz clic en **Add Storage Location** y elige la ubicación al añadir una réplica. Cada ubicación muestra su espacio libre. En la línea de comandos:
+
+```bash
+bootimus mirror location add big-disk /mnt/big/mirrors
+bootimus mirror location list
+bootimus mirror add debian --preset debian-13 --location big-disk
+```
+
+- Bootimus crea la carpeta si existe la que la contiene. No puede solaparse con los directorios de datos, de ISO o de bootloaders, ni con otra ubicación.
+- En Docker, monta primero el disco en el contenedor, por ejemplo con `-v /mnt/big:/big`, y usa la ruta dentro del contenedor.
+- `--mirrors-dir` coloca la propia ubicación predeterminada en [otro disco](deployment.md#directorios-separados-para-isos-y-bootloaders).
+- Las copias de seguridad incluyen los ajustes, pero no los paquetes descargados.
+
+### Mover una réplica
+
+Haz clic en **Move** en una réplica o ejecuta `bootimus mirror move debian big-disk`. Los equipos pueden seguir instalando durante el traslado. Al copiar a otro disco se comprueba la suma de verificación de cada paquete, y la copia anterior solo se borra cuando la nueva está completa. Si detienes el traslado, la réplica se queda donde estaba.
+
+### Cuando falta un disco
+
+Bootimus deja pequeños archivos de marca en cada ubicación. Si no están, por ejemplo porque el disco no está montado, las sincronizaciones se detienen con un error en vez de llenar el disco que hay debajo, y los equipos reciben un error hasta que el disco vuelve.
+
+Si el disco está montado ahora en otro sitio, cambia la ubicación con **Edit** o con `bootimus mirror location set big-disk /nueva/ruta`. Si se ha perdido, apunta la ubicación a una carpeta vacía con `--take-over` y vuelve a sincronizar. Se crean instantáneas nuevas, y hay que volver a promover los canales que no las siguen.
 
 ## Direcciones
 

@@ -29,7 +29,10 @@ func (m *Manager) Compare(name, from, to string) (*Changes, error) {
 	if err != nil {
 		return nil, err
 	}
-	store := m.files(name)
+	store, err := m.open(name)
+	if err != nil {
+		return nil, err
+	}
 	oldManifest, err := store.readManifest(old.Digest)
 	if err != nil {
 		return nil, err
