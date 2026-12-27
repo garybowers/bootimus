@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createClientViaUI, expect, loginAsAdmin, loginAsViewer, openTab, randomMAC, test, uniqueSuffix } from './helpers';
-import { adminTabs, api, settle, uploadImage } from './accessibility-helpers';
+import { adminTabs, api, scan, setTheme, settle, themes, uploadImage } from './accessibility-helpers';
 
 async function addClient(page: Page, extra: Record<string, unknown> = {}) {
   const mac = randomMAC();
@@ -232,6 +232,11 @@ test('the serial console keeps Tab and Escape and has a way out', async ({ page 
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Control+Shift+Enter');
   await expect(dialog.getByRole('button', { name: 'Disconnect' })).toBeFocused();
+  for (const theme of themes) {
+    await setTheme(page, theme);
+    await settle(page);
+    expect(await scan(page), theme).toEqual([]);
+  }
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect.poll(() => closed).toBe(true);
