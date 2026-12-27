@@ -12,6 +12,8 @@ import (
 	"github.com/spf13/viper"
 )
 
+const sponsorURL = "https://github.com/sponsors/garybowers"
+
 var cfgFile string
 
 var rootCmd = &cobra.Command{
@@ -21,7 +23,9 @@ var rootCmd = &cobra.Command{
 - TFTP server for PXE boot
 - HTTP server for iPXE and ISO serving
 - Database-backed MAC address and image access control (SQLite or PostgreSQL)
-- Auto-generated boot menus based on client permissions`,
+- Auto-generated boot menus based on client permissions
+
+Support Bootimus: ` + sponsorURL,
 }
 
 func Execute() {
@@ -85,6 +89,7 @@ func init() {
 	rootCmd.PersistentFlags().Bool("oidc-skip-verify", false, "Skip TLS certificate verification when talking to the OIDC provider")
 
 	rootCmd.PersistentFlags().Bool("disable-remote-profiles", false, "Disable remote distro profile updates")
+	rootCmd.PersistentFlags().Bool("disable-sponsors", false, "Do not print the sponsor link at startup")
 
 	rootCmd.PersistentFlags().Bool("proxy-dhcp", false, "Enable in-process proxyDHCP server (answers PXE requests without handing out IPs; requires root or CAP_NET_BIND_SERVICE)")
 	rootCmd.PersistentFlags().String("proxy-dhcp-bootfile-bios", proxydhcp.DefaultBootfileBIOS, "Bootfile advertised to legacy BIOS PXE clients (default follows the active bootloader set's manifest)")
@@ -159,6 +164,7 @@ func init() {
 	viper.BindPFlag("oidc.skip_verify", rootCmd.PersistentFlags().Lookup("oidc-skip-verify"))
 
 	viper.BindPFlag("disable_remote_profiles", rootCmd.PersistentFlags().Lookup("disable-remote-profiles"))
+	viper.BindPFlag("disable_sponsors", rootCmd.PersistentFlags().Lookup("disable-sponsors"))
 
 	viper.BindPFlag("proxy_dhcp.enabled", rootCmd.PersistentFlags().Lookup("proxy-dhcp"))
 	viper.BindPFlag("proxy_dhcp.bootfile_bios", rootCmd.PersistentFlags().Lookup("proxy-dhcp-bootfile-bios"))

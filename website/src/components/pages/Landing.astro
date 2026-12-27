@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import Nav from '../Nav.astro';
 import Footer from '../Footer.astro';
 import Terminal from '../Terminal.astro';
+import Sponsors from '../Sponsors.astro';
 import { useTranslations, getLocaleFromUrl } from '../../i18n';
 
 const lang = getLocaleFromUrl(Astro.url);
@@ -228,6 +229,8 @@ data/bootloaders
       </div>
     </div>
   </section>
+
+  <Sponsors />
 
   <Footer />
 </Base>

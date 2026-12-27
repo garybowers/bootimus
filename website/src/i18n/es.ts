@@ -189,6 +189,11 @@ const es = {
     termTitle: 'sets de bootloader — file fallthrough',
   },
 
+  sponsors: {
+    title: 'Patrocinadores',
+    sub: 'Gracias a quienes apoyan bootimus.',
+  },
+
   cta: {
     title: '¿Harto de hacer de niñera de tftpd?',
     sub: 'Docker o bare metal. Elige tu veneno.',

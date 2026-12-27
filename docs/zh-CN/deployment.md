@@ -586,6 +586,16 @@ export BOOTIMUS_DB_SSLMODE=disable
 ./bootimus serve
 ```
 
+### 隐藏赞助链接
+
+`bootimus serve` 启动时会输出项目赞助页面的链接。如需隐藏:
+
+```bash
+bootimus serve --disable-sponsors
+# or in bootimus.yaml:  disable_sponsors: true
+# or via env:           BOOTIMUS_DISABLE_SPONSORS=true
+```
+
 ## 故障排查
 
 ### 端口 69 权限被拒

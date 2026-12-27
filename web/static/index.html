@@ -129,7 +129,7 @@
                 </div>
             </nav>
             <div style="padding: 12px 16px; border-top: 1px solid var(--border); flex-shrink: 0;">
-                <button onclick="showModal('about-modal')" style="background: none; border: none; color: var(--text-muted); font-size: 12px; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 6px;">
+                <button onclick="showAbout()" style="background: none; border: none; color: var(--text-muted); font-size: 12px; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 6px;">
                     🚀 Bootimus <span id="sidebar-version" style="color: var(--text-muted);">v...</span>
                 </button>
             </div>
@@ -2054,6 +2054,10 @@
                 <a href="https://github.com/sponsors/garybowers" target="_blank" style="color: var(--teal);">github.com/sponsors/garybowers</a></p>
                 <p style="margin-top: 12px;"><strong data-i18n="about.licence" style="color: var(--text-primary);">Licence</strong><br>
                 Apache License 2.0</p>
+                <div id="about-sponsors" hidden style="margin-top: 12px;">
+                    <strong data-i18n="about.sponsors" style="color: var(--text-primary);">Sponsors</strong>
+                    <div id="about-sponsors-list" class="sponsor-list"></div>
+                </div>
             </div>
             <button type="button" data-i18n="common.close" class="btn" onclick="closeModal('about-modal')" style="margin-top: 16px;">Close</button>
         </div>

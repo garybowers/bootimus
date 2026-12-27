@@ -586,6 +586,16 @@ export BOOTIMUS_DB_SSLMODE=disable
 ./bootimus serve
 ```
 
+### Ocultar el enlace de patrocinio
+
+`bootimus serve` muestra al arrancar un enlace a la página de patrocinio del proyecto. Para ocultarlo:
+
+```bash
+bootimus serve --disable-sponsors
+# or in bootimus.yaml:  disable_sponsors: true
+# or via env:           BOOTIMUS_DISABLE_SPONSORS=true
+```
+
 ## Solución de problemas
 
 ### Permission Denied en el puerto 69

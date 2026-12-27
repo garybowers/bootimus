@@ -586,6 +586,16 @@ export BOOTIMUS_DB_SSLMODE=disable
 ./bootimus serve
 ```
 
+### Скрытие ссылки для спонсоров
+
+При запуске `bootimus serve` выводит ссылку на страницу поддержки проекта. Чтобы скрыть её:
+
+```bash
+bootimus serve --disable-sponsors
+# or in bootimus.yaml:  disable_sponsors: true
+# or via env:           BOOTIMUS_DISABLE_SPONSORS=true
+```
+
 ## Диагностика
 
 ### Permission denied на порту 69
