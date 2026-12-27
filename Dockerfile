@@ -1,5 +1,5 @@
 # Stage 1: Build the binary
-FROM golang:1.27.1 AS builder
+FROM golang:1.27.5 AS builder
 
 WORKDIR /build
 
