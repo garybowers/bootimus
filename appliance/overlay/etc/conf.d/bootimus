@@ -37,3 +37,6 @@ BOOTIMUS_TFTP_PORT=69
 
 # Stop fetching distro profile and tool catalogue updates from GitHub.
 #BOOTIMUS_DISABLE_REMOTE_PROFILES=true
+
+# Hide the sponsor link on the console and in the startup log.
+#BOOTIMUS_DISABLE_SPONSORS=true

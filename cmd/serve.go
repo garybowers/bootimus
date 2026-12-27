@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -41,7 +42,7 @@ func init() {
 	serveCmd.Flags().BoolVar(&resetAdminPassword, "reset-admin-password", false, "Reset admin password to a new random value")
 }
 
-func printBanner() {
+func printBanner(w io.Writer, showSponsors bool) {
 	banner := `
    ____              __  _
   / __ )____  ____  / /_(_)___ ___  __  _______
@@ -49,16 +50,19 @@ func printBanner() {
 / /_/ / /_/ / /_/ / /_/ / / / / / / /_/ (__  )
 \____/\____/\____/\__/_/_/ /_/ /_/\__,_/____/
 `
-	fmt.Printf("%s%s%s", colorLightGreen, banner, colorReset)
-	fmt.Printf("%sVersion: %s%s\n", colorYellow, server.Version, colorReset)
-	fmt.Printf("%sPXE/HTTP Boot Server%s\n", colorLightGreen, colorReset)
-	fmt.Printf("Support Bootimus: %s\n\n", sponsorURL)
+	fmt.Fprintf(w, "%s%s%s", colorLightGreen, banner, colorReset)
+	fmt.Fprintf(w, "%sVersion: %s%s\n", colorYellow, server.Version, colorReset)
+	fmt.Fprintf(w, "%sPXE/HTTP Boot Server%s\n", colorLightGreen, colorReset)
+	if showSponsors {
+		fmt.Fprintf(w, "Support Bootimus: %s\n", sponsorURL)
+	}
+	fmt.Fprintln(w)
 }
 
 func runServe(cmd *cobra.Command, args []string) {
 	server.InitGlobalLogger()
 
-	printBanner()
+	printBanner(os.Stdout, !viper.GetBool("disable_sponsors"))
 
 	dataDir := viper.GetString("data_dir")
 
