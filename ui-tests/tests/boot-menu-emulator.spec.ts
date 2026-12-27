@@ -95,7 +95,7 @@ test('the emulator runs the real menu with the keyboard and mouse and changes no
   await expect(emulator.locator('.emulator-notes')).toContainText('nothing is logged');
   expect(await state()).toEqual(pending);
   await outcome.getByRole('button', { name: 'Carry on as if it failed' }).click();
-  await expect(outcome).toContainText('The script stopped with an error');
+  await expect(option(emulator, `Plain ${data.suffix}`)).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
 
   await api(page, 'POST', 'clients/next-boot', { mac_address: data.mac, image_filename: '' });
   const before = await state();
@@ -123,6 +123,8 @@ test('the emulator runs the real menu with the keyboard and mouse and changes no
   await expect(option(emulator, `Grouped ${data.suffix}`)).toBeVisible();
   await expect(option(emulator, `Plain ${data.suffix}`)).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(option(emulator, `Plain ${data.suffix}`)).toBeVisible();
+  await option(emulator, new RegExp(`Rescue ${data.suffix}`)).click();
   await expect(option(emulator, `Grouped ${data.suffix}`)).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await expect(option(emulator, 'Back to Main Menu')).toHaveAttribute('aria-selected', 'true');

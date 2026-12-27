@@ -72,7 +72,7 @@ var APISections = []APISection{
 		{Method: "POST", Path: "/api/me/totp/disable", Summary: "Turn off two-factor authentication for the signed-in user.", Body: "{password}", ReadOnly: true},
 	}},
 	{Tag: "Server", Description: "Server information and statistics.", Endpoints: []APIEndpoint{
-		{Method: "GET", Path: "/api/server-info", Summary: "Version, uptime, paths and network information.", ReadOnly: true},
+		{Method: "GET", Path: "/api/server-info", Summary: "Version, build, database type, uptime, paths and network information.", ReadOnly: true},
 		{Method: "GET", Path: "/api/stats", Summary: "Counts of clients, images and boots.", ReadOnly: true},
 		{Method: "GET", Path: "/api/active-sessions", Summary: "Currently active boot sessions.", ReadOnly: true},
 		{Method: "GET", Path: "/metrics", Summary: "Prometheus metrics.", Public: true},

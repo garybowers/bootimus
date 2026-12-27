@@ -420,7 +420,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/clients/menu-preview
 ```
 
-Данные ответа содержат `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` или `install`), `script` и `script_url` (адрес, с которого клиент загрузил бы его). Необязательный параметр `draft` принимает JSON-объект с несохранёнными настройками Boot Menu (`title`, `menu_timeout`, `default_menu_item`, `locked_menu_local_boot`, `locked_menu_timeout`). Пользователи только для чтения могут вызывать этот эндпоинт.
+Данные ответа содержат `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` или `install`), `script` и `script_url` (адрес, с которого клиент загрузил бы его). Необязательный параметр `draft` принимает JSON-объект с несохранёнными настройками Boot Menu (`title`, `menu_timeout`, `default_menu_item`, `locked_menu_local_boot`, `locked_menu_timeout`). Пользователи только для чтения могут вызывать этот эндпоинт. Пароли SAN-целей для них замаскированы.
 
 ## Загрузка с iSCSI или AoE
 
