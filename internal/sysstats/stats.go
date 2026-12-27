@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"bootimus/internal/patience"
+
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
 	"github.com/shirou/gopsutil/v3/host"
@@ -99,7 +101,7 @@ func GetStats(paths []string) (*Stats, error) {
 }
 
 func getDiskStats(path string) (DiskStats, error) {
-	usage, err := disk.Usage(path)
+	usage, err := patience.Try("stats:"+path, patience.Limit, func() (*disk.UsageStat, error) { return disk.Usage(path) })
 	if err != nil {
 		return DiskStats{}, err
 	}
