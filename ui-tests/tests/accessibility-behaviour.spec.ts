@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test';
-import { createClientViaUI, expect, loginAsAdmin, loginAsViewer, openTab, randomMAC, test, uniqueSuffix } from './helpers';
-import { adminTabs, api, scan, setTheme, settle, themes, uploadImage } from './accessibility-helpers';
+import { createClientViaUI, expect, loginAsAdmin, loginAsViewer, openTab, randomMAC, test } from './helpers';
+import { adminTabs, api, removeTestData, scan, setTheme, settle, testSuffix, themes, uploadImage } from './accessibility-helpers';
+
+test.afterEach(({ request }) => removeTestData(request));
 
 async function addClient(page: Page, extra: Record<string, unknown> = {}) {
   const mac = randomMAC();
-  const name = `keys-${uniqueSuffix()}`;
+  const name = `keys-${testSuffix()}`;
   await api(page, 'POST', 'clients', { mac_address: mac, name, enabled: true });
   if (Object.keys(extra).length) await api(page, 'PUT', `clients?mac=${encodeURIComponent(mac)}`, extra);
   await page.evaluate(() => (window as any).loadClients());
@@ -120,7 +122,7 @@ test('refreshing a table keeps the focus', async ({ page }) => {
 
 test('tables can be sorted, grouped and filtered with the keyboard', async ({ page }) => {
   await loginAsAdmin(page);
-  const name = `sort-${uniqueSuffix()}`;
+  const name = `sort-${testSuffix()}`;
   await uploadImage(page, `${name}.iso`);
   await openTab(page, 'images');
   await page.evaluate(() => (window as any).loadImages());
@@ -275,7 +277,7 @@ test('automatic updates can be paused from the account menu', async ({ page }) =
 
 test('every page can be reached and fits on a 320 pixel wide screen', async ({ page }) => {
   await loginAsAdmin(page);
-  await createClientViaUI(page, randomMAC(), `narrow-${uniqueSuffix()}`);
+  await createClientViaUI(page, randomMAC(), `narrow-${testSuffix()}`);
   await page.setViewportSize({ width: 320, height: 256 });
   const toggle = page.getByRole('button', { name: 'Menu', exact: true });
   const nav = page.getByRole('navigation', { name: 'Main' });
