@@ -1,5 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
-import { expect, loginAsAdmin, loginAsViewer, openTab, randomMAC, test, uniqueSuffix } from './helpers';
+import { expect, loginAsAdmin, loginAsViewer, openTab, test } from './helpers';
 
 test.use({ ignoreHTTPSErrors: true, viewport: { width: 1600, height: 1000 } });
 
@@ -31,8 +32,8 @@ async function addImage(page: Page, filename: string, changes: Record<string, un
 }
 
 async function fixtures(page: Page) {
-  const suffix = uniqueSuffix();
-  const mac = randomMAC();
+  const suffix = randomBytes(6).toString('hex');
+  const mac = ['02', ...randomBytes(5).toString('hex').match(/../g)!].join(':');
   const group = await api(page, 'POST', 'groups', { name: `Rescue ${suffix}`, enabled: true });
   const files = { plain: `plain-${suffix}.iso`, grouped: `grouped-${suffix}.iso`, hostile: `hostile-${suffix}.iso` };
   await addImage(page, files.plain, { name: `Plain ${suffix}` });

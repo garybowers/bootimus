@@ -51,7 +51,6 @@ func (server *Server) lockedMenuImages(mac string) (string, string, error) {
 
 func (server *Server) handleBootMenuImage(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
-	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	if request.Method != http.MethodGet {
 		writer.Header().Set("Allow", http.MethodGet)
 		http.Error(writer, "Method not allowed", http.StatusMethodNotAllowed)
@@ -61,6 +60,8 @@ func (server *Server) handleBootMenuImage(writer http.ResponseWriter, request *h
 }
 
 func (server *Server) answerBootMenuImage(writer http.ResponseWriter, fields url.Values, caller bootCaller) {
+	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	writer.Header().Set("X-Content-Type-Options", "nosniff")
 	mac, valid := bootMAC(fields.Get("mac"))
 	identifier, err := strconv.ParseUint(fields.Get("image"), 10, 32)
 	if !valid || err != nil || identifier == 0 {
@@ -88,6 +89,8 @@ func (server *Server) answerBootMenuImage(writer http.ResponseWriter, fields url
 }
 
 func (server *Server) serveBootMenuImage(writer http.ResponseWriter, mac string, image *models.Image, access bootMenuAccess, commit bool) {
+	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	writer.Header().Set("X-Content-Type-Options", "nosniff")
 	if client, err := server.config.Storage.GetClient(mac); commit && err == nil && client.NextBootImage == image.Filename {
 		if err := server.config.Storage.ClearNextBootImage(mac); err != nil {
 			http.Error(writer, "Unable to confirm next boot", http.StatusServiceUnavailable)

@@ -405,3 +405,40 @@ func TestEmulatorLockedMenuDraft(test *testing.T) {
 		test.Errorf("unlocked menu ignores the draft: %+v", reply)
 	}
 }
+
+func TestBootAnswersArePlainText(test *testing.T) {
+	env := newEmulatorEnv(test, true, storagetest.New(test))
+	exempt := &models.Image{Name: "Kiosk", Filename: "kiosk.iso", Enabled: true, Public: true, BootMenuExempt: true}
+	if err := env.store.CreateImage(exempt); err != nil {
+		test.Fatal(err)
+	}
+	caller := func() bootCaller { return bootCaller{address: "192.0.2.30", guard: &bootAuthentication{}} }
+	menu := url.Values{"action": {"menu"}, "mac": {bootTestMAC}, "password": {"menu&=%"}}
+	for name, answer := range map[string]func(http.ResponseWriter){
+		"menu": func(w http.ResponseWriter) { env.server.answerBootAuthentication(w, menu, caller()) },
+		"refused": func(w http.ResponseWriter) {
+			env.server.answerBootAuthentication(w, url.Values{"mac": {"<b>"}}, caller())
+		},
+		"exempt image": func(w http.ResponseWriter) {
+			env.server.answerBootMenuImage(w, url.Values{"mac": {bootTestMAC}, "image": {strconvImage(exempt)}}, caller())
+		},
+		"refused image": func(w http.ResponseWriter) { env.server.answerBootMenuImage(w, url.Values{"mac": {"<b>"}}, caller()) },
+		"served image": func(w http.ResponseWriter) {
+			env.server.serveBootMenuImage(w, bootTestMAC, exempt, bootMenuAccess{imageID: exempt.ID}, false)
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			recorder := httptest.NewRecorder()
+			answer(recorder)
+			if got := recorder.Header().Get("Content-Type"); got != "text/plain; charset=utf-8" {
+				test.Errorf("Content-Type is %q", got)
+			}
+			if got := recorder.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+				test.Errorf("X-Content-Type-Options is %q", got)
+			}
+			if recorder.Body.Len() == 0 {
+				test.Error("no answer")
+			}
+		})
+	}
+}

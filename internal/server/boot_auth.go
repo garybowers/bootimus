@@ -338,6 +338,8 @@ func (server *Server) handleBootAuthentication(writer http.ResponseWriter, reque
 }
 
 func (server *Server) answerBootAuthentication(writer http.ResponseWriter, fields url.Values, caller bootCaller) {
+	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	writer.Header().Set("X-Content-Type-Options", "nosniff")
 	mac, valid := bootMAC(fields.Get("mac"))
 	if !valid {
 		http.Error(writer, "Invalid client address", http.StatusBadRequest)
@@ -351,7 +353,6 @@ func (server *Server) answerBootAuthentication(writer http.ResponseWriter, field
 	globalRequired := theme.BootPasswordRequired || theme.BootPasswordHash != ""
 	session := fields.Get("session")
 	globalAccepted := !globalRequired || caller.guard.accepts(session, mac, caller.address, theme.BootPasswordHash)
-	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	switch fields.Get("action") {
 	case "menu":
 		if globalRequired && theme.BootPasswordHash == "" {

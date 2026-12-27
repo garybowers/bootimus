@@ -245,11 +245,9 @@ func (s *Server) emulateBootRequest(request emulatedRequest, user string) emulat
 		return buffer.reply("boot-menu-image")
 	case address == s.bootEndpoint("/menu.ipxe"):
 		rendered := s.renderBootMenuWithAccess(normaliseMenuMAC(query.Get("mac")), "", false, bootMenuAccess{draft: request.Draft})
-		fmt.Fprint(buffer, rendered.Script)
-		return buffer.reply("menu")
+		return emulatedReply{Handled: true, Kind: "menu", Status: http.StatusOK, Script: rendered.Script}
 	case address == s.bootEndpoint("/boot-event"):
-		fmt.Fprint(buffer, "#!ipxe\n")
-		return buffer.reply("boot-event")
+		return emulatedReply{Handled: true, Kind: "boot-event", Status: http.StatusOK, Script: "#!ipxe\n"}
 	}
 	return emulatedReply{}
 }
