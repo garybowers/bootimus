@@ -201,6 +201,31 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/prof
 | `boot_params_with_squashfs` | No | Alternative boot params used when squashfs is detected |
 | `auto_install_type` | No | Auto-install format: `preseed`, `kickstart`, `autoinstall`, `autounattend`, `autoyast`, `agama`, `ignition`, `proxmox` (see [Auto-Install](auto-install.md#supported-formats)) |
 | `boot_method` | No | Override boot method (e.g., `wimboot` for Windows) |
+| `package_mirrors` | No | Presets offered when adding a [package mirror](package-mirrors.md); see [below](#package-mirror-presets) |
+
+### Package Mirror Presets
+
+A profile can also describe its distribution's package repositories. Each entry in `package_mirrors` is a preset for [Package Mirrors](package-mirrors.md):
+
+```json
+"package_mirrors": [
+  {
+    "id": "my-distro",
+    "name": "My Distro 5",
+    "size_hint": "about 40 GB",
+    "format": "apt",
+    "upstreams": ["https://packages.example.org/my-distro"],
+    "repositories": ["stable", "stable-updates"],
+    "components": ["main"],
+    "architectures": ["amd64"],
+    "verify_signatures": true,
+    "keyring": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n...",
+    "client_key": "/usr/share/keyrings/my-distro.gpg"
+  }
+]
+```
+
+The easiest way to get one is **Export Preset** on a mirror that already works. In the custom profile form, paste it into **Package Mirror Presets**. Saving a profile over the API without `package_mirrors` keeps the presets it has; an empty list removes them.
 
 ## Placeholders
 

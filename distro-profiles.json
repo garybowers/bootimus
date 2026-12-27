@@ -22,6 +22,38 @@
         {"label": "26.04 LTS Server (amd64)", "path": "/26.04/ubuntu-26.04-live-server-amd64.iso"},
         {"label": "24.04 LTS Desktop (amd64)", "path": "/24.04.4/ubuntu-24.04.4-desktop-amd64.iso"},
 	{"label": "24.04 LTS Server (amd64)", "path": "/24.04.4/ubuntu-24.04.4-live-server-amd64.iso"}
+      ],
+      "package_mirrors": [
+        {
+          "id": "ubuntu-26.04",
+          "name": "Ubuntu 26.04 LTS (resolute)",
+          "size_hint": "about 320 GB",
+          "notes": "Includes updates and security updates. ARM machines use http://ports.ubuntu.com/ubuntu-ports instead.",
+          "format": "apt",
+          "upstreams": ["https://archive.ubuntu.com/ubuntu"],
+          "repositories": ["resolute", "resolute-updates", "resolute-security"],
+          "components": ["main", "restricted", "universe", "multiverse"],
+          "architectures": ["amd64"],
+          "verify_signatures": true,
+          "key_urls": ["https://archive.ubuntu.com/ubuntu/project/ubuntu-archive-keyring.gpg"],
+          "trusted_keys": ["F6ECB3762474EDA9D21B7022871920D1991BC93C"],
+          "client_key": "/usr/share/keyrings/ubuntu-archive-keyring.gpg"
+        },
+        {
+          "id": "ubuntu-24.04",
+          "name": "Ubuntu 24.04 LTS (noble)",
+          "size_hint": "about 555 GB",
+          "notes": "Includes updates and security updates. ARM machines use http://ports.ubuntu.com/ubuntu-ports instead.",
+          "format": "apt",
+          "upstreams": ["https://archive.ubuntu.com/ubuntu"],
+          "repositories": ["noble", "noble-updates", "noble-security"],
+          "components": ["main", "restricted", "universe", "multiverse"],
+          "architectures": ["amd64"],
+          "verify_signatures": true,
+          "key_urls": ["https://archive.ubuntu.com/ubuntu/project/ubuntu-archive-keyring.gpg"],
+          "trusted_keys": ["F6ECB3762474EDA9D21B7022871920D1991BC93C"],
+          "client_key": "/usr/share/keyrings/ubuntu-archive-keyring.gpg"
+        }
       ]
     },
     {
@@ -136,6 +168,66 @@
       "releases": [
         {"label": "13 (Trixie) DVD-1 (amd64)", "path": "/iso-dvd/debian-13.5.0-amd64-DVD-1.iso"},
         {"label": "13 (Trixie) Netinst (amd64)", "path": "/iso-cd/debian-13.5.0-amd64-netinst.iso"}
+      ],
+      "package_mirrors": [
+        {
+          "id": "debian-13",
+          "name": "Debian 13 (trixie)",
+          "size_hint": "about 122 GB",
+          "format": "apt",
+          "upstreams": ["https://deb.debian.org/debian"],
+          "repositories": ["trixie", "trixie-updates"],
+          "components": ["main", "contrib", "non-free-firmware"],
+          "architectures": ["amd64"],
+          "verify_signatures": true,
+          "key_urls": ["https://ftp-master.debian.org/keys/archive-key-13.asc", "https://ftp-master.debian.org/keys/archive-key-12.asc"],
+          "trusted_keys": ["04B54C3CDCA79751B16BC6B5225629DF75B188BD", "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8"],
+          "client_key": "/usr/share/keyrings/debian-archive-keyring.gpg"
+        },
+        {
+          "id": "debian-13-security",
+          "name": "Debian 13 (trixie) security",
+          "size_hint": "about 18 GB",
+          "notes": "Security updates for this release. Keep it next to the main mirror so you can promote security fixes sooner than other updates.",
+          "format": "apt",
+          "upstreams": ["https://security.debian.org/debian-security"],
+          "repositories": ["trixie-security"],
+          "components": ["main", "contrib", "non-free-firmware"],
+          "architectures": ["amd64"],
+          "verify_signatures": true,
+          "key_urls": ["https://ftp-master.debian.org/keys/archive-key-13-security.asc", "https://ftp-master.debian.org/keys/archive-key-12-security.asc"],
+          "trusted_keys": ["5E04A1E3223A19A20706E20F9904613D4CCE68C6", "05AB90340C0C5E797F44A8C8254CF3B5AEC0A8F0"],
+          "client_key": "/usr/share/keyrings/debian-archive-keyring.gpg"
+        },
+        {
+          "id": "debian-12",
+          "name": "Debian 12 (bookworm)",
+          "size_hint": "about 97 GB",
+          "format": "apt",
+          "upstreams": ["https://deb.debian.org/debian"],
+          "repositories": ["bookworm", "bookworm-updates"],
+          "components": ["main", "contrib", "non-free-firmware"],
+          "architectures": ["amd64"],
+          "verify_signatures": true,
+          "key_urls": ["https://ftp-master.debian.org/keys/archive-key-13.asc", "https://ftp-master.debian.org/keys/archive-key-12.asc"],
+          "trusted_keys": ["04B54C3CDCA79751B16BC6B5225629DF75B188BD", "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8"],
+          "client_key": "/usr/share/keyrings/debian-archive-keyring.gpg"
+        },
+        {
+          "id": "debian-12-security",
+          "name": "Debian 12 (bookworm) security",
+          "size_hint": "about 19 GB",
+          "notes": "Security updates for this release. Keep it next to the main mirror so you can promote security fixes sooner than other updates.",
+          "format": "apt",
+          "upstreams": ["https://security.debian.org/debian-security"],
+          "repositories": ["bookworm-security"],
+          "components": ["main", "contrib", "non-free-firmware"],
+          "architectures": ["amd64"],
+          "verify_signatures": true,
+          "key_urls": ["https://ftp-master.debian.org/keys/archive-key-13-security.asc", "https://ftp-master.debian.org/keys/archive-key-12-security.asc"],
+          "trusted_keys": ["5E04A1E3223A19A20706E20F9904613D4CCE68C6", "05AB90340C0C5E797F44A8C8254CF3B5AEC0A8F0"],
+          "client_key": "/usr/share/keyrings/debian-archive-keyring.gpg"
+        }
       ]
     },
     {
@@ -168,6 +260,22 @@
       ],
       "releases": [
         {"label": "Latest (x86_64)", "path": "/archlinux-x86_64.iso"}
+      ],
+      "package_mirrors": [
+        {
+          "id": "arch",
+          "name": "Arch Linux",
+          "size_hint": "about 115 GB",
+          "notes": "Always keep the repositories in one mirror, because Arch does not support mixing old and new packages.",
+          "format": "pacman",
+          "upstreams": ["https://geo.mirror.pkgbuild.com", "https://fastly.mirror.pkgbuild.com"],
+          "repositories": ["core", "extra", "multilib"],
+          "architectures": ["x86_64"],
+          "layout": "{repo}/os/{arch}",
+          "verify_signatures": true,
+          "trusted_keys": ["2AC0A42EFB0B5CBC7A0402ED4DC95B6D7BE9892E", "3572FA2A1B067F22C58AF155F8B821B42A6FDCD7", "69E6471E3AE065297529832E6BA0F5A2037F4F41", "99B6618472A3B3B814185BAED7D3D823B88BDB9B", "D8AFDDA07A5B6EDFA7D8CCDAD6D055F927843F1C"],
+          "keyring_package": "archlinux-keyring"
+        }
       ]
     },
     {
@@ -261,6 +369,32 @@
       "releases": [
         {"label": "44 Workstation (x86_64)", "path": "/44/Workstation/x86_64/iso/Fedora-Workstation-Live-x86_64-44-1.7.iso"},
         {"label": "44 Server DVD (x86_64)", "path": "/44/Server/x86_64/iso/Fedora-Server-dvd-x86_64-44-1.7.iso"}
+      ],
+      "package_mirrors": [
+        {
+          "id": "fedora-44",
+          "name": "Fedora 44",
+          "size_hint": "about 188 GB",
+          "notes": "Fedora does not sign its package lists, so Bootimus relies on HTTPS and checksums. Machines still check each package's signature.",
+          "format": "rpm",
+          "upstreams": ["https://dl.fedoraproject.org/pub/fedora/linux", "https://mirrors.kernel.org/fedora"],
+          "repositories": ["releases/44/Everything/{arch}/os", "updates/44/Everything/{arch}"],
+          "architectures": ["x86_64"],
+          "verify_signatures": false,
+          "client_key": "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$releasever-$basearch"
+        },
+        {
+          "id": "fedora-43",
+          "name": "Fedora 43",
+          "size_hint": "about 193 GB",
+          "notes": "Fedora does not sign its package lists, so Bootimus relies on HTTPS and checksums. Machines still check each package's signature.",
+          "format": "rpm",
+          "upstreams": ["https://dl.fedoraproject.org/pub/fedora/linux", "https://mirrors.kernel.org/fedora"],
+          "repositories": ["releases/43/Everything/{arch}/os", "updates/43/Everything/{arch}"],
+          "architectures": ["x86_64"],
+          "verify_signatures": false,
+          "client_key": "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$releasever-$basearch"
+        }
       ]
     },
     {

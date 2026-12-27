@@ -72,6 +72,11 @@ func runServe(cmd *cobra.Command, args []string) {
 		log.Fatalf("Invalid directory configuration: %v", err)
 	}
 
+	mirrorsDir := resolveMirrorsDir()
+	if err := validateMirrorsDir(dataDir, isoDir, bootloadersDir, mirrorsDir); err != nil {
+		log.Fatalf("Invalid directory configuration: %v", err)
+	}
+
 	for _, dir := range []string{dataDir, isoDir, bootloadersDir} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			log.Fatalf("Failed to create directory %s: %v", dir, err)
@@ -81,6 +86,7 @@ func runServe(cmd *cobra.Command, args []string) {
 	log.Printf("Data directory structure initialised at: %s", dataDir)
 	log.Printf("  - ISOs: %s", isoDir)
 	log.Printf("  - Bootloaders: %s", bootloadersDir)
+	log.Printf("  - Package mirrors: %s", mirrorsDir)
 
 	serverAddr := viper.GetString("server_addr")
 	bindInterface := viper.GetString("bind_interface")
@@ -234,6 +240,7 @@ func runServe(cmd *cobra.Command, args []string) {
 		BootDir:          bootloadersDir,
 		DataDir:          dataDir,
 		ISODir:           isoDir,
+		MirrorsDir:       mirrorsDir,
 		ServerAddr:       serverAddr,
 		BindInterface:    bindInterface,
 		Storage:          store,

@@ -184,6 +184,31 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/prof
 | `boot_params_with_squashfs` | 否 | 检测到 squashfs 时使用的备选引导参数 |
 | `auto_install_type` | 否 | 无人值守安装格式:`preseed`、`kickstart`、`autoinstall`、`autounattend`、`autoyast`、`agama`、`ignition`、`proxmox`(见 [无人值守安装](auto-install.md#支持的格式)) |
 | `boot_method` | 否 | 覆盖引导方法(例如 Windows 用 `wimboot`) |
+| `package_mirrors` | 否 | 添加[软件包镜像](package-mirrors.md)时提供的预设;参见[下文](#软件包镜像预设) |
+
+### 软件包镜像预设
+
+Profile 还可以描述其发行版的软件源。`package_mirrors` 中的每一项都是[软件包镜像](package-mirrors.md)的一个预设:
+
+```json
+"package_mirrors": [
+  {
+    "id": "my-distro",
+    "name": "My Distro 5",
+    "size_hint": "about 40 GB",
+    "format": "apt",
+    "upstreams": ["https://packages.example.org/my-distro"],
+    "repositories": ["stable", "stable-updates"],
+    "components": ["main"],
+    "architectures": ["amd64"],
+    "verify_signatures": true,
+    "keyring": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n...",
+    "client_key": "/usr/share/keyrings/my-distro.gpg"
+  }
+]
+```
+
+最简单的方法是在已正常工作的镜像上使用 **Export Preset**。在自定义 Profile 表单中,将其粘贴到 **Package Mirror Presets**。通过 API 保存 Profile 时若不带 `package_mirrors`,会保留原有预设;空列表则会将其删除。
 
 ## 占位符
 

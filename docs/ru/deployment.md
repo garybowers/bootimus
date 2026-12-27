@@ -283,6 +283,7 @@ sudo journalctl -u bootimus -f
 |---------|------|----------------------|---------|
 | `iso_dir` | `--iso-dir` | `BOOTIMUS_ISO_DIR` | `<data_dir>/isos` |
 | `bootloaders_dir` | `--bootloaders-dir` | `BOOTIMUS_BOOTLOADERS_DIR` | `<data_dir>/bootloaders` |
+| `mirrors_dir` | `--mirrors-dir` | `BOOTIMUS_MIRRORS_DIR` | `<data_dir>/mirrors` |
 
 ```bash
 bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
@@ -293,6 +294,7 @@ bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
 - ISO-директория не должна совпадать с data-директорией или содержать её, а две директории не должны совпадать или находиться одна внутри другой. С такой раскладкой Bootimus откажется запускаться.
 - Бэкапы не включают ISO-директорию, где бы она ни находилась. Наборы загрузчиков всегда сохраняются в архиве как `bootloaders/` и восстанавливаются в настроенную директорию загрузчиков.
 - В Docker подключите дополнительный том и задайте переменную окружения, например `-v /mnt/images:/images -e BOOTIMUS_ISO_DIR=/images`.
+- `mirrors_dir` хранит [зеркала пакетов](package-mirrors.md), которые могут занимать сотни гигабайт. Действуют те же правила размещения, и в бэкапы эта директория не входит.
 
 ### Требования к дисковому пространству
 
@@ -548,6 +550,7 @@ admin_port: 8081
 data_dir: ./data          # Базовая data-директория
 iso_dir: ""                # ISO-образы и извлечённые загрузочные файлы (по умолчанию <data_dir>/isos)
 bootloaders_dir: ""        # Пользовательские наборы загрузчиков (по умолчанию <data_dir>/bootloaders)
+mirrors_dir: ""            # Зеркала пакетов (по умолчанию <data_dir>/mirrors)
 server_addr: ""           # Авто-определение, если не задано
 bind_interface: ""        # Привязывает все слушатели к одному сетевому интерфейсу, напр. eth0 (только Linux; все интерфейсы, если не задано)
 
@@ -573,6 +576,7 @@ export BOOTIMUS_ADMIN_TLS_ENABLED=true          # HTTPS admin interface, self-si
 export BOOTIMUS_DATA_DIR=/var/lib/bootimus/data
 export BOOTIMUS_ISO_DIR=/mnt/images
 export BOOTIMUS_BOOTLOADERS_DIR=/var/lib/bootimus/bootloaders
+export BOOTIMUS_MIRRORS_DIR=/var/lib/bootimus/mirrors
 export BOOTIMUS_SERVER_ADDR=192.168.1.100
 
 # Настройки базы (только для PostgreSQL)

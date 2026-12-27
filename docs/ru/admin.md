@@ -497,6 +497,27 @@ GET /api/stats
 
 Порядок работы описан в [руководстве по образам дисков](disk-imaging.md).
 
+#### Зеркала пакетов
+
+| Метод | Эндпоинт | Описание |
+|--------|----------|-------------|
+| `GET` | `/api/mirrors` | Список зеркал с каналами, состоянием синхронизации и занятым местом |
+| `POST` / `PUT` / `DELETE` | `/api/mirrors?name=<name>` | Добавить, изменить или удалить зеркало |
+| `GET` | `/api/mirrors/detail?name=<name>` | Одно зеркало с каналами, снимками и предупреждениями |
+| `GET` | `/api/mirrors/presets` | Шаблоны из профилей дистрибутивов |
+| `POST` | `/api/mirrors/plan?name=<name>` | Что загрузит синхронизация — для зеркала или несохранённых настроек |
+| `POST` | `/api/mirrors/sync?name=<name>` | Запустить синхронизацию в фоне |
+| `POST` | `/api/mirrors/sync/cancel?name=<name>` | Остановить текущую синхронизацию |
+| `GET` | `/api/mirrors/compare?name=<name>&from=<a>&to=<b>` | Пакеты, различающиеся в двух снимках |
+| `POST` | `/api/mirrors/promote?name=<name>`, `/rollback?name=<name>` | Перевести канал: `{channel, snapshot}` или вернуть на предыдущий снимок: `{channel}` |
+| `POST` / `DELETE` | `/api/mirrors/channels?name=<name>` | Добавить или изменить канал: `{channel, follow}` или удалить его (`&channel=`) |
+| `DELETE` | `/api/mirrors/snapshots?name=<name>&id=<id>` | Удалить снимок, который не использует ни один канал |
+| `POST` | `/api/mirrors/prune?name=<name>` | Удалить лишние снимки и неиспользуемые файлы |
+| `GET` | `/api/mirrors/client-config?name=<name>&channel=<channel>` | Настройки для машины |
+| `GET` | `/api/mirrors/export?name=<name>` | Настройки в виде шаблона |
+
+Порядок работы описан в [руководстве по зеркалам пакетов](package-mirrors.md).
+
 #### Downloads
 
 | Метод | Эндпоинт | Описание |

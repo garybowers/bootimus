@@ -283,6 +283,7 @@ By default the ISO images and the custom bootloader sets live in `isos/` and `bo
 |---------|------|----------------------|---------|
 | `iso_dir` | `--iso-dir` | `BOOTIMUS_ISO_DIR` | `<data_dir>/isos` |
 | `bootloaders_dir` | `--bootloaders-dir` | `BOOTIMUS_BOOTLOADERS_DIR` | `<data_dir>/bootloaders` |
+| `mirrors_dir` | `--mirrors-dir` | `BOOTIMUS_MIRRORS_DIR` | `<data_dir>/mirrors` |
 
 ```bash
 bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
@@ -293,6 +294,7 @@ bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
 - The ISO directory must not be the data directory or contain it, and the two directories must not be the same or sit inside one another. Bootimus refuses to start with such a layout.
 - Backups leave out the ISO directory wherever it is. Bootloader sets are always stored in the archive as `bootloaders/` and are restored into the configured bootloaders directory.
 - In Docker, mount the extra volume and set the environment variable, for example `-v /mnt/images:/images -e BOOTIMUS_ISO_DIR=/images`.
+- `mirrors_dir` holds [package mirrors](package-mirrors.md), which can take up hundreds of gigabytes. The same layout rules apply, and backups leave it out.
 
 ### Disk Space Requirements
 
@@ -558,6 +560,7 @@ admin_port: 8081
 data_dir: ./data          # Base data directory
 iso_dir: ""                # ISO images and extracted boot files (default: <data_dir>/isos)
 bootloaders_dir: ""        # Custom bootloader sets (default: <data_dir>/bootloaders)
+mirrors_dir: ""            # Package mirrors (default: <data_dir>/mirrors)
 server_addr: ""           # Auto-detected if not specified
 bind_interface: ""        # Tie all listeners to one NIC, e.g. eth0 (Linux only; all interfaces if not specified)
 
@@ -583,6 +586,7 @@ export BOOTIMUS_ADMIN_TLS_ENABLED=true          # HTTPS admin interface, self-si
 export BOOTIMUS_DATA_DIR=/var/lib/bootimus/data
 export BOOTIMUS_ISO_DIR=/mnt/images
 export BOOTIMUS_BOOTLOADERS_DIR=/var/lib/bootimus/bootloaders
+export BOOTIMUS_MIRRORS_DIR=/var/lib/bootimus/mirrors
 export BOOTIMUS_SERVER_ADDR=192.168.1.100
 
 # Database settings (PostgreSQL only)

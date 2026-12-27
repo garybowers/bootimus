@@ -4073,6 +4073,16 @@ async function createProfile(e) {
         auto_install_type: form.auto_install_type.value
     };
 
+    const presets = form.package_mirrors.value.trim();
+    if (presets) {
+        try {
+            data.package_mirrors = [].concat(JSON.parse(presets));
+        } catch (_) {
+            showNotification('The package mirror presets are not valid JSON', 'error');
+            return;
+        }
+    }
+
     try {
         const res = await authFetch(`${API_BASE}/profiles/save`, {
             method: 'POST',

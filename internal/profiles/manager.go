@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"bootimus/internal/mirror"
 	"bootimus/internal/models"
 	"bootimus/internal/storage"
 )
@@ -25,19 +26,20 @@ type ProfileFile struct {
 }
 
 type ProfileData struct {
-	ID                     string       `json:"id"`
-	DisplayName            string       `json:"display_name"`
-	Family                 string       `json:"family"`
-	FilenamePatterns       []string     `json:"filename_patterns"`
-	KernelPaths            []string     `json:"kernel_paths"`
-	InitrdPaths            []string     `json:"initrd_paths"`
-	SquashfsPaths          []string     `json:"squashfs_paths"`
-	DefaultBootParams      string       `json:"default_boot_params"`
-	BootParamsWithSquashfs string       `json:"boot_params_with_squashfs,omitempty"`
-	AutoInstallType        string       `json:"auto_install_type,omitempty"`
-	BootMethod             string       `json:"boot_method,omitempty"`
-	Mirrors                []ISOMirror  `json:"mirrors,omitempty"`
-	Releases               []ISORelease `json:"releases,omitempty"`
+	ID                     string                       `json:"id"`
+	DisplayName            string                       `json:"display_name"`
+	Family                 string                       `json:"family"`
+	FilenamePatterns       []string                     `json:"filename_patterns"`
+	KernelPaths            []string                     `json:"kernel_paths"`
+	InitrdPaths            []string                     `json:"initrd_paths"`
+	SquashfsPaths          []string                     `json:"squashfs_paths"`
+	DefaultBootParams      string                       `json:"default_boot_params"`
+	BootParamsWithSquashfs string                       `json:"boot_params_with_squashfs,omitempty"`
+	AutoInstallType        string                       `json:"auto_install_type,omitempty"`
+	BootMethod             string                       `json:"boot_method,omitempty"`
+	Mirrors                []ISOMirror                  `json:"mirrors,omitempty"`
+	Releases               []ISORelease                 `json:"releases,omitempty"`
+	PackageMirrors         []models.PackageMirrorPreset `json:"package_mirrors,omitempty"`
 }
 
 type Manager struct {
@@ -89,6 +91,25 @@ func (m *Manager) SeedProfiles() error {
 	}
 
 	return nil
+}
+
+func (m *Manager) PackageMirrorPresets() ([]mirror.Preset, error) {
+	stored, err := m.store.ListDistroProfiles()
+	if err != nil {
+		return nil, fmt.Errorf("list distro profiles: %w", err)
+	}
+	data, err := embeddedProfiles.ReadFile("distro-profiles.json")
+	if err != nil {
+		return nil, fmt.Errorf("read embedded profiles: %w", err)
+	}
+	var pf ProfileFile
+	if err := json.Unmarshal(data, &pf); err != nil {
+		return nil, fmt.Errorf("parse embedded profiles: %w", err)
+	}
+	for _, p := range pf.Profiles {
+		stored = append(stored, profileDataToModel(p, pf.Version))
+	}
+	return mirror.PresetsFrom(stored), nil
 }
 
 func (m *Manager) UpdateFromRemote() (added int, updated int, version string, err error) {
@@ -208,6 +229,7 @@ func profileDataToModel(p ProfileData, version string) *models.DistroProfile {
 		BootParamsWithSquashfs: p.BootParamsWithSquashfs,
 		AutoInstallType:        p.AutoInstallType,
 		BootMethod:             p.BootMethod,
+		PackageMirrors:         models.PackageMirrorPresets(p.PackageMirrors),
 		Custom:                 false,
 		Version:                version,
 	}

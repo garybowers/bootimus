@@ -9,7 +9,7 @@ export const themes: Theme[] = ['light', 'dark'];
 export const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 export const adminTabs = [
-  'server', 'images', 'disk-images', 'public-files', 'autoinstall', 'profiles', 'boot-menu', 'bootloaders',
+  'server', 'images', 'disk-images', 'public-files', 'mirrors', 'autoinstall', 'profiles', 'boot-menu', 'bootloaders',
   'tools', 'clients', 'clusters', 'users', 'audit', 'settings', 'api-reference', 'pxe-debug', 'logs',
 ];
 
@@ -55,6 +55,9 @@ export const dialogs: Array<[string, string]> = [
   ['cluster-configs-modal', "showModal('cluster-configs-modal')"],
   ['add-node-modal', "showModal('add-node-modal')"],
   ['menu-preview-modal', 'previewBootMenu(seed.mac)'],
+  ['mirror-form-modal', 'showMirrorForm()'],
+  ['mirror-setup-modal', "document.getElementById('mirror-setup-title').textContent = 'Client setup'; showModal('mirror-setup-modal')"],
+  ['mirror-compare-modal', "document.getElementById('mirror-compare-title').textContent = 'Changes'; showModal('mirror-compare-modal')"],
   ['about-modal', 'showAbout()'],
 ];
 
