@@ -50,13 +50,13 @@ We're building test coverage incrementally — there's no expectation that every
 - **Stick to the standard library `testing` package.** `t.Errorf` and `t.Fatalf` cover what we need; no extra runners or assertion libraries.
 - **Flakes get fixed or deleted.** A test that passes 99/100 times is worse than no test.
 - **Run `go test ./...`** before pushing.
-- **Integration tests** that need an external service skip themselves unless it's available. `make test-integration` starts a throwaway OIDC provider ([mock-oauth2-server](https://github.com/navikt/mock-oauth2-server)) in Docker and runs the OIDC sign-in tests against it; CI runs this on every pull request.
+- **Integration tests** that need an external service skip themselves unless it's available. `make test-integration` starts a throwaway OIDC provider ([mock-oauth2-server](https://github.com/navikt/mock-oauth2-server)) in Docker and runs the OIDC sign-in tests against it; CI runs this on every pull request that changes code.
 
 If your PR changes behaviour in a tested package, ideally add a test that fails on the old behaviour and passes on the new. If that's hard without an invasive refactor, just call it out in the PR description.
 
 ## PostgreSQL tests
 
-The storage, server and admin test suites run on SQLite by default. Set `BOOTIMUS_TEST_POSTGRES_DSN` to a PostgreSQL URL and the same tests run against PostgreSQL instead: every test gets its own schema (created and dropped around it), so a shared database is fine. `make test-postgres` does this end to end with a throwaway `postgres` container, picking the image tag that matches your local `pg_dump` so the dump format and the server agree. CI runs the same packages against PostgreSQL 16 on every pull request.
+The storage, server and admin test suites run on SQLite by default. Set `BOOTIMUS_TEST_POSTGRES_DSN` to a PostgreSQL URL and the same tests run against PostgreSQL instead: every test gets its own schema (created and dropped around it), so a shared database is fine. `make test-postgres` does this end to end with a throwaway `postgres` container, picking the image tag that matches your local `pg_dump` so the dump format and the server agree. CI runs the same packages against PostgreSQL 16 on pull requests that change them.
 
 Two things to know when adding storage code:
 
@@ -105,7 +105,7 @@ make test-ui
 
 `make test-ui -- tests/clients.spec.ts` style filtering is not supported; run `ui-tests/run.sh tests/clients.spec.ts` instead with `BOOTIMUS_UI_BINARY` pointing at a built binary, or `npx playwright test` inside `ui-tests/` against a server you started yourself with `BOOTIMUS_UI_URL`, `BOOTIMUS_UI_ADMIN_PASSWORD` and `BOOTIMUS_UI_VIEWER_PASSWORD` exported. The ports move with `BOOTIMUS_UI_ADMIN_PORT`, `BOOTIMUS_UI_HTTP_PORT` and `BOOTIMUS_UI_TFTP_PORT`, and `BOOTIMUS_UI_KEEP_DATA=1` keeps the data directory and server log after a run.
 
-On failure Playwright keeps a screenshot, a trace and a page snapshot under `ui-tests/test-results/`; open a trace with `npx playwright show-trace <file>.zip`. CI runs the suite on every pull request and uploads `ui-tests/playwright-report/` and `ui-tests/test-results/` when it fails.
+On failure Playwright keeps a screenshot, a trace and a page snapshot under `ui-tests/test-results/`; open a trace with `npx playwright show-trace <file>.zip`. CI runs the suite on pull requests that change the web UI or the server behind it, and uploads `ui-tests/playwright-report/` and `ui-tests/test-results/` when it fails.
 
 `accessibility.spec.ts` runs [axe](https://github.com/dequelabs/axe-core) over every page and dialog in both themes and fails on any WCAG 2.2 A or AA violation; `accessibility-behaviour.spec.ts` covers what axe cannot see, such as keyboard use, focus and announcements. When you add a page or a dialog, add it to the lists in `accessibility-helpers.ts`. Open dialogs with `openModal` and report results with `showAlert`, so that focus and announcements keep working.
 
@@ -158,7 +158,7 @@ Release checklist:
 
 1. Run `make bump NEW_VERSION=X.Y.Z`. This updates `VERSION`, the source and
    embedded profile versions, and `docs/openapi.json` using the Go toolchain.
-2. Review and merge those changes, then wait for CI on the commit to pass.
+2. Open a pull request, wait for its CI to pass, then review and merge it.
 3. Tag that commit and push only the intended tag, for example
    `git push origin vX.Y.Z`.
 4. Check both publishing jobs, the release assets and Docker images, then

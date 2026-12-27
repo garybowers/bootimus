@@ -13,6 +13,7 @@ test('create a client, open its detail page and preview its boot menu', async ({
   await expect(page.locator('#client-detail-header')).toContainText(mac);
   await expect(page.locator('#client-detail-overview')).not.toBeEmpty();
   await expect(page.locator('#client-detail-provisioning')).not.toBeEmpty();
+  await expect(page.locator('#client-detail-provisioning-extra tbody tr').first().locator('td').last()).toHaveText(/^[a-z][a-z -]*$/i);
   await expect(page.locator('#client-detail-timeline')).not.toBeEmpty();
 
   await page.locator('#client-detail-actions button', { hasText: 'Preview Menu' }).click();

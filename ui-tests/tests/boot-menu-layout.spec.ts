@@ -150,8 +150,10 @@ test('entries are dragged into order and into submenus', async ({ page }) => {
   const grip = (menu: string, name: string) => entry(page, menu, name).locator(':scope > .menu-entry-row .menu-grip');
   const row = (menu: string, name: string) => entry(page, menu, name).locator(':scope > .menu-entry-row');
 
+  const refreshed = page.waitForResponse('**/api/clients/menu-preview*');
   await grip('Main menu', beta).dragTo(row('Main menu', alpha), { targetPosition: { x: 60, y: 3 } });
   await expect.poll(async () => (await names(page, 'Main menu')).filter(name => data.names.includes(name))).toEqual([beta, alpha]);
+  await refreshed;
 
   await grip('Main menu', alpha).dragTo(row('Main menu', submenu));
   await expect(entry(page, submenu, alpha)).toBeVisible();
