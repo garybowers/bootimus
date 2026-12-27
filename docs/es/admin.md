@@ -383,7 +383,7 @@ La interfaz de administración se desarrolla y se prueba según las Pautas de Ac
 | Tab, Mayús+Tab | Pasar de un control a otro. La primera parada de cada página es **Saltar al contenido principal** |
 | Intro, Espacio | Pulsar el botón, abrir la fila u ordenar por la columna que tiene el foco |
 | Flechas izquierda y derecha, Inicio, Fin | Moverse entre las pestañas de una página, como Clients y Client Groups |
-| Escape | Cerrar el diálogo, el menú o el menú de la cuenta. Si ha escrito algo, Bootimus pregunta antes de descartarlo |
+| Escape | Cerrar el diálogo, el menú o el menú de la cuenta. Si has escrito algo, Bootimus pregunta antes de descartarlo |
 | Ctrl+Mayús+Intro | Salir de la consola remota. Mientras el terminal tiene el foco recibe todas las demás teclas, incluidas Tab y Escape |
 
 **Pantalla**
@@ -392,11 +392,11 @@ La interfaz de administración se desarrolla y se prueba según las Pautas de Ac
 - Las páginas se adaptan a pantallas pequeñas y a un zoom del navegador de hasta el 400 %. Si falta espacio, el botón **Menú** abre la navegación.
 - Las animaciones se desactivan cuando el sistema pide reducir el movimiento.
 - **Pausar las actualizaciones automáticas**, en el menú de la cuenta, evita que las páginas se actualicen solas. El navegador recuerda la elección.
-- Los lectores de pantalla leen las notificaciones. Los errores permanecen hasta que los descarte.
+- Los lectores de pantalla leen las notificaciones. Los errores permanecen hasta que los descartes.
 
 **Informar de un problema**
 
-Si algo resulta difícil o imposible de usar, abra una incidencia en [github.com/garybowers/bootimus/issues](https://github.com/garybowers/bootimus/issues). Indique en qué página ocurre, qué intentaba hacer y qué navegador y tecnología de apoyo utiliza.
+Si algo resulta difícil o imposible de usar, abre una incidencia en [github.com/garybowers/bootimus/issues](https://github.com/garybowers/bootimus/issues). Indica en qué página ocurre, qué intentabas hacer y qué navegador y tecnología de apoyo utilizas.
 
 ## API REST
 
