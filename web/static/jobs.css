@@ -40,6 +40,7 @@
 .jobs-message { padding: 14px 0 4px; }
 .jobs-panel h3 { margin: 16px 0 2px; color: var(--job-text); font-size: 12px; font-weight: 600; }
 .jobs-panel ul { list-style: none; }
+body:has(.jobs-panel:not([hidden])) .notification-container { max-width: min(320px, calc(100vw - 40px)); }
 
 .job { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
 .job:last-child { border-bottom: none; }
@@ -82,6 +83,7 @@
     #main-header { position: relative; }
     .jobs-menu { position: static; }
     .jobs-panel { left: 8px; right: 8px; top: calc(100% + 4px); width: auto; max-height: calc(100vh - 160px); }
+    body:has(.jobs-panel:not([hidden])) .notification-container { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
     .job-bar-fill { transition: none; }

@@ -204,6 +204,23 @@ test('the job list works from the keyboard and on a narrow screen', async ({ pag
   }
 });
 
+test('notices never cover the job list or its button', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.evaluate("showNotification('ubuntu-26.04-desktop-amd64.iso could not be cancelled', 'error')");
+  const notice = page.locator('#notification-container .notification');
+  await expect(notice).toHaveClass(/show/);
+  await jobsButton(page).click();
+  for (const width of [1280, 1000, 800, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const target of [jobsButton(page), panel(page)]) {
+      await expect.poll(async () => {
+        const [a, b] = [(await notice.boundingBox())!, (await target.boundingBox())!];
+        return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      }, `covered at ${width}px`).toBe(false);
+    }
+  }
+});
+
 for (const theme of themes) {
   test(`jobs in every state have no WCAG A or AA violations in the ${theme} theme`, async ({ page }) => {
     await loginAsAdmin(page);
