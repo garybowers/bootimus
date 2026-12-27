@@ -139,7 +139,7 @@ func (m *Manager) claim(location, name string) (*blobStore, error) {
 	if err := os.MkdirAll(store.root, 0755); err != nil {
 		return nil, fmt.Errorf("create mirror directory: %w", err)
 	}
-	if err := os.WriteFile(marker, []byte(name+"\n"), 0644); err != nil {
+	if err := writeMarker(marker, name); err != nil {
 		return nil, fmt.Errorf("prepare mirror directory: %w", err)
 	}
 	return store, nil
@@ -287,7 +287,7 @@ func (m *Manager) placeLocation(location *models.PackageLocation, path string, t
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("read storage folder: %w", err)
 	}
-	if err := os.WriteFile(marker, []byte(location.Token+"\n"), 0644); err != nil {
+	if err := writeMarker(marker, location.Token); err != nil {
 		if created {
 			_ = os.Remove(path)
 		}
@@ -298,6 +298,18 @@ func (m *Manager) placeLocation(location *models.PackageLocation, path string, t
 		return fmt.Errorf("save storage location: %w", err)
 	}
 	return nil
+}
+
+func writeMarker(path, content string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(content + "\n")
+	return errors.Join(err, f.Close())
 }
 
 func (m *Manager) checkPath(name, path string) (string, error) {

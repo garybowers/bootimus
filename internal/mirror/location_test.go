@@ -442,3 +442,27 @@ func TestLocationWithLeftoversCanBeRemoved(t *testing.T) {
 		e.want(bashPath, http.StatusOK, "bash 1")
 	}
 }
+
+func TestMarkerIsNotWrittenThroughASymlink(t *testing.T) {
+	e := newEnv(t)
+	top := t.TempDir()
+	victim, disk := filepath.Join(top, "victim"), filepath.Join(top, "disk")
+	if err := os.WriteFile(victim, []byte("keep me"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(disk, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(disk, locationMarker)); err != nil {
+		t.Skip(err)
+	}
+	if _, err := e.m.AddLocation("disk", disk, true); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(victim); string(data) != "keep me" {
+		t.Errorf("the file behind the symlink now holds %q", data)
+	}
+	if locations, _ := e.m.Locations(); !locations[1].Available {
+		t.Errorf("location = %+v", locations[1])
+	}
+}
