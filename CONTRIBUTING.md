@@ -92,7 +92,7 @@ You need `qemu-system-x86_64`, an OVMF firmware (the `ovmf` or `edk2-ovmf` packa
 
 ## UI smoke tests
 
-`make test-ui` drives the admin UI in a real browser with [Playwright](https://playwright.dev). It builds the binary, starts it with a temporary SQLite data directory on ports 16969 (TFTP), 18080 (boot HTTP) and 18081 (admin), sets a known admin password through `bootimus user set-password`, creates a read-only user over the API, runs the suite in headless Chromium and always stops the server afterwards.
+`make test-ui` drives the admin UI in a real browser with [Playwright](https://playwright.dev). It builds the binary, starts it with a temporary SQLite data directory on ports 16969 (TFTP), 18080 (boot HTTP) and 18081 (admin), sets a known admin password through `bootimus user set-password`, creates a read-only user over the API, runs the suite in headless Chromium and always stops the server afterwards. A second, shorter run with `BOOTIMUS_UI_TLS=1` serves the admin interface over HTTPS, which the boot password tests need.
 
 The tests live in `ui-tests/tests/` and stay at smoke level: signing in and out, every sidebar tab rendering without a page error or console error, creating a client and opening its detail page and menu preview, creating a deployment profile, an enrolment rule with its live match count and a SAN target, API tokens and two-factor set-up, housekeeping, backup export, the PXE Debug banner, the audit log and the read-only view. Each test is independent and uses random names and MAC addresses, so the suite can be re-run against the same server.
 

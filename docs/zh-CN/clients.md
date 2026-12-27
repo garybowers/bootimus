@@ -387,9 +387,30 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/clients
 ### 通过 Web 界面
 
 - 点击客户端行上的 **"Preview Menu"**,或
-- 打开 **Boot Menu** → **Preview as Client**,输入 MAC 地址(或保留 `unknown` 表示未注册的客户端),然后点击 **"Preview Menu"**
+- 打开 **Boot Menu** → **Preview as Client**,输入 MAC 地址(或保留 `unknown` 表示未注册的客户端)。设置旁边的模拟器会加载该客户端的菜单;**Open with script** 会连同脚本一起打开
 
-弹窗会显示该 MAC 是否为已注册客户端、它会收到普通菜单还是集群安装引导、是否有待处理的下次引导镜像,以及带 **Copy** 和 **Download** 按钮的完整脚本。
+预览会在模拟器中打开,它按照 iPXE 的方式在 80 x 25 个字符的屏幕上运行脚本。另一个视图包含脚本本身以及 **Copy** 和 **Download** 按钮。弹窗还会显示该 MAC 是否为已注册客户端、它会收到普通菜单还是集群安装引导,以及是否有待处理的下次引导镜像。
+
+### 使用模拟器
+
+- 点击屏幕或用 Tab 移到屏幕,然后像在客户端上一样使用方向键、Page Up、Page Down、Home、End、Enter、Esc 和快捷键。也可以直接点击条目,或使用 **Up**、**Down**、**Enter** 和 **Esc** 按钮。按 Tab 或 Shift+Tab 离开屏幕。
+- 所选条目及其位置会以文字显示在屏幕下方,屏幕阅读器可以将整个菜单作为文本朗读。
+- 在点击 **Run the countdown** 之前,倒计时保持暂停,因此阅读时不会自动选择任何内容。屏幕下方的文字会说明客户端将启动哪个条目。
+- 选择条目后会显示结果:内核及其参数和附加文件、网络磁盘、客户端将转交的程序,或重启。不会下载或启动任何内容。**Carry on as if it failed** 会按照脚本自身的错误处理继续。
+- **Firmware** 可在 UEFI 和 BIOS 之间切换,用于对两者处理不同的脚本。
+- 模拟器无法重现的内容会列在屏幕下方:未知命令、没有已知值的客户端设置、图片和精确颜色。永不停止的脚本会在 2000 条命令后结束。
+
+在 **Boot Menu** 页面上,模拟器还会显示尚未保存的设置,并标明未保存。新密码必须先保存才能测试。
+
+模拟器遵循当前的 iPXE 引导程序。旧的 `default` 引导程序集没有密码表单,使用它的客户端无法显示这些提示。由于分辨率、字体和 ASCII 以外的字符,客户端的屏幕也可能有所不同。
+
+### 测试密码
+
+管理员可以在模拟的提示处输入真实密码。Bootimus 使用应答客户端的同一段代码进行校验,随后菜单会像在客户端上一样继续:错误的密码会被拒绝,正确的密码会解锁菜单或镜像。这适用于菜单密码、镜像密码以及在锁定菜单上显示的镜像。
+
+- 密码在 HTTPS 请求体中发送,绝不会出现在 URL 中,也不会被记录或保留在浏览器中。如果管理端没有启用 HTTPS,模拟器会显示客户端同样会收到的 "unavailable" 菜单。
+- 每个用户每分钟最多测试 20 次,并与客户端分开计数,因此测试绝不会锁住客户端。
+- 只读用户可以看到提示,但测试密码需要管理员。
 
 ### 通过 API
 
@@ -402,7 +423,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/clients/menu-preview
 ```
 
-响应数据包含 `mac`、`known_client`、`client_name`、`next_boot_image`、`kind`(`menu` 或 `install`)和 `script`。只读用户也可以调用此端点。
+响应数据包含 `mac`、`known_client`、`client_name`、`next_boot_image`、`kind`(`menu` 或 `install`)、`script` 和 `script_url`(客户端加载脚本的地址)。可选参数 `draft` 接受一个 JSON 对象,包含尚未保存的 Boot Menu 设置(`title`、`menu_timeout`、`default_menu_item`、`locked_menu_local_boot`、`locked_menu_timeout`)。只读用户也可以调用此端点。
 
 ## 从 iSCSI 或 AoE 引导
 

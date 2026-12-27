@@ -440,6 +440,7 @@ GET /api/stats
 | `DELETE` | `/api/clients?mac=<MAC>` | Delete client |
 | `POST` | `/api/assign-images` | Assign images to client |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | Render the iPXE script a client would receive (no side effects; omit `mac` for the anonymous menu) |
+| `GET` / `POST` | `/api/clients/menu-preview/request` | Answer a follow-up request of the emulated menu, such as a password check, without side effects. `POST` carries passwords in its body and needs an administrator and HTTPS |
 | `GET` | `/api/clients/timeline?mac=<MAC>&limit=50&before=<cursor>` | Merged activity timeline for one client (boots, installs, disk imaging jobs, proxyDHCP requests and, for administrators, audit entries), newest first. Pass `next_before` back unchanged as the URL-encoded `before` value to page through equal timestamps without skipping events. RFC 3339 timestamps remain accepted as exclusive time bounds. |
 
 #### Images

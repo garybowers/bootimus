@@ -42,7 +42,7 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Install completion tracking**: Kickstart, preseed, cloud-init and autounattend call back when an install finishes, so each client shows its install state and fires a webhook
 - **BMC power control**: Power clients on, off or restart them over Redfish or Intel AMT, per client or in bulk across a client group
 - **Remote console**: Open an Intel AMT Serial-over-LAN or IPMI console in the browser straight from the client page
-- **Boot menu preview**: See the exact iPXE script any client would receive, without touching its state
+- **Boot menu preview**: Use any client's boot menu in an emulator, test boot passwords and read the exact iPXE script, without touching the client's state
 - **PXE Debug page**: Every DHCP request the built-in proxyDHCP sees, with the decision taken, live in the admin UI
 - **Hardware inventory**: Automatic collection of CPU, memory, manufacturer, serial number, and NIC info from PXE clients
 - **JWT authentication**: Secure token-based auth with a dedicated login page, optional TOTP two-factor and lockout after repeated failed logins

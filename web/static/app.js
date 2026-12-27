@@ -3975,7 +3975,9 @@ async function loadTheme() {
             document.getElementById('theme-locked-timeout').disabled = !data.data.locked_menu_local_boot;
             document.getElementById('theme-boot-password').value = '';
             document.getElementById('theme-remove-boot-password').checked = false;
-            document.getElementById('theme-boot-password-status').textContent = data.data.boot_password_required ? 'Password set.' : 'No password set.';
+            document.getElementById('theme-boot-password-status').dataset.i18n = data.data.boot_password_required ? 'bootmenu.password_set' : 'bootmenu.password_unset';
+            applyTranslations(document.getElementById('theme-form'));
+            bootMenuSettingsLoaded(data.data);
         }
     } catch (err) {
         console.error('Failed to load theme:', err);
@@ -4000,9 +4002,13 @@ async function saveTheme(e) {
         locked_menu_timeout: Number(document.getElementById('theme-locked-timeout').value),
     };
     const bootPassword = document.getElementById('theme-boot-password').value;
+    showBootMenuError('');
     if (document.getElementById('theme-remove-boot-password').checked) theme.boot_password = '';
     else if (bootPassword) {
-        if (!validateBootPassword(bootPassword)) return;
+        if (!validateBootPassword(bootPassword)) {
+            showBootMenuError(t('bootmenu.password_invalid'));
+            return;
+        }
         theme.boot_password = bootPassword;
     }
     try {
@@ -4017,6 +4023,7 @@ async function saveTheme(e) {
             await loadTheme();
         } else {
             showAlert(data.error || 'Failed to save theme', 'error');
+            showBootMenuError(data.error || 'Failed to save theme');
         }
     } catch (err) {
         showAlert('Failed to save theme', 'error');
@@ -9071,15 +9078,8 @@ function populateMenuPreviewMACs() {
 }
 
 async function previewBootMenu(mac) {
-    const query = mac && mac.trim() ? `?mac=${encodeURIComponent(mac.trim())}` : '';
     try {
-        const res = await authFetch(`${API_BASE}/clients/menu-preview${query}`);
-        const data = await res.json();
-        if (!data.success) {
-            showAlert(data.error || 'Failed to render boot menu preview', 'error');
-            return;
-        }
-        menuPreviewData = data.data;
+        menuPreviewData = await fetchBootMenu(mac);
         const parts = [`MAC: ${escapeHtml(menuPreviewData.mac)}`];
         parts.push(menuPreviewData.known_client
             ? `Client: ${escapeHtml(menuPreviewData.client_name || '(unnamed)')}`
@@ -9091,6 +9091,7 @@ async function previewBootMenu(mac) {
         document.getElementById('menu-preview-summary').innerHTML = parts.join(' &nbsp;·&nbsp; ');
         document.getElementById('menu-preview-script').textContent = menuPreviewData.script || '';
         showModal('menu-preview-modal');
+        openMenuPreview(mac);
     } catch (err) {
         showAlert('Failed to render boot menu preview: ' + err.message, 'error');
     }

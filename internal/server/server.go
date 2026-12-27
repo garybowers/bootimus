@@ -157,6 +157,8 @@ type Server struct {
 	adminTLS              *tlscert.Reloader
 	adminTLSMode          string
 	bootAuth              bootAuthentication
+	emulatorAuth          *bootAuthentication
+	emulatorAuthOnce      sync.Once
 	tftpServer            *tftp.Server
 	proxyDHCPServer       *proxydhcp.Server
 	proxyDHCPRecorder     *proxydhcp.Recorder
@@ -1996,6 +1998,7 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/clients/power", adminWrap(adminHandler.PowerClient))
 	mux.HandleFunc("/api/clients/power/status", readWrap(adminHandler.PowerStatusClient))
 	mux.HandleFunc("/api/clients/menu-preview", readWrap(s.handleMenuPreview))
+	mux.HandleFunc("/api/clients/menu-preview/request", readWrap(s.handleMenuPreviewRequest))
 	mux.HandleFunc("/api/disk-images", readWrap(adminHandler.DiskImages))
 	mux.HandleFunc("/api/disk-images/capture", adminWrap(adminHandler.CaptureDisk))
 	mux.HandleFunc("/api/disk-images/deploy", adminWrap(adminHandler.DeployDiskImage))
@@ -2398,6 +2401,7 @@ type bootMenuRender struct {
 	Profile       string `json:"profile,omitempty"`
 	Kind          string `json:"kind"`
 	Script        string `json:"script"`
+	ScriptURL     string `json:"script_url,omitempty"`
 }
 
 func normaliseMenuMAC(macAddress string) string {
@@ -2414,7 +2418,7 @@ func (s *Server) renderBootMenu(macAddress, remoteAddr string, commit bool) boot
 func (s *Server) renderBootMenuWithAccess(macAddress, remoteAddr string, commit bool, access bootMenuAccess) bootMenuRender {
 	result := bootMenuRender{MAC: macAddress, Kind: "menu"}
 	if s.config.Storage != nil {
-		theme, err := s.config.Storage.GetMenuTheme()
+		theme, err := s.menuTheme(access.draft)
 		if err != nil {
 			result.Kind, result.Script = "unavailable", bootProtectionUnavailable()
 			return result
@@ -2543,17 +2547,6 @@ func (s *Server) handleIPXEMenu(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/plain")
 	w.Write([]byte(rendered.Script))
-}
-
-func (s *Server) handleMenuPreview(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	macAddress := normaliseMenuMAC(r.URL.Query().Get("mac"))
-	rendered := s.renderBootMenu(macAddress, r.RemoteAddr, false)
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "data": rendered})
 }
 
 func (s *Server) handleListISOs(w http.ResponseWriter, r *http.Request) {
@@ -2951,6 +2944,8 @@ var replicaWritablePaths = map[string]bool{
 	"/api/users/totp/reset":       true,
 	"/api/tokens":                 true,
 	"/api/proxydhcp/events/clear": true,
+
+	"/api/clients/menu-preview/request": true,
 }
 
 func (s *Server) replicaGuard(next http.HandlerFunc) http.HandlerFunc {
