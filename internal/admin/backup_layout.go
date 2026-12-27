@@ -17,6 +17,7 @@ import (
 var backupSkipDirs = map[string]bool{
 	"isos":             true,
 	"tools":            true,
+	"mirrors":          true,
 	".restore-pending": true,
 	".restore-failed":  true,
 }

@@ -31,6 +31,7 @@ import (
 	"bootimus/internal/extractor"
 	"bootimus/internal/housekeeping"
 	"bootimus/internal/imagescan"
+	"bootimus/internal/mirror"
 	"bootimus/internal/models"
 	"bootimus/internal/pathsafe"
 	"bootimus/internal/profiles"
@@ -82,6 +83,7 @@ type Handler struct {
 	Replica            ReplicaController
 	DiskImaging        *diskimage.Manager
 	Catalogue          *catalogue.Checker
+	Mirrors            *mirror.Manager
 	verifier           *catalogue.Verifier
 }
 
@@ -2001,10 +2003,18 @@ func (h *Handler) SaveDistroProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := mirror.ValidatePresets(profile.PackageMirrors); err != nil {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
+		return
+	}
+
 	existing, err := h.storage.GetDistroProfile(profile.ProfileID)
 	if err == nil {
 		profile.ID = existing.ID
 		profile.CreatedAt = existing.CreatedAt
+		if profile.PackageMirrors == nil {
+			profile.PackageMirrors = existing.PackageMirrors
+		}
 	}
 
 	profile.Custom = true
@@ -4931,7 +4941,7 @@ func (h *Handler) housekeepingView() (*housekeepingView, error) {
 	view := &housekeepingView{Settings: settings, LastReport: housekeeping.ParseReport(settings.LastReport)}
 	settings.LastReport = ""
 	if h.dataDir != "" {
-		if usage, usageErr := housekeeping.DataDirUsage(h.dataDir, h.isoDir, h.bootDir); usageErr != nil {
+		if usage, usageErr := housekeeping.DataDirUsage(h.dataDir, h.usageDirs()...); usageErr != nil {
 			view.UsageError = usageErr.Error()
 		} else {
 			view.Usage = usage

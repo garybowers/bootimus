@@ -37,6 +37,7 @@ import (
 	"bootimus/internal/housekeeping"
 	"bootimus/internal/imagescan"
 	"bootimus/internal/metrics"
+	"bootimus/internal/mirror"
 	"bootimus/internal/models"
 	"bootimus/internal/nbd"
 	"bootimus/internal/netbind"
@@ -96,6 +97,7 @@ type Config struct {
 	BootDir             string
 	DataDir             string
 	ISODir              string
+	MirrorsDir          string
 	ServerAddr          string
 	BindInterface       string
 	Storage             storage.Storage
@@ -163,6 +165,7 @@ type Server struct {
 	scheduler             *scheduler.Scheduler
 	housekeeping          *housekeeping.Runner
 	replica               *replica.Syncer
+	mirrors               *mirror.Manager
 	catalogue             *catalogue.Checker
 	bootLogDedup          map[string]time.Time
 	bootLogDedupMu        sync.Mutex
@@ -391,6 +394,9 @@ func New(cfg *Config) *Server {
 		s.diskImages.OnEvent = s.fireDiskImagingEvent
 		s.catalogue = catalogue.NewChecker(cfg.Storage, tm.DisableRemoteCheck)
 		s.housekeeping.Register(s.catalogue)
+		if cfg.MirrorsDir != "" {
+			s.mirrors = mirror.NewManager(cfg.Storage, cfg.MirrorsDir)
+		}
 	}
 	s.loadBootloaderConfig()
 	return s
@@ -737,6 +743,7 @@ func (s *Server) Start() error {
 	log.Printf("Boot directory: %s", s.config.BootDir)
 	log.Printf("Data directory: %s", s.config.DataDir)
 	log.Printf("ISO directory: %s", s.config.ISODir)
+	log.Printf("Package mirrors directory: %s", s.config.MirrorsDir)
 	log.Printf("TFTP Port: %d", s.config.TFTPPort)
 	log.Printf("HTTP Port: %d", s.config.HTTPPort)
 	log.Printf("Admin Port: %d", s.config.AdminPort)
@@ -842,6 +849,10 @@ func (s *Server) Start() error {
 
 	if s.housekeeping != nil {
 		s.housekeeping.Start()
+	}
+
+	if s.mirrors != nil && !s.config.Replica.Enabled() {
+		s.mirrors.Start()
 	}
 
 	s.startInstallSweeper()
@@ -953,6 +964,11 @@ func (s *Server) Shutdown() error {
 	if s.scheduler != nil {
 		s.scheduler.Stop()
 		log.Println("Scheduler stopped")
+	}
+
+	if s.mirrors != nil {
+		s.mirrors.Stop()
+		log.Println("Package mirrors stopped")
 	}
 
 	if s.housekeeping != nil {
@@ -1429,6 +1445,10 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 
 	mux.Handle("/node-images/", http.StripPrefix("/node-images/", http.FileServer(http.Dir(s.provisionAssetDir()))))
 
+	if s.mirrors != nil {
+		mux.Handle(mirror.URLPrefix, s.mirrors)
+	}
+
 	mux.HandleFunc("/files/", s.handleCustomFile)
 	mux.HandleFunc("/diskimage/job", s.handleDiskImageJob)
 	mux.HandleFunc("/diskimage/callback", s.handleDiskImageCallback)
@@ -1607,6 +1627,7 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	adminHandler.Housekeeping = s.housekeeping
 	adminHandler.DiskImaging = s.diskImages
 	adminHandler.Catalogue = s.catalogue
+	adminHandler.Mirrors = s.mirrors
 
 	staticFS, err := fs.Sub(web.Static, "static")
 	if err != nil {
@@ -1983,6 +2004,20 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/san-targets", readWrap(adminHandler.SANTargets))
 	mux.HandleFunc("/api/deployment-profiles", readWrap(adminHandler.DeploymentProfiles))
 	mux.HandleFunc("/api/clients/effective", readWrap(s.handleClientEffective))
+	mux.HandleFunc("/api/mirrors", readWrap(adminHandler.PackageMirrors))
+	mux.HandleFunc("/api/mirrors/detail", readWrap(adminHandler.PackageMirrorDetail))
+	mux.HandleFunc("/api/mirrors/presets", readWrap(adminHandler.PackageMirrorPresets))
+	mux.HandleFunc("/api/mirrors/plan", adminWrap(adminHandler.PackageMirrorPlan))
+	mux.HandleFunc("/api/mirrors/sync", adminWrap(adminHandler.SyncPackageMirror))
+	mux.HandleFunc("/api/mirrors/sync/cancel", adminWrap(adminHandler.CancelPackageMirrorSync))
+	mux.HandleFunc("/api/mirrors/compare", readWrap(adminHandler.ComparePackageSnapshots))
+	mux.HandleFunc("/api/mirrors/promote", adminWrap(adminHandler.PromotePackageChannel))
+	mux.HandleFunc("/api/mirrors/rollback", adminWrap(adminHandler.RollbackPackageChannel))
+	mux.HandleFunc("/api/mirrors/channels", adminWrap(adminHandler.PackageChannels))
+	mux.HandleFunc("/api/mirrors/snapshots", adminWrap(adminHandler.DeletePackageSnapshot))
+	mux.HandleFunc("/api/mirrors/prune", adminWrap(adminHandler.PrunePackageMirror))
+	mux.HandleFunc("/api/mirrors/client-config", readWrap(adminHandler.PackageMirrorClientConfig))
+	mux.HandleFunc("/api/mirrors/export", readWrap(adminHandler.ExportPackageMirror))
 	mux.HandleFunc("/api/enrolment-rules", readWrap(adminHandler.EnrolmentRules))
 	mux.HandleFunc("/api/enrolment-rules/test", adminWrap(s.handleEnrolmentRuleTest))
 	mux.HandleFunc("/api/enrolment-rules/apply", adminWrap(s.handleEnrolmentRulesApply))

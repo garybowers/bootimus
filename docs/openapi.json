@@ -57,6 +57,10 @@
       "name": "Custom Files"
     },
     {
+      "name": "Package Mirrors",
+      "description": "Local copies of distribution package repositories, with snapshots and channels that hold updates back."
+    },
+    {
       "name": "Driver Packs",
       "description": "Windows driver packs injected into boot.wim."
     },
@@ -215,7 +219,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 183
+        "x-bootimus-order": 201
       }
     },
     "/api/auth-info": {
@@ -537,7 +541,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 166
+        "x-bootimus-order": 184
       }
     },
     "/api/backup/import": {
@@ -561,7 +565,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 169
+        "x-bootimus-order": 187
       },
       "get": {
         "tags": [
@@ -583,7 +587,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 168
+        "x-bootimus-order": 186
       },
       "post": {
         "tags": [
@@ -621,7 +625,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 167
+        "x-bootimus-order": 185
       }
     },
     "/api/bootloaders": {
@@ -829,7 +833,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 173
+        "x-bootimus-order": 191
       }
     },
     "/api/client-groups": {
@@ -1844,7 +1848,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 130
+        "x-bootimus-order": 148
       },
       "post": {
         "tags": [
@@ -1877,7 +1881,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 131
+        "x-bootimus-order": 149
       }
     },
     "/api/clusters/config": {
@@ -1912,7 +1916,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 134
+        "x-bootimus-order": 152
       },
       "post": {
         "tags": [
@@ -1956,7 +1960,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 135
+        "x-bootimus-order": 153
       }
     },
     "/api/clusters/config/template": {
@@ -2000,7 +2004,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 136
+        "x-bootimus-order": 154
       }
     },
     "/api/clusters/delete": {
@@ -2035,7 +2039,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 133
+        "x-bootimus-order": 151
       }
     },
     "/api/clusters/nodes": {
@@ -2070,7 +2074,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 137
+        "x-bootimus-order": 155
       }
     },
     "/api/clusters/nodes/assign": {
@@ -2105,7 +2109,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 138
+        "x-bootimus-order": 156
       }
     },
     "/api/clusters/nodes/mark-installed": {
@@ -2140,7 +2144,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 141
+        "x-bootimus-order": 159
       }
     },
     "/api/clusters/nodes/reinstall": {
@@ -2175,7 +2179,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 140
+        "x-bootimus-order": 158
       }
     },
     "/api/clusters/nodes/unassign": {
@@ -2210,7 +2214,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 139
+        "x-bootimus-order": 157
       }
     },
     "/api/clusters/update": {
@@ -2256,7 +2260,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 132
+        "x-bootimus-order": 150
       }
     },
     "/api/deployment-profiles": {
@@ -2730,7 +2734,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 125
+        "x-bootimus-order": 143
       }
     },
     "/api/drivers/delete": {
@@ -2765,7 +2769,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 128
+        "x-bootimus-order": 146
       }
     },
     "/api/drivers/rebuild": {
@@ -2800,7 +2804,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 129
+        "x-bootimus-order": 147
       }
     },
     "/api/drivers/status": {
@@ -2835,7 +2839,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 126
+        "x-bootimus-order": 144
       }
     },
     "/api/drivers/upload": {
@@ -2879,7 +2883,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 127
+        "x-bootimus-order": 145
       }
     },
     "/api/enrolment-rules": {
@@ -3392,7 +3396,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 170
+        "x-bootimus-order": 188
       },
       "put": {
         "tags": [
@@ -3425,7 +3429,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 171
+        "x-bootimus-order": 189
       }
     },
     "/api/housekeeping/run": {
@@ -3449,7 +3453,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 172
+        "x-bootimus-order": 190
       }
     },
     "/api/images": {
@@ -4321,7 +4325,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 146
+        "x-bootimus-order": 164
       }
     },
     "/api/login": {
@@ -4398,7 +4402,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 180
+        "x-bootimus-order": 198
       }
     },
     "/api/logs/buffer": {
@@ -4422,7 +4426,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 182
+        "x-bootimus-order": 200
       }
     },
     "/api/logs/stream": {
@@ -4446,7 +4450,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 181
+        "x-bootimus-order": 199
       }
     },
     "/api/me": {
@@ -4567,6 +4571,704 @@
         "x-bootimus-order": 9
       }
     },
+    "/api/mirrors": {
+      "delete": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Remove a package mirror and delete its downloaded files.",
+        "operationId": "deleteApiMirrors",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 128
+      },
+      "get": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "List package mirrors with their channels, sync state and disk use.",
+        "operationId": "getApiMirrors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": true,
+        "x-bootimus-order": 125
+      },
+      "post": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Add a package mirror. Nothing is downloaded until a sync starts.",
+        "operationId": "postApiMirrors",
+        "requestBody": {
+          "description": "{name, preset, enabled, format, upstreams[], repositories[], components[], architectures[], layout, verify_signatures, keyring, key_urls[], trusted_keys[], keyring_package, allow_expired, client_key, schedule, parallel, bandwidth_mbps, keep_snapshots, min_free_gb}",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 126
+      },
+      "put": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Update a package mirror; fields left out keep their value.",
+        "operationId": "putApiMirrors",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "{name, preset, enabled, format, upstreams[], repositories[], components[], architectures[], layout, verify_signatures, keyring, key_urls[], trusted_keys[], keyring_package, allow_expired, client_key, schedule, parallel, bandwidth_mbps, keep_snapshots, min_free_gb}",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 127
+      }
+    },
+    "/api/mirrors/channels": {
+      "delete": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Delete a channel.",
+        "operationId": "deleteApiMirrorsChannels",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "Channel name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 138
+      },
+      "post": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Add a channel, or change whether it follows new snapshots.",
+        "operationId": "postApiMirrorsChannels",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "{channel, follow}",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 137
+      }
+    },
+    "/api/mirrors/client-config": {
+      "get": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Settings a machine needs to use a channel of a mirror.",
+        "operationId": "getApiMirrorsClientConfig",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "Channel name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": true,
+        "x-bootimus-order": 141
+      }
+    },
+    "/api/mirrors/compare": {
+      "get": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Packages that differ between two snapshots.",
+        "operationId": "getApiMirrorsCompare",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Snapshot ID, channel name or latest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Snapshot ID, channel name or latest (default)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": true,
+        "x-bootimus-order": 134
+      }
+    },
+    "/api/mirrors/detail": {
+      "get": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "One package mirror with its channels, snapshots and warnings.",
+        "operationId": "getApiMirrorsDetail",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": true,
+        "x-bootimus-order": 129
+      }
+    },
+    "/api/mirrors/export": {
+      "get": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "A mirror's settings as a preset, to share or add to a distro profile.",
+        "operationId": "getApiMirrorsExport",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": true,
+        "x-bootimus-order": 142
+      }
+    },
+    "/api/mirrors/plan": {
+      "post": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Work out what a sync would download, for a mirror or for settings that are not saved yet.",
+        "operationId": "postApiMirrorsPlan",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name; leave out to check unsaved settings",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "{name, preset, enabled, format, upstreams[], repositories[], components[], architectures[], layout, verify_signatures, keyring, key_urls[], trusted_keys[], keyring_package, allow_expired, client_key, schedule, parallel, bandwidth_mbps, keep_snapshots, min_free_gb}",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 131
+      }
+    },
+    "/api/mirrors/presets": {
+      "get": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Ready-made mirror settings from the distro profiles.",
+        "operationId": "getApiMirrorsPresets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": true,
+        "x-bootimus-order": 130
+      }
+    },
+    "/api/mirrors/promote": {
+      "post": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Point a channel at a snapshot.",
+        "operationId": "postApiMirrorsPromote",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "{channel, snapshot}",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 135
+      }
+    },
+    "/api/mirrors/prune": {
+      "post": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Delete old snapshots beyond the number to keep, and unused files.",
+        "operationId": "postApiMirrorsPrune",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 140
+      }
+    },
+    "/api/mirrors/rollback": {
+      "post": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Point a channel back at the snapshot it used before.",
+        "operationId": "postApiMirrorsRollback",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "{channel}",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 136
+      }
+    },
+    "/api/mirrors/snapshots": {
+      "delete": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Delete a snapshot that no channel uses.",
+        "operationId": "deleteApiMirrorsSnapshots",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Snapshot ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 139
+      }
+    },
+    "/api/mirrors/sync": {
+      "post": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Start a sync in the background; poll /api/mirrors/detail for progress.",
+        "operationId": "postApiMirrorsSync",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Rebuild accepted; completion is reported by the status endpoint"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 132
+      }
+    },
+    "/api/mirrors/sync/cancel": {
+      "post": {
+        "tags": [
+          "Package Mirrors"
+        ],
+        "summary": "Stop a running sync. The next one carries on from where it stopped.",
+        "operationId": "postApiMirrorsSyncCancel",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Mirror name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 133
+      }
+    },
     "/api/node-images": {
       "get": {
         "tags": [
@@ -4588,7 +5290,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 142
+        "x-bootimus-order": 160
       },
       "post": {
         "tags": [
@@ -4621,7 +5323,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 143
+        "x-bootimus-order": 161
       }
     },
     "/api/node-images/delete": {
@@ -4656,7 +5358,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 145
+        "x-bootimus-order": 163
       }
     },
     "/api/node-images/download": {
@@ -4691,7 +5393,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 144
+        "x-bootimus-order": 162
       }
     },
     "/api/oidc/callback": {
@@ -4833,7 +5535,7 @@
         "summary": "Create or update a custom profile.",
         "operationId": "postApiProfilesSave",
         "requestBody": {
-          "description": "{name, family, filename_patterns[], default_boot_params, ...}",
+          "description": "{profile_id, display_name, family, filename_patterns[], default_boot_params, package_mirrors[], ...}",
           "required": true,
           "content": {
             "application/json": {
@@ -4905,7 +5607,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 184
+        "x-bootimus-order": 202
       }
     },
     "/api/proxydhcp/events/clear": {
@@ -4929,7 +5631,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 186
+        "x-bootimus-order": 204
       }
     },
     "/api/proxydhcp/stream": {
@@ -4953,7 +5655,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 185
+        "x-bootimus-order": 203
       }
     },
     "/api/replica/status": {
@@ -4977,7 +5679,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 178
+        "x-bootimus-order": 196
       }
     },
     "/api/replica/sync": {
@@ -5001,7 +5703,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 179
+        "x-bootimus-order": 197
       }
     },
     "/api/san-targets": {
@@ -5183,7 +5885,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 150
+        "x-bootimus-order": 168
       },
       "post": {
         "tags": [
@@ -5216,7 +5918,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 151
+        "x-bootimus-order": 169
       }
     },
     "/api/scheduled-tasks/delete": {
@@ -5251,7 +5953,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 153
+        "x-bootimus-order": 171
       }
     },
     "/api/scheduled-tasks/run": {
@@ -5286,7 +5988,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 154
+        "x-bootimus-order": 172
       }
     },
     "/api/scheduled-tasks/update": {
@@ -5332,7 +6034,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 152
+        "x-bootimus-order": 170
       }
     },
     "/api/server-info": {
@@ -5447,7 +6149,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 177
+        "x-bootimus-order": 195
       }
     },
     "/api/sync/boot-verifiers": {
@@ -5471,7 +6173,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 175
+        "x-bootimus-order": 193
       }
     },
     "/api/sync/manifest": {
@@ -5495,7 +6197,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 174
+        "x-bootimus-order": 192
       }
     },
     "/api/sync/tool-files": {
@@ -5530,7 +6232,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 176
+        "x-bootimus-order": 194
       }
     },
     "/api/theme": {
@@ -5554,7 +6256,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 164
+        "x-bootimus-order": 182
       },
       "put": {
         "tags": [
@@ -5587,7 +6289,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 165
+        "x-bootimus-order": 183
       }
     },
     "/api/tokens": {
@@ -5622,7 +6324,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 163
+        "x-bootimus-order": 181
       },
       "get": {
         "tags": [
@@ -5644,7 +6346,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 161
+        "x-bootimus-order": 179
       },
       "post": {
         "tags": [
@@ -5677,7 +6379,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 162
+        "x-bootimus-order": 180
       }
     },
     "/api/tools": {
@@ -6086,7 +6788,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 158
+        "x-bootimus-order": 176
       },
       "get": {
         "tags": [
@@ -6108,7 +6810,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 155
+        "x-bootimus-order": 173
       },
       "post": {
         "tags": [
@@ -6141,7 +6843,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 156
+        "x-bootimus-order": 174
       },
       "put": {
         "tags": [
@@ -6185,7 +6887,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 157
+        "x-bootimus-order": 175
       }
     },
     "/api/users/reset-password": {
@@ -6231,7 +6933,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 159
+        "x-bootimus-order": 177
       }
     },
     "/api/users/totp/reset": {
@@ -6266,7 +6968,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 160
+        "x-bootimus-order": 178
       }
     },
     "/api/webhook": {
@@ -6290,7 +6992,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 147
+        "x-bootimus-order": 165
       },
       "put": {
         "tags": [
@@ -6323,7 +7025,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 148
+        "x-bootimus-order": 166
       }
     },
     "/api/webhook/test": {
@@ -6347,7 +7049,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 149
+        "x-bootimus-order": 167
       }
     },
     "/autoexec.ipxe": {
@@ -6371,7 +7073,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 189
+        "x-bootimus-order": 207
       }
     },
     "/autoinstall/{filename}": {
@@ -6406,7 +7108,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 194
+        "x-bootimus-order": 212
       }
     },
     "/boot-auth": {
@@ -6441,7 +7143,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 203
+        "x-bootimus-order": 221
       }
     },
     "/boot-event": {
@@ -6508,7 +7210,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 191
+        "x-bootimus-order": 209
       }
     },
     "/boot-menu-image": {
@@ -6551,7 +7253,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 188
+        "x-bootimus-order": 206
       }
     },
     "/boot/{cache_dir}/{path}": {
@@ -6595,7 +7297,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 193
+        "x-bootimus-order": 211
       }
     },
     "/bootenv/{filename}": {
@@ -6630,7 +7332,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 197
+        "x-bootimus-order": 215
       }
     },
     "/diskimage/callback": {
@@ -6690,7 +7392,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 201
+        "x-bootimus-order": 219
       }
     },
     "/diskimage/job": {
@@ -6725,7 +7427,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 200
+        "x-bootimus-order": 218
       }
     },
     "/files/{filename}": {
@@ -6760,7 +7462,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 196
+        "x-bootimus-order": 214
       }
     },
     "/health": {
@@ -6835,7 +7537,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 195
+        "x-bootimus-order": 213
       }
     },
     "/inventory": {
@@ -6870,7 +7572,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 190
+        "x-bootimus-order": 208
       }
     },
     "/isos/{filename}": {
@@ -6905,7 +7607,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 192
+        "x-bootimus-order": 210
       }
     },
     "/logout": {
@@ -6981,7 +7683,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 202
+        "x-bootimus-order": 220
       }
     },
     "/menu.ipxe": {
@@ -7015,7 +7717,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 187
+        "x-bootimus-order": 205
       }
     },
     "/metrics": {
@@ -7074,7 +7776,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 199
+        "x-bootimus-order": 217
       }
     },
     "/tools/{path}": {
@@ -7109,7 +7811,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 198
+        "x-bootimus-order": 216
       }
     }
   },
