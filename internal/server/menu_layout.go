@@ -332,10 +332,11 @@ func (mb *MenuBuilder) buildArrangedMenus() string {
 }
 
 func (layout *arrangedMenus) menu(menu uint, selected string) string {
-	label, title := "start", ipxeText(layout.mb.menuTitle())
+	label, above, title := "start", "start", layout.mb.menuTitle()
 	timeout := layout.mb.menuTimeoutMs()
 	if menu != 0 {
 		label = fmt.Sprintf("group%d", menu)
+		above = layout.label(layout.parents[menu])
 		title += " - " + ipxeText(layout.groups[menu].Name)
 	} else if layout.mb.nextBootImageID > 0 && timeout == 0 {
 		timeout = 10000
@@ -352,7 +353,7 @@ func (layout *arrangedMenus) menu(menu uint, selected string) string {
 	if timeout > 0 {
 		fmt.Fprintf(&sb, " --timeout %d", timeout)
 	}
-	fmt.Fprintf(&sb, " selected || goto %s\ngoto ${selected}\n\n", label)
+	fmt.Fprintf(&sb, " selected || goto %s\ngoto ${selected}\n\n", above)
 	return sb.String()
 }
 
@@ -367,7 +368,7 @@ func (mb *MenuBuilder) buildArrangedToolsMenu() string {
 		back = ipxeText(layout.groups[parent].Name)
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, ":tools\nmenu %s - Tools\n", ipxeText(mb.menuTitle()))
+	fmt.Fprintf(&sb, ":tools\nmenu %s - Tools\n", mb.menuTitle())
 	for _, tool := range layout.spare {
 		fmt.Fprintf(&sb, "item tool-%s %s\n", tool.Name, ipxeText(tool.DisplayName))
 	}

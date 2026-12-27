@@ -27,7 +27,7 @@ item group1 Back to Linux
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group3
+choose --timeout 25000 selected || goto group1
 goto ${selected}
 
 :group2
@@ -39,7 +39,7 @@ item start Back to Main Menu
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group2
+choose --timeout 25000 selected || goto start
 goto ${selected}
 
 :group1
@@ -53,13 +53,13 @@ item start Back to Main Menu
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group1
+choose --timeout 25000 selected || goto start
 goto ${selected}
 
 :iso1
 echo Booting zeta...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=1 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:01
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:01 || goto failed
 goto start
 :iso2
 echo Booting Alpha...
@@ -72,7 +72,7 @@ goto start
 :iso3
 echo Booting Debian...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=3 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:01
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:01 || goto failed
 goto group1
 :iso4
 echo Booting Rocky...
@@ -90,7 +90,7 @@ goto start
 :iso6
 echo Booting Old...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=6 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:01
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:01 || goto failed
 goto group5
 :tools
 menu Head office - Tools
@@ -166,7 +166,7 @@ item group1 Back to Linux
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group3
+choose --timeout 25000 selected || goto group1
 goto ${selected}
 
 :group2
@@ -178,7 +178,7 @@ item start Back to Main Menu
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group2
+choose --timeout 25000 selected || goto start
 goto ${selected}
 
 :group1
@@ -192,13 +192,13 @@ item start Back to Main Menu
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group1
+choose --timeout 25000 selected || goto start
 goto ${selected}
 
 :iso1
 echo Booting zeta...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=1 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:01
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:01 || goto failed
 goto start
 :iso2
 echo Booting Alpha...
@@ -211,7 +211,7 @@ goto start
 :iso3
 echo Booting Debian...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=3 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:01
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:01 || goto failed
 goto group1
 :iso4
 echo Booting Rocky...
@@ -229,7 +229,7 @@ goto start
 :iso6
 echo Booting Old...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:01&image=6 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:01
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:01 || goto failed
 goto group5
 :tools
 menu Head office - Tools
@@ -309,7 +309,7 @@ item group1 Back to Linux
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group3
+choose --timeout 25000 selected || goto group1
 goto ${selected}
 
 :group2
@@ -321,7 +321,7 @@ item start Back to Main Menu
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group2
+choose --timeout 25000 selected || goto start
 goto ${selected}
 
 :group1
@@ -335,13 +335,13 @@ item start Back to Main Menu
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group1
+choose --timeout 25000 selected || goto start
 goto ${selected}
 
 :iso1
 echo Booting zeta...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=1 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:02
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:02 || goto failed
 goto start
 :iso2
 echo Booting Alpha...
@@ -354,7 +354,7 @@ goto start
 :iso3
 echo Booting Debian...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=3 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:02
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:02 || goto failed
 goto group1
 :iso4
 echo Booting Rocky...
@@ -372,7 +372,7 @@ goto start
 :iso6
 echo Booting Old...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=6 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:02
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:02 || goto failed
 goto group5
 :tools
 menu Head office - Tools
@@ -455,7 +455,7 @@ item group1 Back to Linux
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group3
+choose --timeout 25000 selected || goto group1
 goto ${selected}
 
 :group2
@@ -467,7 +467,7 @@ item start Back to Main Menu
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group2
+choose --timeout 25000 selected || goto start
 goto ${selected}
 
 :group1
@@ -481,13 +481,13 @@ item start Back to Main Menu
 item local Boot from Local Disk
 item shell Drop to iPXE shell
 item reboot Reboot
-choose --timeout 25000 selected || goto group1
+choose --timeout 25000 selected || goto start
 goto ${selected}
 
 :iso1
 echo Booting zeta...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=1 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:02
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/zeta.iso?mac=02:00:00:00:00:02 || goto failed
 goto start
 :iso2
 echo Booting Alpha...
@@ -500,7 +500,7 @@ goto start
 :iso3
 echo Booting Debian...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=3 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:02
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/linux/debian.iso?mac=02:00:00:00:00:02 || goto failed
 goto group1
 :iso4
 echo Booting Rocky...
@@ -518,7 +518,7 @@ goto start
 :iso6
 echo Booting Old...
 chain --autofree http://192.0.2.10:8080/boot-event?mac=02:00:00:00:00:02&image=6 ||
-sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:02
+sanboot --no-describe --drive 0x80 http://192.0.2.10:8080/isos/old.iso?mac=02:00:00:00:00:02 || goto failed
 goto group5
 :tools
 menu Head office - Tools

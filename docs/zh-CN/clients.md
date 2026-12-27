@@ -423,7 +423,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/clients/menu-preview
 ```
 
-响应数据包含 `mac`、`known_client`、`client_name`、`next_boot_image`、`kind`(`menu` 或 `install`)、`script` 和 `script_url`(客户端加载脚本的地址)。可选参数 `draft` 接受一个 JSON 对象,包含尚未保存的 Boot Menu 设置(`title`、`menu_timeout`、`default_menu_item`、`locked_menu_local_boot`、`locked_menu_timeout`)。只读用户也可以调用此端点。
+响应数据包含 `mac`、`known_client`、`client_name`、`next_boot_image`、`kind`(`menu` 或 `install`)、`script` 和 `script_url`(客户端加载脚本的地址)。可选参数 `draft` 接受一个 JSON 对象,包含尚未保存的 Boot Menu 设置(`title`、`menu_timeout`、`default_menu_item`、`locked_menu_local_boot`、`locked_menu_timeout`)。只读用户也可以调用此端点。对他们,SAN 目标的密码会被遮盖。
 
 ## 从 iSCSI 或 AoE 引导
 
