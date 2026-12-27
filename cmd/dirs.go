@@ -30,6 +30,25 @@ func resolveBootloadersDir() string {
 	return filepath.Join(dataDir(), "bootloaders")
 }
 
+func resolveMirrorsDir() string {
+	if d := viper.GetString("mirrors_dir"); d != "" {
+		return d
+	}
+	return filepath.Join(dataDir(), "mirrors")
+}
+
+func validateMirrorsDir(data, iso, bootloaders, mirrors string) error {
+	if dirContains(mirrors, data) {
+		return fmt.Errorf("mirrors_dir %q must not be the data directory or contain it (data_dir is %q)", mirrors, data)
+	}
+	for name, other := range map[string]string{"iso_dir": iso, "bootloaders_dir": bootloaders} {
+		if dirContains(mirrors, other) || dirContains(other, mirrors) {
+			return fmt.Errorf("mirrors_dir %q and %s %q must not be the same directory or sit inside one another", mirrors, name, other)
+		}
+	}
+	return nil
+}
+
 func absClean(path string) string {
 	if abs, err := filepath.Abs(path); err == nil {
 		return abs

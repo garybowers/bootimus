@@ -5,12 +5,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"bootimus/internal/auth"
+	"bootimus/internal/mirror"
 	"bootimus/internal/models"
+	"bootimus/internal/profiles"
 	"bootimus/internal/storage"
 	"bootimus/internal/storage/storagetest"
 )
@@ -55,6 +58,12 @@ var viewerReadRoutes = map[string]bool{
 	"/api/deployment-profiles":       true,
 	"/api/clients/effective":         true,
 	"/api/enrolment-rules":           true,
+	"/api/mirrors":                   true,
+	"/api/mirrors/detail":            true,
+	"/api/mirrors/presets":           true,
+	"/api/mirrors/compare":           true,
+	"/api/mirrors/client-config":     true,
+	"/api/mirrors/export":            true,
 	"/api/theme":                     true,
 	"/api/usb":                       true,
 	"/api/usb/download":              true,
@@ -123,7 +132,9 @@ func newAccessEnv(t *testing.T) *accessEnv {
 		t.Fatal(err)
 	}
 
-	srv := &Server{config: &Config{Storage: store, Auth: mgr, ServerAddr: "10.0.0.1", HTTPPort: 8080, DataDir: t.TempDir()}}
+	srv := &Server{config: &Config{Storage: store, Auth: mgr, ServerAddr: "10.0.0.1", HTTPPort: 8080, DataDir: t.TempDir(), ProfileManager: profiles.NewManager(store)}}
+	srv.mirrors = mirror.NewManager(store, filepath.Join(srv.config.DataDir, "mirrors"))
+	t.Cleanup(srv.mirrors.Stop)
 	mux := http.NewServeMux()
 	srv.setupAdminInterface(mux)
 	t.Cleanup(srv.audit.wait)

@@ -110,6 +110,19 @@ type Storage interface {
 	ApplyEnrolment(mac string, update EnrolmentUpdate) error
 	ListUnenrolledClients() ([]*models.Client, error)
 
+	ListPackageMirrors() ([]*models.PackageMirror, error)
+	GetPackageMirror(name string) (*models.PackageMirror, error)
+	CreatePackageMirror(mirror *models.PackageMirror, channels []*models.PackageChannel) error
+	UpdatePackageMirror(mirror *models.PackageMirror) error
+	UpdatePackageMirrorSync(id uint, status models.PackageSyncStatus) error
+	DeletePackageMirror(id uint) error
+	ListPackageSnapshots(mirrorID uint) ([]*models.PackageSnapshot, error)
+	CreatePackageSnapshot(snapshot *models.PackageSnapshot) error
+	DeletePackageSnapshot(id uint) error
+	ListPackageChannels(mirrorID uint) ([]*models.PackageChannel, error)
+	SavePackageChannel(channel *models.PackageChannel) error
+	DeletePackageChannel(id uint) error
+
 	GetWebhookConfig() (*models.WebhookConfig, error)
 	UpdateWebhookConfig(cfg *models.WebhookConfig) error
 

@@ -184,6 +184,31 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/prof
 | `boot_params_with_squashfs` | Nein | Alternative Boot-Parameter, wenn ein squashfs erkannt wird |
 | `auto_install_type` | Nein | Auto-Install-Format: `preseed`, `kickstart`, `autoinstall`, `autounattend`, `autoyast`, `agama`, `ignition`, `proxmox` (siehe [Auto-Install](auto-install.md#unterstützte-formate)) |
 | `boot_method` | Nein | Boot-Methode überschreiben (z.B. `wimboot` für Windows) |
+| `package_mirrors` | Nein | Vorlagen, die beim Hinzufügen eines [Paketspiegels](package-mirrors.md) angeboten werden; siehe [unten](#vorlagen-für-paketspiegel) |
+
+### Vorlagen für Paketspiegel
+
+Ein Profil kann auch die Paketquellen seiner Distribution beschreiben. Jeder Eintrag in `package_mirrors` ist eine Vorlage für [Paketspiegel](package-mirrors.md):
+
+```json
+"package_mirrors": [
+  {
+    "id": "my-distro",
+    "name": "My Distro 5",
+    "size_hint": "about 40 GB",
+    "format": "apt",
+    "upstreams": ["https://packages.example.org/my-distro"],
+    "repositories": ["stable", "stable-updates"],
+    "components": ["main"],
+    "architectures": ["amd64"],
+    "verify_signatures": true,
+    "keyring": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n...",
+    "client_key": "/usr/share/keyrings/my-distro.gpg"
+  }
+]
+```
+
+Am einfachsten erzeugst du eine Vorlage mit **Export Preset** bei einem funktionierenden Spiegel. Füge sie im Formular für eigene Profile unter **Package Mirror Presets** ein. Wird ein Profil über die API ohne `package_mirrors` gespeichert, bleiben seine Vorlagen erhalten; eine leere Liste entfernt sie.
 
 ## Platzhalter
 
