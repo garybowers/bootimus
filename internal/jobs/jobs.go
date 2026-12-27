@@ -28,6 +28,9 @@ const (
 	historyLimit = 100
 	saveInterval = 5 * time.Second
 	stopTimeout  = 10 * time.Second
+
+	saveAttempts   = 5
+	saveRetryDelay = 2 * time.Second
 )
 
 var (
@@ -38,6 +41,7 @@ var (
 	ErrNotRetryable = errors.New("this job cannot be started again from here")
 	ErrStopped      = errors.New("the server is shutting down")
 	ErrUnknownKind  = errors.New("unknown kind of job")
+	ErrStorage      = errors.New("the job list could not be read or saved")
 )
 
 type Store interface {
@@ -150,7 +154,7 @@ func (m *Manager) Limit(queue string, simultaneous int) {
 func (m *Manager) Start() error {
 	rows, err := m.store.ListJobs()
 	if err != nil {
-		return fmt.Errorf("read jobs: %w", err)
+		return fmt.Errorf("%w: %w", ErrStorage, err)
 	}
 	for _, row := range rows {
 		if !active(row.State) {
@@ -213,7 +217,7 @@ func (m *Manager) Submit(request Request) (Job, error) {
 	}
 	rows, err := m.store.ListJobs()
 	if err != nil {
-		return Job{}, fmt.Errorf("read jobs: %w", err)
+		return Job{}, fmt.Errorf("%w: %w", ErrStorage, err)
 	}
 	row := models.Job{
 		Kind:       request.Kind,
@@ -224,7 +228,7 @@ func (m *Manager) Submit(request Request) (Job, error) {
 		Parameters: string(parameters),
 	}
 	if err := m.store.CreateJob(&row); err != nil {
-		return Job{}, fmt.Errorf("save job: %w", err)
+		return Job{}, fmt.Errorf("%w: %w", ErrStorage, err)
 	}
 	m.forgetOld(rows, row)
 	return m.enqueue(row), nil
@@ -345,10 +349,25 @@ func (m *Manager) saveRegularly(e *entry) func() {
 	}
 }
 
-func (m *Manager) save(e *entry) {
+func (m *Manager) save(e *entry) bool {
 	row := e.snapshot()
 	if err := m.store.UpdateJob(&row); err != nil {
 		log.Printf("Jobs: failed to save the state of %s: %v", row.Title, err)
+		return false
+	}
+	return true
+}
+
+func (m *Manager) saveResult(e *entry) {
+	for range saveAttempts {
+		if m.save(e) {
+			return
+		}
+		select {
+		case <-time.After(saveRetryDelay):
+		case <-m.ctx.Done():
+			return
+		}
 	}
 }
 
@@ -369,7 +388,7 @@ func (m *Manager) finish(e *entry, err error) {
 	}
 	row := e.row
 	e.mu.Unlock()
-	m.save(e)
+	m.saveResult(e)
 	if row.Error != "" {
 		log.Printf("Jobs: %s failed: %s", row.Title, row.Error)
 	} else {
@@ -454,7 +473,7 @@ func (m *Manager) own() ([]Job, error) {
 	m.mu.Unlock()
 	rows, err := m.store.ListJobs()
 	if err != nil {
-		return nil, fmt.Errorf("read jobs: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrStorage, err)
 	}
 	list := make([]Job, 0, len(rows))
 	for _, row := range rows {
@@ -568,7 +587,7 @@ func (m *Manager) Retry(id string) error {
 	row.BytesDone, row.BytesTotal, row.Percent = 0, 0, 0
 	row.StartedAt, row.FinishedAt = nil, nil
 	if err := m.store.UpdateJob(row); err != nil {
-		return fmt.Errorf("save job: %w", err)
+		return fmt.Errorf("%w: %w", ErrStorage, err)
 	}
 	m.enqueue(*row)
 	return nil
@@ -587,7 +606,10 @@ func (m *Manager) Dismiss(id string) error {
 	if _, err := m.store.GetJob(number); err != nil {
 		return ErrNotFound
 	}
-	return m.store.DeleteJobs([]uint{number})
+	if err := m.store.DeleteJobs([]uint{number}); err != nil {
+		return fmt.Errorf("%w: %w", ErrStorage, err)
+	}
+	return nil
 }
 
 func (m *Manager) ClearFinished() (int, error) {

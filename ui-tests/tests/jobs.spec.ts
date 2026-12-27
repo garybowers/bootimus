@@ -157,6 +157,7 @@ test('failed jobs ask for attention and can be retried, cancelled and removed', 
     await expect(jobsButton(page)).toHaveAccessibleName('Jobs, 1 need attention');
     await jobsButton(page).click();
     await expect(jobsButton(page)).toHaveAccessibleName('Jobs');
+    await expect(toast(page, `failed: ${name}`)).toHaveCount(0);
     await expect(job(page, name)).toContainText('HTTP 503');
     origin.failing(false);
     await job(page, name).getByRole('button', { name: `Retry: ${name}` }).click();

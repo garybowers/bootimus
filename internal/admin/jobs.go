@@ -124,6 +124,8 @@ func (h *Handler) jobError(w http.ResponseWriter, err error) {
 		status = http.StatusNotFound
 	case errors.Is(err, jobs.ErrStopped):
 		status = http.StatusServiceUnavailable
+	case errors.Is(err, jobs.ErrStorage):
+		status = http.StatusInternalServerError
 	}
 	h.sendJSON(w, status, Response{Success: false, Error: jobs.Redact(err.Error())})
 }

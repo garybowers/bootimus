@@ -16,6 +16,7 @@ let jobsTimer = null;
 let jobsLoaded = false;
 let jobsFailed = false;
 const jobsReportedHere = new Set();
+const jobNotices = new Set();
 
 function jobActive(job) {
     return job.state === 'queued' || job.state === 'running';
@@ -104,9 +105,9 @@ function reportFinishedJobs() {
     fresh.forEach(job => reportJobHere(job.kind, job.target, false));
     if (loud.length > 3) {
         const failed = loud.filter(job => job.state !== 'succeeded').length;
-        showAlert(t('jobs.notify.many', { succeeded: loud.length - failed, failed }), failed ? 'error' : 'success');
+        notifyJobs(t('jobs.notify.many', { succeeded: loud.length - failed, failed }), failed ? 'error' : 'success');
     } else {
-        loud.forEach(job => showAlert(jobNotice(job), job.state === 'succeeded' ? 'success' : 'error'));
+        loud.forEach(job => notifyJobs(jobNotice(job), job.state === 'succeeded' ? 'success' : 'error'));
     }
     return fresh;
 }
@@ -118,6 +119,22 @@ function jobNotice(job) {
 
 function fillJobText(key, values) {
     return t(key).replace(/{{(\w+)}}/g, (_, name) => values[name] ?? '');
+}
+
+function notifyJobs(message, type) {
+    if (!document.getElementById('jobs-panel').hidden) {
+        announce(message, type === 'error');
+        return;
+    }
+    jobNotices.add(message);
+    showAlert(message, type);
+}
+
+function dismissJobNotices() {
+    [...document.getElementById('notification-container').children]
+        .filter(notice => jobNotices.has(notice.dataset.message))
+        .forEach(notice => notice.dismiss());
+    jobNotices.clear();
 }
 
 async function refreshPagesAfter(finished) {
@@ -292,6 +309,7 @@ function setJobsOpen(open, returnFocus) {
     panel.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
     if (open) {
+        dismissJobNotices();
         const seen = readSeenJobs();
         if (seen) saveSeenJobs(seen.known, []);
         renderJobsButton();
