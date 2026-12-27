@@ -50,7 +50,7 @@ for (const theme of themes) {
       await page.locator('#images-tab .subtab[data-subtab="image-groups"]').click();
       await check('image-groups');
       await page.evaluate((mac) => (window as any).showClientDetail(mac), seed.mac);
-      await expect(page.locator('#client-detail-header h2')).toBeVisible();
+      await expect(page.locator('#client-detail-header').getByRole('heading').first()).toBeVisible();
       await check('client-detail');
       expect(found).toEqual({});
     });
@@ -63,13 +63,15 @@ for (const theme of themes) {
     const ids = await page.locator('.modal').evaluateAll(els => els.map(el => el.id));
     expect(ids.filter(id => id !== 'console-modal' && !dialogs.some(([known]) => known === id))).toEqual([]);
     const found: Record<string, Finding[]> = {};
+    const unnamed: string[] = [];
     for (const [id, script] of dialogs) {
       await openDialog(page, id, script, seed);
-      await expect(page.locator(`#${id} [role="dialog"]`)).toHaveAccessibleName(/\S/);
+      if (!(await page.locator(`#${id}`).getByRole('dialog', { name: /\S/ }).count())) unnamed.push(id);
       const violations = await scan(page);
       if (violations.length) found[id] = violations;
       await closeDialog(page, id);
     }
+    expect.soft(unnamed, 'dialogs without a role and a name').toEqual([]);
     expect(found).toEqual({});
   });
 }
