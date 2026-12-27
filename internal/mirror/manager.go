@@ -152,15 +152,19 @@ func Due(mirror *models.PackageMirror, last, now time.Time) bool {
 	return !next.IsZero() && !next.After(now)
 }
 
+func (m *Manager) dir(name string) string {
+	return filepath.Join(m.root, filepath.Clean("/"+name))
+}
+
 func (m *Manager) files(name string) *blobStore {
-	return &blobStore{root: filepath.Join(m.root, name)}
+	return &blobStore{root: m.dir(name)}
 }
 
 func (m *Manager) lock(name string) (func(), error) {
 	if !ValidName(name) {
 		return nil, fmt.Errorf("invalid mirror name %q", name)
 	}
-	dir := filepath.Join(m.root, name)
+	dir := m.dir(name)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return nil, fmt.Errorf("create mirror directory: %w", err)
 	}
@@ -180,7 +184,10 @@ func (m *Manager) lock(name string) (func(), error) {
 }
 
 func (m *Manager) isLocked(name string) bool {
-	f, err := os.OpenFile(filepath.Join(m.root, name, ".lock"), os.O_RDWR, 0644)
+	if !ValidName(name) {
+		return false
+	}
+	f, err := os.OpenFile(filepath.Join(m.dir(name), ".lock"), os.O_RDWR, 0644)
 	if err != nil {
 		return false
 	}
@@ -270,7 +277,7 @@ func (m *Manager) Remove(name string) error {
 	}
 	m.routes.forget(name)
 	m.forgetUsage(name)
-	dir := filepath.Join(m.root, name)
+	dir := m.dir(name)
 	for _, sub := range []string{"pool", "snapshots", "tmp", "keys"} {
 		if err := os.RemoveAll(filepath.Join(dir, sub)); err != nil {
 			unlock()

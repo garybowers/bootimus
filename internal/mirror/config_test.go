@@ -3,6 +3,7 @@ package mirror
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -232,6 +233,18 @@ func TestFormatBytes(t *testing.T) {
 	for n, want := range map[int64]string{0: "0 bytes", 999: "999 bytes", 1500: "1.5 kB", 114_000_000_000: "114.0 GB", 2_500_000_000_000_000: "2500.0 TB"} {
 		if got := FormatBytes(n); got != want {
 			t.Errorf("FormatBytes(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestMirrorDirectoriesStayInsideTheRoot(t *testing.T) {
+	m := &Manager{root: filepath.Join(t.TempDir(), "mirrors")}
+	if got := m.dir("arch"); got != filepath.Join(m.root, "arch") {
+		t.Errorf("dir = %q", got)
+	}
+	for _, name := range []string{"..", "../..", "../other", "a/../../other", "/etc"} {
+		if got := m.dir(name); got != m.root && !strings.HasPrefix(got, m.root+string(filepath.Separator)) {
+			t.Errorf("dir(%q) = %q, outside %q", name, got, m.root)
 		}
 	}
 }
