@@ -57,8 +57,12 @@ func (server *Server) handleBootMenuImage(writer http.ResponseWriter, request *h
 		http.Error(writer, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	mac, valid := bootMAC(request.URL.Query().Get("mac"))
-	identifier, err := strconv.ParseUint(request.URL.Query().Get("image"), 10, 32)
+	server.answerBootMenuImage(writer, request.URL.Query(), bootCaller{commit: true})
+}
+
+func (server *Server) answerBootMenuImage(writer http.ResponseWriter, fields url.Values, caller bootCaller) {
+	mac, valid := bootMAC(fields.Get("mac"))
+	identifier, err := strconv.ParseUint(fields.Get("image"), 10, 32)
 	if !valid || err != nil || identifier == 0 {
 		http.Error(writer, "Invalid image selection", http.StatusBadRequest)
 		return
@@ -80,11 +84,11 @@ func (server *Server) handleBootMenuImage(writer http.ResponseWriter, request *h
 		fmt.Fprint(writer, server.imagePasswordForm(mac, image.ID))
 		return
 	}
-	server.serveBootMenuImage(writer, mac, image, bootMenuAccess{imageID: image.ID})
+	server.serveBootMenuImage(writer, mac, image, bootMenuAccess{imageID: image.ID, draft: caller.draft}, caller.commit)
 }
 
-func (server *Server) serveBootMenuImage(writer http.ResponseWriter, mac string, image *models.Image, access bootMenuAccess) {
-	if client, err := server.config.Storage.GetClient(mac); err == nil && client.NextBootImage == image.Filename {
+func (server *Server) serveBootMenuImage(writer http.ResponseWriter, mac string, image *models.Image, access bootMenuAccess, commit bool) {
+	if client, err := server.config.Storage.GetClient(mac); commit && err == nil && client.NextBootImage == image.Filename {
 		if err := server.config.Storage.ClearNextBootImage(mac); err != nil {
 			http.Error(writer, "Unable to confirm next boot", http.StatusServiceUnavailable)
 			return
