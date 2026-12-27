@@ -59,7 +59,9 @@ func (mb *MenuBuilder) buildAutoInstallChoiceMenu(image *models.Image) string {
 		return ""
 	}
 	back := "start"
-	if image.GroupID != nil && mb.bootAccess.imageID == 0 {
+	if mb.layout != nil && mb.bootAccess.imageID == 0 {
+		back = mb.layout.label(mb.layout.imageMenu(image))
+	} else if image.GroupID != nil && mb.bootAccess.imageID == 0 {
 		back = fmt.Sprintf("group%d", *image.GroupID)
 	}
 	label := func(value string) string {
