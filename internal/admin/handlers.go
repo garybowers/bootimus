@@ -1675,7 +1675,9 @@ func (h *Handler) extractImageFiles(ctx context.Context, run *jobs.Run, filename
 		go func() {
 			time.Sleep(5 * time.Second)
 			h.extractionMu.Lock()
-			delete(h.extractionStates, filename)
+			if h.extractionStates[filename] == state {
+				delete(h.extractionStates, filename)
+			}
 			h.extractionMu.Unlock()
 		}()
 	}()
