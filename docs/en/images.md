@@ -67,6 +67,25 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
 curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
+### Background Jobs
+
+Downloads and extractions run on the server, so they carry on when you leave the page or close the browser. The bell in the title bar shows how many jobs are running or waiting. It opens a list with their progress, and tells you when one finishes or fails, even if that happened while you were away. Package mirror jobs and disk image jobs are in the same list.
+
+- **At the same time**: up to two image downloads, two netboot or tool downloads, and two extractions. The rest wait their turn.
+- **Unfinished files**: a download gets its real name only once it is complete and its checksum matches. Until then it is a hidden `.bootimus-….partial` file that scans ignore and the boot menu never offers.
+- **Cancel and retry**: cancelling removes the unfinished file. Retry starts again from the beginning.
+- **Restarts**: if Bootimus stops, its jobs are shown as **Interrupted** and can be retried. They do not start again by themselves.
+- **History**: finished jobs stay in the list for 30 days, up to 100 of them. Clearing the list deletes no images.
+
+Uploads are different: the file comes from your browser, so keep the page open until the upload has finished.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/jobs
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/cancel?id=12"
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/retry?id=12"
+bootimus jobs
+```
+
 ### Checksums and Update Notifications
 
 **Verification on download.** When an ISO is fetched through **Get Images** (the built-in catalogue), Bootimus looks for a published checksum file next to it (`SHA256SUMS`, `sha256sum.txt` and similar) and hashes the download as it streams. A mismatch fails the download and removes the file, so a truncated or tampered image never reaches the boot menu. Downloads from a plain URL can be verified too by passing a `sha256` or a `checksum_url` to `/api/images/download`:

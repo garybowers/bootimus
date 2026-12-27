@@ -63,6 +63,25 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
 curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
+### Tareas en segundo plano
+
+Las descargas y extracciones se ejecutan en el servidor, así que continúan aunque salgas de la página o cierres el navegador. La campana de la barra de título muestra cuántas tareas están en curso o en espera. Abre una lista con su progreso y te avisa cuando una termina o falla, aunque haya ocurrido en tu ausencia. Las tareas de réplicas de paquetes y de imágenes de disco están en la misma lista.
+
+- **A la vez**: hasta dos descargas de imágenes, dos de netboot o herramientas, y dos extracciones. El resto espera su turno.
+- **Archivos sin terminar**: una descarga recibe su nombre real solo cuando está completa y su suma de verificación coincide. Hasta entonces es un archivo oculto `.bootimus-….partial` que los escaneos ignoran y el menú de arranque nunca ofrece.
+- **Cancelar y reintentar**: cancelar elimina el archivo sin terminar. Reintentar empieza desde el principio.
+- **Reinicios**: si Bootimus se detiene, sus tareas aparecen como **Interrumpida** y puedes reintentarlas. No se reanudan solas.
+- **Historial**: las tareas terminadas permanecen 30 días en la lista, con un máximo de 100. Vaciar la lista no borra imágenes.
+
+Las subidas son distintas: el archivo sale de tu navegador, así que mantén la página abierta hasta que termine la subida.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/jobs
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/cancel?id=12"
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/retry?id=12"
+bootimus jobs
+```
+
 ### Sumas de verificación y avisos de actualización
 
 **Verificación al descargar.** Cuando una ISO se obtiene a través de **Get Images** (el catálogo integrado), Bootimus busca un archivo de sumas de verificación publicado junto a ella (`SHA256SUMS`, `sha256sum.txt` y similares) y calcula el hash de la descarga mientras la transmite. Si no coincide, la descarga falla y el archivo se elimina, de modo que una imagen truncada o manipulada nunca llega al menú de arranque. Las descargas desde una URL cualquiera también se pueden verificar pasando un `sha256` o una `checksum_url` a `/api/images/download`:

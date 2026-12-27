@@ -63,6 +63,25 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
 curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
+### 后台任务
+
+下载和提取在服务器上运行,因此离开页面或关闭浏览器后仍会继续。标题栏中的铃铛显示正在运行或等待的任务数量。点击可打开带进度的列表;任务完成或失败时会通知您,即使当时您不在。软件包镜像任务和磁盘映像任务也在同一列表中。
+
+- **同时运行**:最多两个镜像下载、两个 netboot 或工具下载,以及两个提取任务。其余任务排队等待。
+- **未完成的文件**:下载完整且校验和匹配后,文件才会使用真实名称。在此之前,它是隐藏的 `.bootimus-….partial` 文件,扫描会忽略它,引导菜单也不会提供它。
+- **取消和重试**:取消会删除未完成的文件。重试会从头开始。
+- **重启**:如果 Bootimus 停止,其任务会显示为**已中断**,可以重试,但不会自动恢复。
+- **历史记录**:已结束的任务在列表中保留 30 天,最多 100 个。清空列表不会删除镜像。
+
+上传则不同:文件来自您的浏览器,请在上传完成前保持页面打开。
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/jobs
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/cancel?id=12"
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/retry?id=12"
+bootimus jobs
+```
+
 ### 校验和与更新通知
 
 **下载时校验。** 通过 **Get Images**(内建目录)获取 ISO 时,Bootimus 会在其旁边寻找已发布的校验和文件(`SHA256SUMS`、`sha256sum.txt` 及类似文件),并在下载流式进行的同时计算哈希。不匹配会导致下载失败并删除文件,因此被截断或被篡改的镜像绝不会进入引导菜单。从普通 URL 下载时,也可以通过向 `/api/images/download` 传入 `sha256` 或 `checksum_url` 进行校验:
