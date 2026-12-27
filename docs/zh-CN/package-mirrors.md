@@ -174,7 +174,7 @@ url --url={{SERVER_URL}}/mirror/fedora-44/stable/releases/44/Everything/x86_64/o
 repo --name=updates --baseurl={{SERVER_URL}}/mirror/fedora-44/stable/updates/44/Everything/x86_64/
 ```
 
-要为不同的机器组提供不同的通道,请在每个客户端组上设置一个[变量](auto-install.md#概述),例如 `channel`,并用 `{{VAR.channel}}` 代替 `stable`。
+要为不同的机器组提供不同的通道,请在每个客户端组上设置一个[变量](auto-install.md#变量),例如 `channel`,并用 `{{VAR.channel}}` 代替 `stable`。
 
 ## 限制
 

@@ -174,7 +174,7 @@ url --url={{SERVER_URL}}/mirror/fedora-44/stable/releases/44/Everything/x86_64/o
 repo --name=updates --baseurl={{SERVER_URL}}/mirror/fedora-44/stable/updates/44/Everything/x86_64/
 ```
 
-Чтобы дать группам машин разные каналы, задайте в каждой группе клиентов [переменную](auto-install.md#обзор), например `channel`, и напишите `{{VAR.channel}}` вместо `stable`.
+Чтобы дать группам машин разные каналы, задайте в каждой группе клиентов [переменную](auto-install.md#переменные), например `channel`, и напишите `{{VAR.channel}}` вместо `stable`.
 
 ## Ограничения
 
