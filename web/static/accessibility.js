@@ -37,11 +37,17 @@ function focusElement(el) {
     return document.activeElement === el;
 }
 
+function spokenText(el) {
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
+    return copy.textContent.trim();
+}
+
 function focusSignature(el) {
     return [
         el.tagName, el.getAttribute('onclick'), el.getAttribute('onchange'), el.getAttribute('name'),
         el.getAttribute('type'), el.getAttribute('aria-label'), el.dataset.focusKey,
-        el.matches('button, a, summary') ? el.textContent.trim().slice(0, 80) : '',
+        el.matches('button, a, summary') ? spokenText(el).slice(0, 80) : '',
     ].join('|');
 }
 
@@ -136,7 +142,10 @@ function headingFor(el) {
     return '';
 }
 
-const scrollRegionObserver = new ResizeObserver(entries => entries.forEach(({ target }) => updateScrollRegion(target)));
+const scrollRegionObserver = new ResizeObserver(entries => entries.forEach(({ target }) => {
+    const region = target.closest('.table-scroll');
+    if (region) updateScrollRegion(region);
+}));
 
 function updateScrollRegion(region) {
     const scrolls = region.scrollWidth > region.clientWidth || region.scrollHeight > region.clientHeight;

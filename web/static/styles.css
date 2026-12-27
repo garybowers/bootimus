@@ -572,6 +572,7 @@ input, textarea, select {
 }
 input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
 .checkbox-group { display: flex; align-items: center; gap: 10px; }
+.checkbox-group label { margin-bottom: 0; }
 input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; flex: none; padding: 0; accent-color: var(--accent); vertical-align: middle; }
 
 /* Badges */
@@ -961,6 +962,8 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
 .modal-content:focus-visible,
 .user-profile-dropdown button:focus-visible { outline-offset: -2px; }
 #main-content:focus { outline: none; }
+:is(h2, h3)[tabindex="-1"] { width: fit-content; }
+:is(h2, h3)[tabindex="-1"]:focus-visible { outline-offset: -2px; }
 .upload-area:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .skip-link {
@@ -1088,7 +1091,7 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
 
 @media (max-width: 480px) {
     .res-grid { grid-template-columns: minmax(0, 1fr); }
-    .card p, #pxe-debug-summary { overflow-wrap: anywhere; }
+    .card p, .alert, #pxe-debug-summary { overflow-wrap: anywhere; }
 }
 
 @media (prefers-reduced-motion: reduce) {
