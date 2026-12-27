@@ -275,6 +275,19 @@ test('automatic updates can be paused from the account menu', async ({ page }) =
   expect(requests).toBe(0);
 });
 
+test('an error on screen does not cover the title bar or the menu button', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.evaluate(() => (window as unknown as { showAlert: (text: string, type: string) => void }).showAlert('Something went wrong', 'error'));
+  await expect(page.locator('.notification.show')).toBeVisible();
+  await page.locator('.user-profile-button').click();
+  await expect(page.locator('#user-profile-dropdown')).toHaveClass(/show/);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#nav-toggle').click();
+  await expect(page.locator('.sidebar-nav')).toBeVisible();
+  await expect(page.locator('.notification.show')).toBeVisible();
+});
+
 test('every page can be reached and fits on a 320 pixel wide screen', async ({ page }) => {
   await loginAsAdmin(page);
   await createClientViaUI(page, randomMAC(), `narrow-${testSuffix()}`);

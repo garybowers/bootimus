@@ -727,12 +727,12 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; flex: n
 
 /* Notifications */
 .notification-container {
-    position: fixed; top: 20px; right: 20px; z-index: 10000;
+    position: fixed; top: 96px; right: 20px; z-index: 10000; pointer-events: none;
     display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 40px));
 }
 .notification {
     padding: 14px 18px; border-radius: var(--radius);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-lg); pointer-events: auto;
     display: flex; align-items: flex-start; gap: 10px;
     color: white; font-size: 13px; font-weight: 500;
     transform: translateX(400px); transition: transform 0.3s ease, opacity 0.3s ease; opacity: 0;
@@ -1194,6 +1194,7 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
     header { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
     .header-subtitle { display: none; }
     .header-content { flex: 1 1 auto; }
+    .notification-container { top: auto; bottom: 12px; left: 12px; right: 12px; max-width: none; }
     .header-controls { flex-wrap: wrap; }
     .lang-select { min-width: 0; max-width: 150px; }
     .nav-toggle { display: inline-flex; }
