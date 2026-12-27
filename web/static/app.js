@@ -36,6 +36,8 @@ async function showLoginScreen() {
     document.getElementById('main-header').style.display = 'none';
     document.getElementById('main-app').style.display = 'none';
     document.getElementById('login-error').style.display = 'none';
+    refreshInert();
+    updatePageTitle();
 
     // Load available auth backends
     try {
@@ -60,9 +62,7 @@ async function showLoginScreen() {
     }
 
     if (pendingLoginError) {
-        const errorDiv = document.getElementById('login-error');
-        errorDiv.textContent = pendingLoginError;
-        errorDiv.style.display = 'block';
+        setLoginError(pendingLoginError);
         pendingLoginError = null;
     }
 
@@ -109,11 +109,28 @@ function consumeOIDCRedirect() {
     pendingLoginError = params.get('oidc_error');
 }
 
+function setLoginError(message, invalid) {
+    const errorDiv = document.getElementById('login-error');
+    errorDiv.textContent = message;
+    errorDiv.style.display = message ? 'block' : 'none';
+    ['login-username', 'login-password', 'login-totp-code'].forEach(id => {
+        const input = document.getElementById(id);
+        const wrong = !!invalid && isShown(input);
+        input.toggleAttribute('aria-invalid', false);
+        if (wrong) input.setAttribute('aria-invalid', 'true');
+        if (message) input.setAttribute('aria-describedby', 'login-error');
+        else input.removeAttribute('aria-describedby');
+    });
+}
+
 function showApp() {
     applyRole();
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('main-header').style.display = '';
     document.getElementById('main-app').style.display = '';
+    refreshInert();
+    updatePageTitle();
+    if (topDialog()) focusElement(topDialog().content);
     if (macFromHash()) handleClientDetailHash();
 }
 
@@ -125,7 +142,8 @@ async function handleLogin(e) {
     const totpGroup = document.getElementById('login-totp-group');
     const codeInput = document.getElementById('login-totp-code');
     const code = totpGroup.style.display !== 'none' ? codeInput.value.trim() : '';
-    const errorDiv = document.getElementById('login-error');
+
+    setLoginError('');
 
     try {
         const res = await fetch(`${API_BASE}/login`, {
@@ -145,21 +163,21 @@ async function handleLogin(e) {
             initApp();
         } else if (data.totp_required) {
             totpGroup.style.display = 'block';
-            errorDiv.textContent = data.message || 'Enter your two-factor code';
-            errorDiv.style.display = 'block';
+            setLoginError(data.message || 'Enter your two-factor code');
             codeInput.focus();
         } else {
-            errorDiv.textContent = data.error || 'Login failed';
-            errorDiv.style.display = 'block';
+            setLoginError(data.error || 'Login failed', true);
             if (totpGroup.style.display !== 'none') codeInput.select();
+            else document.getElementById('login-password').focus();
         }
     } catch (err) {
-        errorDiv.textContent = 'Connection error';
-        errorDiv.style.display = 'block';
+        setLoginError('Connection error');
     }
 }
 
 function logout() {
+    dialogStack.slice().reverse().forEach(entry => closeModal(entry.modal.id));
+    closeUserProfile(false);
     clearToken();
     showLoginScreen();
     document.getElementById('login-form').reset();
@@ -261,10 +279,13 @@ function openModal(modalId) {
     const modal = document.getElementById(modalId);
     applyReadOnlyToModal(modal);
     modal.classList.add('active');
+    dialogOpened(modal);
 }
 
 function closeModal(modalId) {
-    document.getElementById(modalId).classList.remove('active');
+    const modal = document.getElementById(modalId);
+    modal.classList.remove('active');
+    dialogClosed(modal);
     if (modalId === 'get-images-modal' && typeof clearGetISOPolling === 'function') clearGetISOPolling();
     if (modalId === 'console-modal') disconnectClientConsole();
 }
@@ -278,28 +299,20 @@ function injectModalCloseButtons() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-icon modal-close';
-        btn.setAttribute('aria-label', 'Close');
-        btn.title = 'Close';
+        btn.dataset.i18nAriaLabel = 'common.close';
+        btn.dataset.i18nTitle = 'common.close';
+        btn.setAttribute('aria-label', t('common.close'));
+        btn.title = t('common.close');
         btn.innerHTML = svg;
         btn.addEventListener('click', () => closeModal(modal.id));
         header.appendChild(btn);
-    });
-    // Backdrop click closes the modal. e.target === modal means the click
-    // was on the dimmed area outside .modal-content, not bubbled up from
-    // inside the panel.
-    document.querySelectorAll('.modal').forEach(modal => {
-        if (!modal.id || modal.dataset.backdropWired) return;
-        modal.dataset.backdropWired = '1';
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal(modal.id);
-        });
     });
 }
 document.addEventListener('DOMContentLoaded', injectModalCloseButtons);
 
 function toggleUserProfile() {
     const dropdown = document.getElementById('user-profile-dropdown');
-    dropdown.classList.toggle('show');
+    setUserProfileOpen(!dropdown.classList.contains('show'));
 }
 
 // Close dropdown when clicking outside
@@ -308,7 +321,7 @@ document.addEventListener('click', (e) => {
     const button = document.querySelector('.user-profile-button');
 
     if (dropdown && button && !dropdown.contains(e.target) && !button.contains(e.target)) {
-        dropdown.classList.remove('show');
+        closeUserProfile(false);
     }
 });
 
@@ -391,69 +404,7 @@ function applyReadOnlyToModal(modal) {
 }
 
 function showNotification(message, type = 'info') {
-    // Create notification element
-    const notification = document.createElement('div');
-    notification.style.cssText = `
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        padding: 15px 20px;
-        border-radius: 8px;
-        color: white;
-        font-weight: 500;
-        z-index: 10000;
-        max-width: 400px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-        animation: slideIn 0.3s ease-out;
-    `;
-
-    // Set background colour based on type
-    if (type === 'success') {
-        notification.style.background = 'linear-gradient(135deg, #10b981, #059669)';
-    } else if (type === 'error') {
-        notification.style.background = 'linear-gradient(135deg, #ef4444, #dc2626)';
-    } else {
-        notification.style.background = 'linear-gradient(135deg, #3b82f6, #2563eb)';
-    }
-
-    notification.textContent = message;
-
-    // Add animation styles if not already present
-    if (!document.getElementById('notification-styles')) {
-        const style = document.createElement('style');
-        style.id = 'notification-styles';
-        style.textContent = `
-            @keyframes slideIn {
-                from {
-                    transform: translateX(400px);
-                    opacity: 0;
-                }
-                to {
-                    transform: translateX(0);
-                    opacity: 1;
-                }
-            }
-            @keyframes slideOut {
-                from {
-                    transform: translateX(0);
-                    opacity: 1;
-                }
-                to {
-                    transform: translateX(400px);
-                    opacity: 0;
-                }
-            }
-        `;
-        document.head.appendChild(style);
-    }
-
-    document.body.appendChild(notification);
-
-    // Auto-remove after 4 seconds
-    setTimeout(() => {
-        notification.style.animation = 'slideOut 0.3s ease-out';
-        setTimeout(() => notification.remove(), 300);
-    }, 4000);
+    showAlert(message, type);
 }
 
 let appInitialised = false;
@@ -477,9 +428,10 @@ function initApp() {
 
     // Refresh every 30 seconds
     setInterval(() => {
+        if (autoUpdatesPaused()) return;
         loadStats();
         loadActiveSessions();
-        const activeTab = (document.querySelector('.nav-item.active') || document.querySelector('.tab.active')).dataset.tab;
+        const activeTab = document.querySelector('.nav-item.active').dataset.tab;
         if (activeTab === 'clients') loadClients();
         if (activeTab === 'images') loadImages();
         if (activeTab === 'public-files') loadPublicFiles();
@@ -489,12 +441,13 @@ function initApp() {
 
     // Refresh server info more frequently for live stats (every 5 seconds)
     setInterval(() => {
-        const activeTab = (document.querySelector('.nav-item.active') || document.querySelector('.tab.active')).dataset.tab;
+        if (autoUpdatesPaused()) return;
+        const activeTab = document.querySelector('.nav-item.active').dataset.tab;
         if (activeTab === 'server') { loadServerInfo(); loadReplicaStatus(); }
     }, 5000);
 
     // Refresh active sessions more frequently (every 3 seconds)
-    setInterval(loadActiveSessions, 3000);
+    setInterval(() => { if (!autoUpdatesPaused()) loadActiveSessions(); }, 3000);
 }
 
 // Initialise
@@ -520,17 +473,14 @@ function setupTabs() {
                 if (location.hash.startsWith('#clients/')) history.replaceState(null, '', location.pathname + location.search);
             }
             // Update sidebar active state
-            document.querySelectorAll('.sidebar-nav .nav-item').forEach(n => n.classList.remove('active'));
-            item.classList.add('active');
+            setCurrentPage(item.dataset.tab);
+            closeNav(false);
 
             // Update tab content
             document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
             document.getElementById(`${item.dataset.tab}-tab`).classList.add('active');
 
-            // Also update hidden tabs for compat
-            document.querySelectorAll('.tabs .tab').forEach(t => t.classList.remove('active'));
-            const matchingTab = document.querySelector(`.tabs .tab[data-tab="${item.dataset.tab}"]`);
-            if (matchingTab) matchingTab.classList.add('active');
+            if (isShown(document.getElementById('main-app'))) focusPageHeading();
 
             if (item.dataset.tab === 'images') loadGroups();
             if (item.dataset.tab === 'clients') { loadClientGroups(); loadDeploymentProfiles(true); loadEnrolmentRules(true); }
@@ -548,10 +498,6 @@ function setupTabs() {
         });
     });
 
-    // Keep old tab click handlers for modal tabs
-    document.querySelectorAll('#image-properties-modal .tabs .tab').forEach(tab => {
-        // These are handled by switchPropsTab, no action needed
-    });
 }
 
 // Stats
@@ -614,9 +560,7 @@ function renderActiveSessions(sessions) {
                     </div>
                     <div class="session-activity">${escapeHtml(session.activity)}</div>
                 </div>
-                <div class="progress-bar">
-                    <div class="progress-fill" style="width: ${progress}%"></div>
-                </div>
+                ${progressBarHTML(progress, t('progress.of', { name: session.filename }))}
                 <div class="progress-text">
                     ${formatBytes(session.bytes_read)} / ${formatBytes(session.total_bytes)}
                     (${progress}%) - ${speed} MB/s - ${elapsed}s elapsed
@@ -681,7 +625,7 @@ async function powerClient(action) {
         const res = await authFetch(`${API_BASE}/clients/power?mac=${encodeURIComponent(mac)}&action=${encodeURIComponent(action)}`, { method: 'POST' });
         const data = await res.json();
         result.textContent = (data.success ? '✓ ' : '✗ ') + (data.message || data.error || '');
-        result.style.color = data.success ? 'var(--teal, green)' : 'var(--danger)';
+        result.style.color = data.success ? 'var(--success)' : 'var(--danger)';
     } catch (err) {
         result.textContent = '✗ ' + err.message;
         result.style.color = 'var(--danger)';
@@ -716,11 +660,19 @@ function openClientConsole(mac) {
         fontSize: 13,
         fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
         theme: { background: '#000000' },
+        screenReaderMode: true,
     });
     consoleFit = new FitAddon.FitAddon();
     consoleTerm.loadAddon(consoleFit);
     consoleTerm.open(host);
     consoleFit.fit();
+    consoleTerm.textarea.setAttribute('aria-label', t('console.terminal'));
+    consoleTerm.attachCustomKeyEventHandler(event => {
+        if (event.key !== 'Enter' || !event.ctrlKey || !event.shiftKey) return true;
+        event.preventDefault();
+        if (event.type === 'keydown') document.getElementById('console-disconnect-btn').focus();
+        return false;
+    });
 
     const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
     const url = `${scheme}://${window.location.host}${API_BASE}/clients/console?mac=${encodeURIComponent(mac)}`;
@@ -745,7 +697,7 @@ function openClientConsole(mac) {
                 return;
             }
             const failed = msg.type === 'error' || msg.type === 'closed';
-            consoleSetStatus(msg.message || msg.type, failed ? 'var(--danger)' : 'var(--teal, green)');
+            consoleSetStatus(msg.message || msg.type, failed ? 'var(--danger)' : 'var(--success)');
             if (failed) consoleTerm.writeln(`\r\n[${msg.message || msg.type}]`);
             return;
         }
@@ -857,20 +809,20 @@ async function loadGroupSchedules(groupId) {
             container.innerHTML = '<div style="color: var(--text-secondary); font-size: 12px;">No schedules yet.</div>';
             return;
         }
-        container.innerHTML = tasks.map(t => {
-            const last = t.last_run ? new Date(t.last_run).toLocaleString() : 'never';
-            const status = t.last_status || '—';
-            const param = t.action_param ? ` <code>${escapeHtml(t.action_param)}</code>` : '';
+        container.innerHTML = tasks.map(task => {
+            const last = task.last_run ? new Date(task.last_run).toLocaleString() : 'never';
+            const status = task.last_status || '—';
+            const param = task.action_param ? ` <code>${escapeHtml(task.action_param)}</code>` : '';
             return `
                 <div style="padding: 8px; margin-bottom: 6px; background: var(--bg-secondary); border-radius: var(--radius-sm); display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                    <span class="status-dot ${t.enabled ? 'on' : 'off'}" title="${t.enabled ? 'Enabled' : 'Disabled'}"></span>
+                    ${statusDot(task.enabled, t(task.enabled ? 'status.enabled' : 'status.disabled'))}
                     <div style="flex: 1; min-width: 200px;">
-                        <div><strong>${escapeHtml(t.name)}</strong> — ${escapeHtml(t.action_type)}${param}</div>
-                        <div style="color: var(--text-muted); font-size: 11px;"><code>${escapeHtml(t.cron_expr)}</code> · last: ${last} (${escapeHtml(status)})</div>
+                        <div><strong>${escapeHtml(task.name)}</strong> — ${escapeHtml(task.action_type)}${param}</div>
+                        <div style="color: var(--text-muted); font-size: 11px;"><code>${escapeHtml(task.cron_expr)}</code> · last: ${last} (${escapeHtml(status)})</div>
                     </div>
-                    <button type="button" class="btn btn-sm" onclick="runScheduleNow(${t.id})">Run Now</button>
-                    <button type="button" class="btn btn-sm" onclick="toggleSchedule(${t.id}, ${!t.enabled})">${t.enabled ? 'Disable' : 'Enable'}</button>
-                    <button type="button" class="btn btn-sm btn-danger" onclick="deleteSchedule(${t.id})">Delete</button>
+                    <button type="button" class="btn btn-sm" onclick="runScheduleNow(${task.id})">Run Now</button>
+                    <button type="button" class="btn btn-sm" onclick="toggleSchedule(${task.id}, ${!task.enabled})">${task.enabled ? 'Disable' : 'Enable'}</button>
+                    <button type="button" class="btn btn-sm btn-danger" onclick="deleteSchedule(${task.id})">Delete</button>
                 </div>
             `;
         }).join('');
@@ -893,6 +845,7 @@ async function saveNewSchedule() {
     };
     if (!body.name || !body.cron_expr) {
         showAlert('Name and cron expression are required', 'error');
+        showFieldError(document.getElementById(body.name ? 'cg-sched-cron' : 'cg-sched-name'), t('form.field_required'));
         return;
     }
     try {
@@ -1013,7 +966,7 @@ async function testWebhook() {
         const res = await authFetch(`${API_BASE}/webhook/test`, { method: 'POST' });
         const data = await res.json();
         result.textContent = (data.success ? '✓ ' : '✗ ') + (data.message || data.error || '');
-        result.style.color = data.success ? 'var(--teal, green)' : 'var(--danger)';
+        result.style.color = data.success ? 'var(--success)' : 'var(--danger)';
     } catch (err) {
         result.textContent = '✗ ' + err.message;
         result.style.color = 'var(--danger)';
@@ -1222,6 +1175,7 @@ async function uploadRestore() {
     const file = input && input.files && input.files[0];
     if (!file) {
         showAlert('Choose a backup file first', 'error');
+        showFieldError(input, t('form.field_required'));
         return;
     }
     if (!confirm(`Restore "${file.name}"?\n\nThe current database, bootloader configuration and settings will be replaced the next time Bootimus restarts. ISOs are not affected.`)) return;
@@ -1294,7 +1248,7 @@ function renderServerInfo(info) {
         const C = 2 * Math.PI * r;
         const offset = C - (Math.max(0, Math.min(100, pct)) / 100) * C;
         return `
-            <svg viewBox="0 0 ${size} ${size}">
+            <svg viewBox="0 0 ${size} ${size}" aria-hidden="true">
                 <circle class="res-gauge-track" cx="${size/2}" cy="${size/2}" r="${r}"
                         fill="none" stroke-width="${stroke}"/>
                 <circle class="res-gauge-fill" cx="${size/2}" cy="${size/2}" r="${r}"
@@ -1497,7 +1451,11 @@ function updateClientsBulkUI() {
     const count = document.getElementById('clients-bulk-count');
     const n = selectedClientMacs.size;
     if (wrap) wrap.style.display = n > 0 ? 'flex' : 'none';
-    if (count) count.textContent = n + ' selected';
+    if (count) {
+        const text = t('ui.selected_count', { n });
+        if (count.textContent !== text && (n > 0 || count.textContent)) announce(text);
+        count.textContent = text;
+    }
     const selectAll = document.getElementById('clients-select-all');
     if (selectAll) {
         const total = (clients || []).length;
@@ -1650,8 +1608,8 @@ function clientRowHTML(client, includeGroupCell) {
                         </td>` : '';
     return `
                     <tr class="row-clickable" onclick="showClientDetail(${jsArg(client.mac_address)})">
-                        <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${selectedClientMacs.has(client.mac_address) ? 'checked' : ''} onchange="toggleClientSelection(${jsArg(client.mac_address)}, this.checked)"></td>
-                        <td><code>${escapeHtml(client.mac_address)}</code></td>
+                        <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" aria-label="${escapeHtml(t('table.select_row', { name: client.name || client.mac_address }))}" ${selectedClientMacs.has(client.mac_address) ? 'checked' : ''} onchange="toggleClientSelection(${jsArg(client.mac_address)}, this.checked)"></td>
+                        <td><button type="button" class="row-open"><code>${escapeHtml(client.mac_address)}</code></button></td>
                         <td>${escapeHtml(client.name || '-')}${client.enrollment_state ? ' ' + enrollmentStateBadge(client.enrollment_state) : ''}${deploymentProfileBadge(client)}</td>
                         <td>
                             <span class="badge ${client.static ? 'badge-success' : 'badge-info'}">
@@ -1659,7 +1617,7 @@ function clientRowHTML(client, includeGroupCell) {
                             </span>
                         </td>
                         <td class="col-dot">
-                            <span class="status-dot ${client.enabled ? 'on' : 'off'}" title="${client.enabled ? 'Enabled' : 'Disabled'}"></span>
+                            ${statusDot(client.enabled, t(client.enabled ? 'status.enabled' : 'status.disabled'))}
                         </td>
                         <td>
                             ${client.bootloader_set ?
@@ -1713,11 +1671,11 @@ function renderClientsTable() {
         colspan = 12;
         theadHtml = `
                 <tr>
-                    <th class="col-check"><input type="checkbox" id="clients-select-all" onchange="toggleClientsSelectAll(this.checked)" title="Select all"></th>
+                    <th class="col-check"><input type="checkbox" id="clients-select-all" onchange="toggleClientsSelectAll(this.checked)" title="${t('table.select_all')}" aria-label="${t('table.select_all')}"></th>
                     <th>MAC Address</th>
                     <th>Name</th>
                     <th>Type</th>
-                    <th class="col-dot" title="Enabled / Disabled">On</th>
+                    <th class="col-dot" title="Enabled / Disabled">On <span class="sr-only">(Enabled / Disabled)</span></th>
                     <th>Bootloader</th>
                     <th>Group</th>
                     <th>Assigned Images</th>
@@ -1731,11 +1689,11 @@ function renderClientsTable() {
         colspan = 11;
         theadHtml = `
                 <tr>
-                    <th class="col-check"><input type="checkbox" id="clients-select-all" onchange="toggleClientsSelectAll(this.checked)" title="Select all"></th>
+                    <th class="col-check"><input type="checkbox" id="clients-select-all" onchange="toggleClientsSelectAll(this.checked)" title="${t('table.select_all')}" aria-label="${t('table.select_all')}"></th>
                     <th>MAC Address</th>
                     <th>Name</th>
                     <th>Type</th>
-                    <th class="col-dot" title="Enabled / Disabled">On</th>
+                    <th class="col-dot" title="Enabled / Disabled">On <span class="sr-only">(Enabled / Disabled)</span></th>
                     <th>Bootloader</th>
                     <th>Assigned Images</th>
                     <th>Boot Count</th>
@@ -1766,9 +1724,9 @@ function renderClientsTable() {
             out += `
                     <tr class="tr-group" data-group-key="${dataKey}" onclick="toggleClientGroupFromEvent(this)">
                         <td colspan="${colspan}" style="background: var(--bg-tertiary); cursor: pointer; user-select: none;">
-                            <span style="display: inline-block; width: 14px; color: var(--text-secondary);">${collapsed ? '▶' : '▼'}</span>
+                            <button type="button" class="row-open" aria-expanded="${!collapsed}"><span aria-hidden="true" style="display: inline-block; width: 14px; color: var(--text-secondary);">${collapsed ? '▶' : '▼'}</span>
                             <strong style="color: var(--text-primary);">${escapeHtml(group.name)}</strong>
-                            <span style="color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px;">${members.length} ${members.length === 1 ? 'client' : 'clients'}</span>
+                            <span style="color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px;">${members.length} ${members.length === 1 ? 'client' : 'clients'}</span></button>
                         </td>
                     </tr>`;
             if (!collapsed) {
@@ -1782,9 +1740,9 @@ function renderClientsTable() {
             out += `
                     <tr class="tr-group" data-group-key="${dataKey}" onclick="toggleClientGroupFromEvent(this)">
                         <td colspan="${colspan}" style="background: var(--bg-tertiary); cursor: pointer; user-select: none;">
-                            <span style="display: inline-block; width: 14px; color: var(--text-secondary);">${collapsed ? '▶' : '▼'}</span>
+                            <button type="button" class="row-open" aria-expanded="${!collapsed}"><span aria-hidden="true" style="display: inline-block; width: 14px; color: var(--text-secondary);">${collapsed ? '▶' : '▼'}</span>
                             <strong style="color: var(--text-primary);">Ungrouped</strong>
-                            <span style="color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px;">${ungrouped.length} ${ungrouped.length === 1 ? 'client' : 'clients'}</span>
+                            <span style="color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px;">${ungrouped.length} ${ungrouped.length === 1 ? 'client' : 'clients'}</span></button>
                         </td>
                     </tr>`;
             if (!collapsed) {
@@ -1794,14 +1752,14 @@ function renderClientsTable() {
         bodyHtml = out;
     }
 
-    container.innerHTML = `
+    renderKeepingScroll(container, `
         <div class="table-scroll">
         <table>
             <thead>${theadHtml}</thead>
             <tbody>${bodyHtml}</tbody>
         </table>
         </div>
-    `;
+    `);
     updateClientsBulkUI();
 }
 
@@ -1812,11 +1770,13 @@ function showAddClientModal() {
 
 let clientDetailMac = null;
 let clientDetailClient = null;
+let clientDetailFocusPending = false;
 let clientDetailTimelineBefore = '';
 let clientDetailTimelineItems = [];
 let clientDetailInventory = null;
 let clientDetailInventoryHistory = null;
 
+const TIMELINE_STATUS_KEYS = { ok: 'status.success', failed: 'status.failed', pending: 'status.pending' };
 const TIMELINE_KIND_LABELS = { boot: 'Boot', install: 'Install', disk: 'Disk', dhcp: 'DHCP', audit: 'Change' };
 
 function clientDetailHash(mac) {
@@ -1830,9 +1790,13 @@ function macFromHash() {
 }
 
 function activateClientDetailPanel() {
-    document.querySelectorAll('.sidebar-nav .nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === 'clients'));
+    setCurrentPage('clients');
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     document.getElementById('client-detail-tab').classList.add('active');
+}
+
+function showClientInTitle(client) {
+    document.title = `${client.name || client.mac_address} – ${t('app.title')}`;
 }
 
 async function showClientDetail(mac, options) {
@@ -1843,6 +1807,7 @@ async function showClientDetail(mac, options) {
         history.pushState({ clientDetail: mac }, '', clientDetailHash(mac));
     }
     clientDetailMac = mac;
+    clientDetailFocusPending = !opts.fromHash;
     clientDetailTimelineBefore = '';
     clientDetailTimelineItems = [];
     clientDetailInventory = null;
@@ -1852,6 +1817,7 @@ async function showClientDetail(mac, options) {
     document.getElementById('client-detail-actions').innerHTML = '';
     document.getElementById('client-detail-hardware-history').style.display = 'none';
     document.getElementById('client-detail-hw-toggle').textContent = 'Show history';
+    document.getElementById('client-detail-hw-toggle').setAttribute('aria-expanded', 'false');
     await refreshClientDetail();
 }
 
@@ -1869,6 +1835,11 @@ async function refreshClientDetail() {
         clientDetailClient = data.data;
         if (!sanTargetsLoaded) await loadSANTargets(true);
         renderClientDetailHeader(clientDetailClient);
+        showClientInTitle(clientDetailClient);
+        if (clientDetailFocusPending) {
+            clientDetailFocusPending = false;
+            if (!topDialog()) focusPageHeading();
+        }
         renderClientDetailActions(clientDetailClient);
         renderClientDetailOverview(clientDetailClient);
         renderClientDetailProvisioning(clientDetailClient);
@@ -1922,7 +1893,7 @@ function renderClientDetailHeader(client) {
     const header = document.getElementById('client-detail-header');
     header.innerHTML = `
         <div class="client-detail-title">
-            <h1>${escapeHtml(client.name || 'Unnamed client')}</h1>
+            <h2>${escapeHtml(client.name || 'Unnamed client')}</h2>
             <code>${escapeHtml(client.mac_address)}</code>
         </div>
         <div class="client-detail-badges">${clientDetailBadges(client)}</div>
@@ -2167,6 +2138,7 @@ function toggleClientDetailInventoryHistory() {
     const show = panel.style.display === 'none';
     panel.style.display = show ? '' : 'none';
     btn.textContent = show ? 'Hide history' : 'Show history';
+    btn.setAttribute('aria-expanded', String(show));
 }
 
 function renderClientDetailInventoryHistory() {
@@ -2184,7 +2156,7 @@ function renderClientDetailInventoryHistory() {
             ${cols.map(([, key]) => {
                 const v = inventoryValue(h, key);
                 const changed = older && inventoryValue(older, key) !== v;
-                return `<td>${changed ? `<span class="hw-changed" title="Changed since the previous submission">${escapeHtml(v || '-')}</span>` : escapeHtml(v || '-')}</td>`;
+                return `<td>${changed ? `<span class="hw-changed" title="Changed since the previous submission">${escapeHtml(v || '-')} <span class="sr-only">(changed)</span></span>` : escapeHtml(v || '-')}</td>`;
             }).join('')}
         </tr>`;
     }).join('');
@@ -2251,7 +2223,7 @@ function renderClientTimeline() {
     }
     container.innerHTML = clientDetailTimelineItems.map(it => `
         <div class="timeline-item">
-            <span class="timeline-dot ${escapeHtml(it.status || 'info')}"></span>
+            <span class="timeline-dot ${escapeHtml(it.status || 'info')}"${TIMELINE_STATUS_KEYS[it.status] ? ` role="img" aria-label="${t(TIMELINE_STATUS_KEYS[it.status])}" title="${t(TIMELINE_STATUS_KEYS[it.status])}"` : ''}></span>
             <span class="timeline-time">${new Date(it.time).toLocaleString()}</span>
             <div>
                 <span class="timeline-kind">${escapeHtml(TIMELINE_KIND_LABELS[it.kind] || it.kind)}</span><strong>${escapeHtml(it.title || '')}</strong>
@@ -2270,7 +2242,7 @@ async function clientDetailPower(action) {
         const res = await authFetch(`${API_BASE}/clients/power?mac=${encodeURIComponent(mac)}&action=${encodeURIComponent(action)}`, { method: 'POST' });
         const data = await res.json();
         result.textContent = (data.success ? '✓ ' : '✗ ') + (data.message || data.error || '');
-        result.style.color = data.success ? 'var(--teal, green)' : 'var(--danger)';
+        result.style.color = data.success ? 'var(--success)' : 'var(--danger)';
         setTimeout(() => clientDetailPowerStatus(true), 3000);
     } catch (err) {
         result.textContent = '✗ ' + err.message;
@@ -2416,8 +2388,8 @@ async function loadClientBootHistory(mac) {
             const when = entry.created_at ? new Date(entry.created_at).toLocaleString() : '-';
             const img = entry.image_name || '(unknown)';
             const ok = entry.success
-                ? '<span class="status-dot on" title="Success"></span>'
-                : '<span class="status-dot off" title="Failed"></span>';
+                ? statusDot(true, t('status.success'))
+                : statusDot(false, t('status.failed'));
             const err = entry.error_msg ? `<div style="color: var(--danger); font-size: 12px;">${escapeHtml(entry.error_msg)}</div>` : '';
             const ip = entry.ip_address ? `<span style="color: var(--text-muted); font-size: 12px;">${escapeHtml(entry.ip_address)}</span>` : '';
             return `
@@ -2955,7 +2927,11 @@ function updateImagesBulkUI() {
     const count = document.getElementById('images-bulk-count');
     const n = selectedImageFilenames.size;
     if (wrap) wrap.style.display = n > 0 ? 'flex' : 'none';
-    if (count) count.textContent = n + ' selected';
+    if (count) {
+        const text = t('ui.selected_count', { n });
+        if (count.textContent !== text && (n > 0 || count.textContent)) announce(text);
+        count.textContent = text;
+    }
     const selectAll = document.getElementById('images-select-all');
     if (selectAll) {
         const total = (images || []).length;
@@ -3066,7 +3042,7 @@ function uploadRowHTML(u, includeGroupCell) {
     const errCls = u.error ? ' row-upload-error' : '';
     const statusText = u.error ? ('✗ ' + u.error) : (u.status || (u.progress.toFixed(1) + '%'));
     const dismissBtn = u.error
-        ? `<button class="btn btn-sm" onclick="dismissPendingUpload(${jsArg(u.filename)})" title="Dismiss">×</button>`
+        ? `<button class="btn btn-sm" onclick="dismissPendingUpload(${jsArg(u.filename)})" title="${t('ui.dismiss')}" aria-label="${t('ui.dismiss')}"><span aria-hidden="true">×</span></button>`
         : '';
     return `
                     <tr class="row-uploading${errCls}" data-upload="${fnSafe}">
@@ -3081,7 +3057,7 @@ function uploadRowHTML(u, includeGroupCell) {
                         <td><span style="color: var(--text-secondary);">-</span></td>
                         <td class="operations-cell">
                             <div class="progress-container" style="display: flex; align-items: center; gap: 8px;">
-                                <div class="progress-bar" style="flex: 1; height: 6px; background: var(--bg-tertiary); border-radius: 3px; overflow: hidden;">
+                                <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(u.progress)}" aria-label="${escapeHtml(t('progress.of', { name: u.name }))}" style="flex: 1; height: 6px; background: var(--bg-tertiary); border-radius: 3px; overflow: hidden;">
                                     <div class="progress-fill" style="width: ${u.progress}%; height: 100%; background: ${u.error ? 'var(--danger)' : 'var(--success)'}; transition: width 0.2s;"></div>
                                 </div>
                                 <span class="progress-text" style="font-size: 11px; color: var(--text-secondary); white-space: nowrap;">${escapeHtml(statusText)}</span>
@@ -3102,7 +3078,7 @@ function updateUploadRowDOM(filename) {
     const fill = row.querySelector('.progress-fill');
     const text = row.querySelector('.progress-text');
     if (fill) {
-        fill.style.width = u.progress + '%';
+        setProgress(fill, u.progress);
         fill.style.background = u.error ? 'var(--danger)' : 'var(--success)';
     }
     if (text) text.textContent = u.error ? ('✗ ' + u.error) : (u.status || (u.progress.toFixed(1) + '%'));
@@ -3129,9 +3105,9 @@ function imageRowHTML(img, includeGroupCell, depth = 0) {
     const checked = selectedImageFilenames.has(img.filename) ? 'checked' : '';
     return `
                     <tr class="${rowClass}"${rowTitle} onclick="showImagePropertiesModal(${jsArg(img.filename)})">
-                        <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" ${checked} onchange="toggleImageSelection(${jsArg(img.filename)}, this.checked)"></td>
+                        <td class="col-check" onclick="event.stopPropagation()"><input type="checkbox" aria-label="${escapeHtml(t('table.select_row', { name: img.name || img.filename }))}" ${checked} onchange="toggleImageSelection(${jsArg(img.filename)}, this.checked)"></td>
                         <td class="col-logo">${distroLogoHTML(img.distro)}</td>
-                        <td${namePadStyle}>${escapeHtml(img.name)}</td>
+                        <td${namePadStyle}><button type="button" class="row-open">${escapeHtml(img.name || img.filename)}</button></td>
                         <td><code>${escapeHtml(img.filename)}</code></td>
                         <td>${formatBytes(img.size)}</td>
                         <td>
@@ -3144,10 +3120,10 @@ function imageRowHTML(img, includeGroupCell, depth = 0) {
                             ${img.checksum_verified ? ' <span class="badge badge-success" title="SHA-256 ' + escapeHtml(img.checksum || '') + '">✓ Verified</span>' : ''}
                         </td>${groupCell}
                         <td class="col-dot">
-                            <span class="status-dot ${img.enabled ? 'on' : 'off'}" title="${img.enabled ? 'Enabled' : 'Disabled'}"></span>
+                            ${statusDot(img.enabled, t(img.enabled ? 'status.enabled' : 'status.disabled'))}
                         </td>
                         <td class="col-dot">
-                            <span class="status-dot ${img.public ? 'on' : 'off'}" title="${img.public ? 'Public' : 'Private'}"></span>
+                            ${statusDot(img.public, t(img.public ? 'status.public' : 'status.private'))}
                         </td>
                         <td style="white-space: nowrap;">
                             ${img.boot_method === 'kernel' ?
@@ -3161,7 +3137,7 @@ function imageRowHTML(img, includeGroupCell, depth = 0) {
                                 '<span class="badge badge-info">SAN</span>'
                             }
                             ${!img.sanboot_compatible && img.sanboot_hint && img.boot_method === 'sanboot' && !img.extracted ?
-                                ' <span title="'+escapeHtml(img.sanboot_hint)+'" style="color: #ff9800; cursor: help;">⚠</span>' :
+                                ' <span role="img" aria-label="'+escapeHtml(img.sanboot_hint)+'" title="'+escapeHtml(img.sanboot_hint)+'" style="color: var(--warning); cursor: help;">⚠</span>' :
                                 ''
                             }
                             ${img.extracted && img.boot_method === 'sanboot' ?
@@ -3172,14 +3148,12 @@ function imageRowHTML(img, includeGroupCell, depth = 0) {
                         <td class="operations-cell">
                             ${extractionProgress[img.filename] ? `
                                 <div class="progress-container">
-                                    <div class="progress-bar">
-                                        <div class="progress-fill" style="width: ${extractionProgress[img.filename].progress}%"></div>
-                                    </div>
+                                    ${progressBarHTML(extractionProgress[img.filename].progress, t('progress.of', { name: img.name || img.filename }))}
                                     <div class="progress-text">${escapeHtml(extractionProgress[img.filename].status)}</div>
                                 </div>
                             ` : (health !== 'ok'
-                                ? '<span style="color: var(--warning-hover); font-weight:500;">⚠ '+escapeHtml(health.reason)+'</span>'
-                                : '<span style="color: #4caf50;">✓ Ready</span>'
+                                ? '<span style="color: var(--warning); font-weight:500;">⚠ '+escapeHtml(health.reason)+'</span>'
+                                : '<span style="color: var(--success);">✓ Ready</span>'
                             )}
                         </td>
                     </tr>`;
@@ -3195,9 +3169,13 @@ function renderImagesTable() {
 
     syncImageGroupingButton();
 
-    const sortIcon = (column) => {
-        if (imageSortColumn !== column) return '↕';
-        return imageSortDirection === 'asc' ? '↑' : '↓';
+    const sortHeader = (column, label, full) => {
+        const active = imageSortColumn === column;
+        const ascending = imageSortDirection === 'asc';
+        const icon = active ? (ascending ? '↑' : '↓') : '↕';
+        const state = active ? ` aria-sort="${ascending ? 'ascending' : 'descending'}"` : '';
+        const extra = full ? ` <span class="sr-only">(${full})</span>` : '';
+        return `<th${state}${full ? ` class="col-dot" title="${full}"` : ''}><button type="button" class="th-sort" onclick="sortImages('${column}')">${label}${extra} <span aria-hidden="true">${icon}</span></button></th>`;
     };
 
     const sortedImages = getSortedImages().filter(img => rowMatchesFilter('images', [
@@ -3214,16 +3192,16 @@ function renderImagesTable() {
         colspan = 11;
         theadHtml = `
                 <tr>
-                    <th class="col-check"><input type="checkbox" id="images-select-all" onchange="toggleImagesSelectAll(this.checked)" title="Select all"></th>
-                    <th class="col-logo"></th>
-                    <th onclick="sortImages('name')" style="cursor: pointer;">Name ${sortIcon('name')}</th>
-                    <th onclick="sortImages('filename')" style="cursor: pointer;">Filename ${sortIcon('filename')}</th>
-                    <th onclick="sortImages('size')" style="cursor: pointer;">Size ${sortIcon('size')}</th>
-                    <th onclick="sortImages('distro')" style="cursor: pointer;">Distro ${sortIcon('distro')}</th>
-                    <th onclick="sortImages('group')" style="cursor: pointer;">Group ${sortIcon('group')}</th>
-                    <th onclick="sortImages('status')" style="cursor: pointer;" class="col-dot" title="Enabled / Disabled">On ${sortIcon('status')}</th>
-                    <th onclick="sortImages('visibility')" style="cursor: pointer;" class="col-dot" title="Public / Private">Pub ${sortIcon('visibility')}</th>
-                    <th onclick="sortImages('boot_method')" style="cursor: pointer;">Boot Method ${sortIcon('boot_method')}</th>
+                    <th class="col-check"><input type="checkbox" id="images-select-all" onchange="toggleImagesSelectAll(this.checked)" title="${t('table.select_all')}" aria-label="${t('table.select_all')}"></th>
+                    <th class="col-logo"><span class="sr-only">${t('table.logo')}</span></th>
+                    ${sortHeader('name', 'Name')}
+                    ${sortHeader('filename', 'Filename')}
+                    ${sortHeader('size', 'Size')}
+                    ${sortHeader('distro', 'Distro')}
+                    ${sortHeader('group', 'Group')}
+                    ${sortHeader('status', 'On', 'Enabled / Disabled')}
+                    ${sortHeader('visibility', 'Pub', 'Public / Private')}
+                    ${sortHeader('boot_method', 'Boot Method')}
                     <th>Operations</th>
                 </tr>`;
         bodyHtml = sortedImages.map(img => imageRowHTML(img, true)).join('');
@@ -3231,15 +3209,15 @@ function renderImagesTable() {
         colspan = 10;
         theadHtml = `
                 <tr>
-                    <th class="col-check"><input type="checkbox" id="images-select-all" onchange="toggleImagesSelectAll(this.checked)" title="Select all"></th>
-                    <th class="col-logo"></th>
-                    <th onclick="sortImages('name')" style="cursor: pointer;">Name ${sortIcon('name')}</th>
-                    <th onclick="sortImages('filename')" style="cursor: pointer;">Filename ${sortIcon('filename')}</th>
-                    <th onclick="sortImages('size')" style="cursor: pointer;">Size ${sortIcon('size')}</th>
-                    <th onclick="sortImages('distro')" style="cursor: pointer;">Distro ${sortIcon('distro')}</th>
-                    <th onclick="sortImages('status')" style="cursor: pointer;" class="col-dot" title="Enabled / Disabled">On ${sortIcon('status')}</th>
-                    <th onclick="sortImages('visibility')" style="cursor: pointer;" class="col-dot" title="Public / Private">Pub ${sortIcon('visibility')}</th>
-                    <th onclick="sortImages('boot_method')" style="cursor: pointer;">Boot Method ${sortIcon('boot_method')}</th>
+                    <th class="col-check"><input type="checkbox" id="images-select-all" onchange="toggleImagesSelectAll(this.checked)" title="${t('table.select_all')}" aria-label="${t('table.select_all')}"></th>
+                    <th class="col-logo"><span class="sr-only">${t('table.logo')}</span></th>
+                    ${sortHeader('name', 'Name')}
+                    ${sortHeader('filename', 'Filename')}
+                    ${sortHeader('size', 'Size')}
+                    ${sortHeader('distro', 'Distro')}
+                    ${sortHeader('status', 'On', 'Enabled / Disabled')}
+                    ${sortHeader('visibility', 'Pub', 'Public / Private')}
+                    ${sortHeader('boot_method', 'Boot Method')}
                     <th>Operations</th>
                 </tr>`;
 
@@ -3266,9 +3244,9 @@ function renderImagesTable() {
             let html = `
                     <tr class="tr-group" data-group-key="${dataKey}" onclick="toggleImageGroupFromEvent(this)">
                         <td colspan="${colspan}" style="background: var(--bg-tertiary); cursor: pointer; user-select: none; padding-left: ${10 + indent}px;">
-                            <span style="display: inline-block; width: 14px; color: var(--text-secondary);">${collapsed ? '▶' : '▼'}</span>
+                            <button type="button" class="row-open" aria-expanded="${!collapsed}"><span aria-hidden="true" style="display: inline-block; width: 14px; color: var(--text-secondary);">${collapsed ? '▶' : '▼'}</span>
                             <strong style="color: var(--text-primary);">${escapeHtml(node.name)}</strong>
-                            <span style="color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px;">${total} ${total === 1 ? 'image' : 'images'}</span>
+                            <span style="color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px;">${total} ${total === 1 ? 'image' : 'images'}</span></button>
                         </td>
                     </tr>`;
             if (!collapsed) {
@@ -3287,9 +3265,9 @@ function renderImagesTable() {
             out += `
                     <tr class="tr-group" data-group-key="${dataKey}" onclick="toggleImageGroupFromEvent(this)">
                         <td colspan="${colspan}" style="background: var(--bg-tertiary); cursor: pointer; user-select: none;">
-                            <span style="display: inline-block; width: 14px; color: var(--text-secondary);">${collapsed ? '▶' : '▼'}</span>
+                            <button type="button" class="row-open" aria-expanded="${!collapsed}"><span aria-hidden="true" style="display: inline-block; width: 14px; color: var(--text-secondary);">${collapsed ? '▶' : '▼'}</span>
                             <strong style="color: var(--text-primary);">Ungrouped</strong>
-                            <span style="color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px;">${ungroupedImgs.length} ${ungroupedImgs.length === 1 ? 'image' : 'images'}</span>
+                            <span style="color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px;">${ungroupedImgs.length} ${ungroupedImgs.length === 1 ? 'image' : 'images'}</span></button>
                         </td>
                     </tr>`;
             if (!collapsed) {
@@ -3307,14 +3285,14 @@ function renderImagesTable() {
         }
     }
 
-    container.innerHTML = `
+    renderKeepingScroll(container, `
         <div class="table-scroll">
         <table>
             <thead>${theadHtml}</thead>
             <tbody>${uploadHtml}${bodyHtml}</tbody>
         </table>
         </div>
-    `;
+    `);
     updateImagesBulkUI();
 }
 
@@ -3440,7 +3418,7 @@ function updateImagePropsProgress(filename) {
 
     if (p) {
         container.style.display = '';
-        fill.style.width = p.progress + '%';
+        setProgress(fill, p.progress);
         text.textContent = p.status;
         if (percent) percent.textContent = Math.round(p.progress) + '%';
         actionBtns.forEach(id => { const b = document.getElementById(id); if (b) b.disabled = true; });
@@ -3911,8 +3889,9 @@ async function copyAPIRefCurl(btn) {
     try {
         await copyText(code);
         btn.classList.add('copied');
+        announce(t('ui.copied'));
         const orig = btn.innerHTML;
-        btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
         setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = orig; }, 1200);
     } catch (e) {
         showAlert('Failed to copy', 'error');
@@ -3923,7 +3902,7 @@ function renderAPIReference(filter) {
     const container = document.getElementById('api-reference-content');
     if (!container) return;
     const q = (filter || '').trim().toLowerCase();
-    const copyIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    const copyIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
     let html = '';
     if (!apiReferenceSpec) {
         container.innerHTML = '<p style="color: var(--text-secondary); padding: 20px;">Loading the OpenAPI document…</p>';
@@ -3937,8 +3916,8 @@ function renderAPIReference(filter) {
         html += `<div class="api-section"><h3>${escapeHtml(section.category)}</h3>`;
         for (const e of matching) {
             const filledPath = fillAPIRefPath(e.path);
-            const noAuthBadge = e.publicAccess ? ' <span style="color: #ffb000; font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;">NO AUTH</span>' : '';
-            const readOnlyBadge = !e.publicAccess && e.readOnly ? ' <span style="color: #3498db; font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;" title="Available to read-only users">READ-ONLY OK</span>' : '';
+            const noAuthBadge = e.publicAccess ? ' <span style="color: var(--warning); font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;">NO AUTH</span>' : '';
+            const readOnlyBadge = !e.publicAccess && e.readOnly ? ' <span style="color: var(--info); font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;" title="Available to read-only users">READ-ONLY OK</span>' : '';
             const curl = buildAPIRefCurl(e.method, e.path, !!e.publicAccess, !!e.multipart);
             let detail = escapeHtml(e.desc);
             if (e.body) detail += ` ${e.multipart ? 'Multipart' : 'Body'}: <code>${escapeHtml(e.body)}</code>`;
@@ -3951,7 +3930,7 @@ function renderAPIReference(filter) {
                 </div>
                 <div class="api-curl">
                     <code>${escapeHtml(curl)}</code>
-                    <button type="button" onclick="copyAPIRefCurl(this)" title="Copy curl command">${copyIcon}</button>
+                    <button type="button" onclick="copyAPIRefCurl(this)" title="Copy curl command" aria-label="Copy curl command: ${escapeHtml(e.method)} ${escapeHtml(e.path)}">${copyIcon}</button>
                 </div>
             </div>`;
         }
@@ -4172,7 +4151,7 @@ async function loadTools() {
 
         let html = '';
         for (const tool of toolsList) {
-            html += `<div style="background: var(--bg-tertiary); padding: 22px 24px; border-radius: var(--radius); margin-bottom: 14px;">`;
+            html += `<div role="group" aria-labelledby="tool-name-${escapeHtml(tool.name)}" style="background: var(--bg-tertiary); padding: 22px 24px; border-radius: var(--radius); margin-bottom: 14px;">`;
 
             // Header row
             html += `<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">`;
@@ -4180,7 +4159,7 @@ async function loadTools() {
             // Left: info
             html += `<div>`;
             html += `<div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">`;
-            html += `<strong style="font-size: 16px;">${escapeHtml(tool.display_name)}</strong>`;
+            html += `<h3 class="item-title" id="tool-name-${escapeHtml(tool.name)}">${escapeHtml(tool.display_name)}</h3>`;
             html += `<span style="color: var(--text-muted); font-size: 13px;">v${escapeHtml(tool.version)}</span>`;
             if (tool.custom) html += `<span class="badge badge-warning">Custom</span>`;
             if (tool.enabled) html += `<span class="badge badge-success">Enabled</span>`;
@@ -4196,7 +4175,7 @@ async function loadTools() {
                 html += `<div id="tool-progress-container-${escapeHtml(tool.name)}">`;
                 html += `<button class="btn btn-primary" id="tool-dl-btn-${escapeHtml(tool.name)}" onclick="downloadTool(${jsArg(tool.name)})">Download</button>`;
                 html += `<div id="tool-progress-wrap-${escapeHtml(tool.name)}" style="display:none; min-width: 250px;">`;
-                html += `<div style="background: var(--border); border-radius: 4px; height: 8px; overflow: hidden; margin-bottom: 4px;"><div id="tool-progress-${escapeHtml(tool.name)}" style="height: 100%; width: 0%; background: var(--success); border-radius: 4px; transition: width 0.3s;"></div></div>`;
+                html += `<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${escapeHtml(t('progress.of', { name: tool.display_name }))}" style="background: var(--border); border-radius: 4px; height: 8px; overflow: hidden; margin-bottom: 4px;"><div id="tool-progress-${escapeHtml(tool.name)}" style="height: 100%; width: 0%; background: var(--success); border-radius: 4px; transition: width 0.3s;"></div></div>`;
                 html += `<span id="tool-progress-text-${escapeHtml(tool.name)}" style="font-size: 13px; color: var(--text-secondary);">Starting...</span>`;
                 html += `</div></div>`;
             } else {
@@ -4219,7 +4198,7 @@ async function loadTools() {
             const urlId = `tool-url-${tool.name}`;
             const defaultUrl = tool.download_url || '';
             html += `<div style="display: flex; gap: 8px; align-items: center; margin-top: 8px;">`;
-            html += `<input type="text" id="${escapeHtml(urlId)}" value="${escapeHtml(defaultUrl)}" placeholder="Download URL" style="flex: 1; font-size: 13px; padding: 8px 12px; font-family: monospace;">`;
+            html += `<input type="text" id="${escapeHtml(urlId)}" value="${escapeHtml(defaultUrl)}" aria-label="${escapeHtml(t('tools.url_for', { name: tool.display_name }))}" placeholder="Download URL" style="flex: 1; font-size: 13px; padding: 8px 12px; font-family: monospace;">`;
             html += `<button class="btn btn-sm" onclick="updateToolURL(${jsArg(tool.name)}, ${jsArg(urlId)})">Save URL</button>`;
             html += `</div>`;
 
@@ -4312,12 +4291,12 @@ function startToolProgressPolling(name) {
             if (!bar || !text) return;
 
             if (p.status === 'downloading') {
-                bar.style.width = p.percent.toFixed(0) + '%';
+                setProgress(bar, p.percent.toFixed(0));
                 const dlMB = (p.downloaded / 1048576).toFixed(1);
                 const totalMB = p.total > 0 ? (p.total / 1048576).toFixed(1) : '?';
                 text.textContent = `Downloading... ${dlMB} MB / ${totalMB} MB (${p.percent.toFixed(0)}%)`;
             } else if (p.status === 'extracting') {
-                bar.style.width = '100%';
+                setProgress(bar, 100);
                 text.textContent = 'Extracting...';
             } else if (p.status === 'done') {
                 clearInterval(poll);
@@ -4491,9 +4470,9 @@ async function loadBootloaders() {
             // Header row
             html += `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">`;
             html += `<div style="display: flex; align-items: center; gap: 12px;">`;
-            html += `<input type="radio" name="active-bootloader-set" value="${escapedName}" ${isActive ? 'checked' : ''} ${isReadOnly() ? 'disabled' : ''} onchange="selectBootloaderSet(${jsArg(set.name)})" style="width: auto; accent-color: var(--success); transform: scale(1.3);">`;
+            html += `<input type="radio" name="active-bootloader-set" value="${escapedName}" aria-label="${escapeHtml(t('bootloaders.use_set', { name: set.name }))}" ${isActive ? 'checked' : ''} ${isReadOnly() ? 'disabled' : ''} onchange="selectBootloaderSet(${jsArg(set.name)})" style="width: auto; accent-color: var(--success); transform: scale(1.3);">`;
             html += `<div>`;
-            html += `<strong style="font-size: 16px;">${escapedName}</strong>`;
+            html += `<h3 class="item-title">${escapedName}</h3>`;
             if (isActive) html += ` <span class="badge badge-success">Active</span>`;
             if (isBuiltIn) html += ` <span class="badge badge-info">Bundled</span>`;
             html += `<div style="color: var(--text-secondary); font-size: 13px; margin-top: 2px;">${files.length} file${files.length !== 1 ? 's' : ''}</div>`;
@@ -4517,7 +4496,7 @@ async function loadBootloaders() {
                     html += `<div style="display: flex; align-items: center; gap: 10px;">`;
                     html += `<span style="color: var(--text-muted); font-size: 13px;">${formatBytes(file.size)}</span>`;
                     if (!isBuiltIn) {
-                        html += `<button class="btn btn-danger btn-sm" style="padding: 2px 8px; font-size: 11px;" onclick="deleteBootloaderFile(${jsArg(set.name)}, ${jsArg(file.name)})">✕</button>`;
+                        html += `<button class="btn btn-danger btn-sm" style="padding: 2px 8px; font-size: 11px;" aria-label="${escapeHtml(t('files.delete_named', { name: file.name }))}" onclick="deleteBootloaderFile(${jsArg(set.name)}, ${jsArg(file.name)})"><span aria-hidden="true">✕</span></button>`;
                     }
                     html += `</div>`;
                     html += `</div>`;
@@ -4705,7 +4684,7 @@ async function loadUSBImages() {
         </div>`;
         container.innerHTML = html;
     } catch (err) {
-        document.getElementById('usb-images-content').innerHTML = '<p style="color: #ef4444;">Failed to load USB images</p>';
+        document.getElementById('usb-images-content').innerHTML = '<p style="color: var(--danger);">Failed to load USB images</p>';
     }
 }
 
@@ -4714,8 +4693,6 @@ function setupUpload() {
     const area = document.getElementById('upload-area');
     const input = document.getElementById('file-input');
     const fileNameDisplay = document.getElementById('file-name');
-
-    area.addEventListener('click', () => input.click());
 
     input.addEventListener('change', (e) => {
         if (e.target.files.length > 0) {
@@ -4750,6 +4727,7 @@ function setupUpload() {
 
         if (!file || file.size === 0) {
             showAlert('Please select a file', 'error');
+            focusElement(input);
             return;
         }
 
@@ -4880,9 +4858,7 @@ async function copyText(text) {
 }
 
 function showModal(id) {
-    const modal = document.getElementById(id);
-    applyReadOnlyToModal(modal);
-    modal.classList.add('active');
+    openModal(id);
 }
 
 async function showAbout() {
@@ -4922,41 +4898,46 @@ function sponsorElement(sponsor) {
     return el;
 }
 
-function closeModal(id) {
-    document.getElementById(id).classList.remove('active');
-}
-
 function showAlert(message, type) {
-    // Create notification container if it doesn't exist
-    let container = document.getElementById('notification-container');
-    if (!container) {
-        container = document.createElement('div');
-        container.id = 'notification-container';
-        container.className = 'notification-container';
-        document.body.appendChild(container);
-    }
+    const container = document.getElementById('notification-container');
+    const text = String(message);
+    const repeated = [...container.children].find(note => note.dataset.message === text && note.dataset.type === type);
+    if (repeated) repeated.dismiss();
+    while (container.children.length >= 5) container.firstElementChild.dismiss();
 
     const alertDiv = document.createElement('div');
     alertDiv.className = `notification notification-${type}`;
-    alertDiv.textContent = message;
-
-    // Add to container
+    alertDiv.dataset.message = text;
+    alertDiv.dataset.type = type;
+    const body = document.createElement('span');
+    body.className = 'notification-text';
+    body.textContent = text;
+    const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'notification-dismiss';
+    dismissBtn.setAttribute('aria-label', t('ui.dismiss_notification'));
+    dismissBtn.innerHTML = '<span aria-hidden="true">×</span>';
+    alertDiv.append(body, dismissBtn);
     container.appendChild(alertDiv);
-
-    // Trigger animation
+    announce(text, type === 'error');
     setTimeout(() => alertDiv.classList.add('show'), 10);
 
-    // Auto-remove after 5 seconds
-    setTimeout(() => {
-        alertDiv.classList.remove('show');
-        setTimeout(() => alertDiv.remove(), 300);
-    }, 5000);
-
-    // Click to dismiss
-    alertDiv.addEventListener('click', () => {
-        alertDiv.classList.remove('show');
-        setTimeout(() => alertDiv.remove(), 300);
-    });
+    let timer = null;
+    const pause = () => { clearTimeout(timer); timer = null; };
+    const resume = () => {
+        pause();
+        if (type !== 'error') timer = setTimeout(alertDiv.dismiss, Math.max(8000, text.length * 100));
+    };
+    alertDiv.dismiss = () => {
+        pause();
+        alertDiv.remove();
+    };
+    dismissBtn.addEventListener('click', alertDiv.dismiss);
+    alertDiv.addEventListener('mouseenter', pause);
+    alertDiv.addEventListener('mouseleave', resume);
+    alertDiv.addEventListener('focusin', pause);
+    alertDiv.addEventListener('focusout', resume);
+    resume();
 }
 
 function formatBytes(bytes) {
@@ -4991,7 +4972,7 @@ function displayLogs(logs) {
     liveLogsDiv.innerHTML = '';
 
     if (logs.length === 0) {
-        liveLogsDiv.innerHTML = '<div style="color: var(--text-secondary);">No logs available. Logs will appear here as the server runs.</div>';
+        liveLogsDiv.innerHTML = '<div style="color: #d0d0d0;">No logs available. Logs will appear here as the server runs.</div>';
         return;
     }
 
@@ -5002,7 +4983,7 @@ function displayLogs(logs) {
         // Colour-code by content
         const lower = log.toLowerCase();
         if (lower.includes('error') || lower.includes('failed')) {
-            logEntry.style.color = '#ef4444';
+            logEntry.style.color = '#f87171';
         } else if (lower.includes('warn')) {
             logEntry.style.color = '#f59e0b';
         } else if (lower.includes('success') || lower.includes('ready')) {
@@ -5035,9 +5016,11 @@ function connectLiveLogs() {
     const disconnectBtn = document.getElementById('disconnect-logs-btn');
 
     statusSpan.textContent = 'Auto-refreshing (every 2s)';
-    statusSpan.style.color = '#10b981';
+    statusSpan.style.color = 'var(--success)';
+    const hadFocus = document.activeElement === connectBtn;
     connectBtn.style.display = 'none';
     disconnectBtn.style.display = 'inline-block';
+    if (hadFocus) disconnectBtn.focus();
 }
 
 function disconnectLiveLogs() {
@@ -5051,13 +5034,15 @@ function disconnectLiveLogs() {
     const disconnectBtn = document.getElementById('disconnect-logs-btn');
 
     statusSpan.textContent = 'Stopped';
-    statusSpan.style.color = '#94a3b8';
+    statusSpan.style.color = 'var(--text-secondary)';
+    const hadFocus = document.activeElement === disconnectBtn;
     connectBtn.style.display = 'inline-block';
     disconnectBtn.style.display = 'none';
+    if (hadFocus) connectBtn.focus();
 }
 
 function clearLiveLogs() {
-    document.getElementById('live-logs').innerHTML = '<div style="color: var(--text-secondary);">Click "Refresh" to load logs...</div>';
+    document.getElementById('live-logs').innerHTML = '<div style="color: #d0d0d0;">Click "Refresh" to load logs...</div>';
 }
 
 // ==================== PXE Debug ====================
@@ -5141,8 +5126,12 @@ function startPXEDebugLive() {
     const status = document.getElementById('pxe-debug-status');
     status.textContent = 'Live (refreshing every 2s)';
     status.style.color = 'var(--success)';
-    document.getElementById('pxe-debug-live-btn').style.display = 'none';
-    document.getElementById('pxe-debug-stop-btn').style.display = 'inline-block';
+    const liveBtn = document.getElementById('pxe-debug-live-btn');
+    const stopBtn = document.getElementById('pxe-debug-stop-btn');
+    const hadFocus = document.activeElement === liveBtn;
+    liveBtn.style.display = 'none';
+    stopBtn.style.display = 'inline-block';
+    if (hadFocus) stopBtn.focus();
 }
 
 function stopPXEDebugLive() {
@@ -5153,8 +5142,12 @@ function stopPXEDebugLive() {
     const status = document.getElementById('pxe-debug-status');
     status.textContent = 'Stopped';
     status.style.color = 'var(--text-secondary)';
-    document.getElementById('pxe-debug-live-btn').style.display = 'inline-block';
-    document.getElementById('pxe-debug-stop-btn').style.display = 'none';
+    const liveBtn = document.getElementById('pxe-debug-live-btn');
+    const stopBtn = document.getElementById('pxe-debug-stop-btn');
+    const hadFocus = document.activeElement === stopBtn;
+    liveBtn.style.display = 'inline-block';
+    stopBtn.style.display = 'none';
+    if (hadFocus) liveBtn.focus();
 }
 
 async function clearPXEDebug() {
@@ -5524,12 +5517,12 @@ function renderGetImagesList(filter) {
                 `<option value="${escapeHtml(m.base)}">${escapeHtml(m.region)}</option>`
             ).join('');
             html += `<div class="get-iso-row">
-                <div class="get-iso-label" title="${escapeHtml(r.label)}">${escapeHtml(r.label)}</div>
-                <select class="get-iso-mirror-sel" data-row="${escapeHtml(rowKey)}" data-path="${escapeHtml(r.path)}" onchange="updateGetISORowURL(this)">${mirrorOpts}</select>
-                <input type="text" id="get-iso-url-${escapeHtml(rowKey)}" class="get-iso-url" value="${escapeHtml(defaultURL)}">
+                <div class="get-iso-label" title="${escapeHtml(r.label)}" id="get-iso-label-${escapeHtml(rowKey)}">${escapeHtml(r.label)}</div>
+                <select class="get-iso-mirror-sel" aria-label="${escapeHtml(t('images.mirror_for', { name: `${distro.name} ${r.label}` }))}" data-row="${escapeHtml(rowKey)}" data-path="${escapeHtml(r.path)}" onchange="updateGetISORowURL(this)">${mirrorOpts}</select>
+                <input type="text" id="get-iso-url-${escapeHtml(rowKey)}" class="get-iso-url" aria-label="${escapeHtml(t('images.url_for', { name: `${distro.name} ${r.label}` }))}" value="${escapeHtml(defaultURL)}">
                 <div id="get-iso-actions-${escapeHtml(rowKey)}" class="get-iso-actions">
-                    <button type="button" class="btn btn-sm" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distro.name)}, ${jsArg(r.label)}, ${jsArg(distro.id)}, ${jsArg(r.sha256 || '')}, ${jsArg(r.checksum_path || '')})">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <button type="button" class="btn btn-sm" aria-describedby="get-iso-label-${escapeHtml(rowKey)}" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distro.name)}, ${jsArg(r.label)}, ${jsArg(distro.id)}, ${jsArg(r.sha256 || '')}, ${jsArg(r.checksum_path || '')})">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                         Download
                     </button>
                 </div>
@@ -5591,7 +5584,7 @@ function renderGetISOProgress(rowKey, statusText) {
     if (!el) return;
     el.innerHTML = `
         <div class="get-iso-progress">
-            <div class="get-iso-bar"><div id="get-iso-bar-fill-${escapeHtml(rowKey)}" class="get-iso-bar-fill" style="width: 0%;"></div></div>
+            <div class="get-iso-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="get-iso-label-${escapeHtml(rowKey)}"><div id="get-iso-bar-fill-${escapeHtml(rowKey)}" class="get-iso-bar-fill" style="width: 0%;"></div></div>
             <span id="get-iso-status-${escapeHtml(rowKey)}" class="get-iso-status-text">${escapeHtml(statusText)}</span>
         </div>`;
 }
@@ -5624,7 +5617,7 @@ function startGetISOProgressPolling(rowKey, filename, distroName, releaseLabel) 
                 const pct = (p.percentage || 0).toFixed(1);
                 const fill = document.getElementById('get-iso-bar-fill-' + rowKey);
                 const status = document.getElementById('get-iso-status-' + rowKey);
-                if (fill) fill.style.width = pct + '%';
+                setProgress(fill, pct);
                 if (status) status.textContent = `${pct}% · ${p.speed || ''}${p.verification === 'pending' ? ' · verifying SHA-256' : ''}`;
 
                 if (p.status === 'completed') {
@@ -5649,10 +5642,10 @@ function startGetISOProgressPolling(rowKey, filename, distroName, releaseLabel) 
 function renderGetISOError(rowKey, errorMsg, distroName, releaseLabel) {
     const el = document.getElementById('get-iso-actions-' + rowKey);
     if (!el) return;
-    const short = errorMsg.length > 50 ? errorMsg.slice(0, 50) + '…' : errorMsg;
+    announce(`${distroName} ${releaseLabel}: ${errorMsg}`, true);
     el.innerHTML = `
         <div class="get-iso-progress">
-            <span class="get-iso-status-text" style="color: var(--danger);" title="${escapeHtml(errorMsg)}">✗ ${escapeHtml(short)}</span>
+            <span class="get-iso-status-text" style="color: var(--danger);" title="${escapeHtml(errorMsg)}">✗ ${escapeHtml(errorMsg)}</span>
             <button type="button" class="btn btn-sm" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distroName)}, ${jsArg(releaseLabel)})">Retry</button>
         </div>`;
 }
@@ -5660,6 +5653,7 @@ function renderGetISOError(rowKey, errorMsg, distroName, releaseLabel) {
 function renderGetISOComplete(rowKey, distroName, releaseLabel, verified) {
     const el = document.getElementById('get-iso-actions-' + rowKey);
     if (!el) return;
+    announce(`${distroName} ${releaseLabel}: ${t('progress.done')}`);
     el.innerHTML = `
         <div class="get-iso-progress">
             <span class="get-iso-status-text" style="color: var(--success);" title="${verified ? 'SHA-256 matched the published checksum' : 'No published checksum was found, so the file was not verified'}">✓ Downloaded${verified ? ' and verified' : ' (unverified)'}</span>
@@ -5738,7 +5732,7 @@ function checkDownloadProgress(filename) {
                 const progressBar = document.getElementById('download-progress-bar');
                 const progressText = document.getElementById('download-progress-text');
 
-                progressBar.style.width = progress.percentage.toFixed(1) + '%';
+                setProgress(progressBar, progress.percentage.toFixed(1));
                 progressText.textContent = progress.percentage.toFixed(1) + '% - ' + (progress.speed || '0 B/s');
 
                 if (progress.status === 'completed') {
@@ -5880,7 +5874,7 @@ function renderPublicFilesTable(files) {
                         <td>${formatBytes(file.size)}</td>
                         <td>${file.download_count || 0}</td>
                         <td>
-                            <button class="btn btn-sm" onclick="copyFileDownloadURL(${jsArg(file.filename)})">📋 Copy URL</button>
+                            <button class="btn btn-sm" onclick="copyFileDownloadURL(${jsArg(file.filename)})"><span aria-hidden="true">📋</span> Copy URL</button>
                             <button class="btn btn-info btn-sm" onclick="showEditFileModal(${file.id})">Edit</button>
                             <button class="btn btn-danger btn-sm" onclick="deleteFile(${file.id}, ${jsArg(file.filename)})">Delete</button>
                         </td>
@@ -5988,7 +5982,7 @@ function renderImageFilesTable(files, imageId, imageName) {
                         <td>${formatBytes(file.size)}</td>
                         <td>${file.download_count || 0}</td>
                         <td>
-                            <button class="btn btn-sm" onclick="copyFileDownloadURL(${jsArg(file.filename)})">📋 Copy URL</button>
+                            <button class="btn btn-sm" onclick="copyFileDownloadURL(${jsArg(file.filename)})"><span aria-hidden="true">📋</span> Copy URL</button>
                             <button class="btn btn-info btn-sm" onclick="showEditFileModal(${file.id})">Edit</button>
                             <button class="btn btn-danger btn-sm" onclick="deleteFile(${file.id}, ${jsArg(file.filename)})">Delete</button>
                         </td>
@@ -6198,7 +6192,7 @@ async function loadGroups() {
             document.getElementById('groups-table').innerHTML = '<p style="color: var(--text-secondary); padding: 20px;">No groups found.</p>';
         }
     } catch (err) {
-        document.getElementById('groups-table').innerHTML = '<p style="color: #ef4444; padding: 20px;">Failed to load groups</p>';
+        document.getElementById('groups-table').innerHTML = '<p style="color: var(--danger); padding: 20px;">Failed to load groups</p>';
         console.error(err);
     }
 }
@@ -6227,7 +6221,7 @@ function renderGroupsTable() {
                     <th>Description</th>
                     <th>Parent</th>
                     <th>Order</th>
-                    <th class="col-dot" title="Enabled / Disabled">On</th>
+                    <th class="col-dot" title="Enabled / Disabled">On <span class="sr-only">(Enabled / Disabled)</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -6238,12 +6232,12 @@ function renderGroupsTable() {
 
         html += `
             <tr class="row-clickable" onclick="showEditGroupModal(${group.id})">
-                <td><strong>${escapeHtml(group.name)}</strong></td>
+                <td><button type="button" class="row-open"><strong>${escapeHtml(group.name)}</strong></button></td>
                 <td>${escapeHtml(group.description || '-')}</td>
                 <td>${escapeHtml(parentName)}</td>
                 <td>${group.order}</td>
                 <td class="col-dot">
-                    <span class="status-dot ${group.enabled ? 'on' : 'off'}" title="${group.enabled ? 'Enabled' : 'Disabled'}"></span>
+                    ${statusDot(group.enabled, t(group.enabled ? 'status.enabled' : 'status.disabled'))}
                 </td>
             </tr>
         `;
@@ -6332,9 +6326,7 @@ async function deleteGroup(groupId, groupName) {
 
 function switchPropsTab(tabName) {
     const short = tabName.startsWith('props-') ? tabName.slice('props-'.length) : tabName;
-    document.querySelectorAll('#image-properties-modal .subtab').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.propsTab === short);
-    });
+    selectSubtab(document.querySelector('#image-properties-modal .subtabs'), tab => tab.dataset.propsTab === short);
     document.querySelectorAll('#image-properties-modal .props-tab-content').forEach(el => {
         el.style.display = 'none';
     });
@@ -6816,7 +6808,7 @@ async function loadImageFileBrowser(filename) {
             container.innerHTML = '<p style="color: var(--text-secondary); padding: 20px;">No files found for this image.</p>';
         }
     } catch (err) {
-        container.innerHTML = '<p style="color: #ef4444; padding: 20px;">Failed to load file browser</p>';
+        container.innerHTML = '<p style="color: var(--danger); padding: 20px;">Failed to load file browser</p>';
         console.error(err);
     }
 }
@@ -7084,7 +7076,7 @@ async function loadPropsImageFiles() {
 
         const sectionHeader = (label, action) => `
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border);">
-                <h4 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;">${label}</h4>
+                <h3 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;">${label}</h3>
                 ${action || ''}
             </div>`;
         const emptyRow = text => `<div style="color: var(--text-secondary); font-size: 12px; padding: 6px 8px;">${text}</div>`;
@@ -7120,7 +7112,7 @@ async function loadPropsImageFiles() {
 
     } catch (err) {
         listContainer.innerHTML = `
-            <div style="text-align: center; padding: 20px; color: #ef4444;">
+            <div style="text-align: center; padding: 20px; color: var(--danger);">
                 <p style="margin: 0; font-size: 13px;">Failed to load files</p>
                 <p style="margin: 4px 0 0 0; font-size: 12px;">${escapeHtml(err.message)}</p>
             </div>
@@ -7180,10 +7172,10 @@ function renderFSTree(node, filename, level = 0, showDelete = false) {
             const folderId = 'folder-' + Math.random().toString(36).substr(2, 9);
             html += `
                 <div style="margin-left: ${indent}px;">
-                    <div onclick="toggleFolder('${folderId}')" style="cursor: pointer; padding: 4px 8px; margin: 2px 0; border-radius: 4px; display: flex; align-items: center; gap: 8px; font-size: 13px; user-select: none; color: var(--text-secondary);" onmouseover="this.style.background='#1e293b'" onmouseout="this.style.background='transparent'">
-                        <span id="${folderId}-icon" style="font-family: monospace; width: 12px; display: inline-block;">▶</span>
-                        <span style="color: var(--accent);">📁 ${escapeHtml(entry.name)}</span>
-                    </div>
+                    <button type="button" class="tree-toggle" aria-expanded="false" aria-controls="${folderId}" data-focus-key="${escapeHtml(entry.fullPath + '/' + entry.name)}" onclick="toggleFolder('${folderId}')">
+                        <span id="${folderId}-icon" aria-hidden="true" style="font-family: monospace; width: 12px; display: inline-block;">▶</span>
+                        <span style="color: var(--accent);"><span aria-hidden="true">📁</span> ${escapeHtml(entry.name)}</span>
+                    </button>
                     <div id="${folderId}" style="display: none;">
                         ${hasChildren ? renderFSTree(entry, filename, level + 1, showDelete) : ''}
                     </div>
@@ -7196,13 +7188,13 @@ function renderFSTree(node, filename, level = 0, showDelete = false) {
             html += `
                 <div style="margin-left: ${indent}px; padding: 6px 8px; margin: 2px 0; border-radius: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; background: var(--bg-secondary);">
                     <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;">
-                        <span style="color: #cbd5e1;">📄</span>
+                        <span aria-hidden="true">📄</span>
                         <span style="color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(entry.name)}</span>
                         ${sizeStr ? `<span style="color: var(--text-secondary); font-size: 11px;">${sizeStr}</span>` : ''}
                     </div>
                     <div style="display: flex; gap: 6px; flex-shrink: 0;">
-                        <a href="${escapeHtml(downloadUrl)}" class="btn btn-primary btn-sm" download style="padding: 3px 10px; font-size: 11px; white-space: nowrap; text-decoration: none;">Download</a>
-                        ${showDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteFileByPath(${jsArg(entry.fullPath)})" style="padding: 3px 10px; font-size: 11px;">Delete</button>` : ''}
+                        <a href="${escapeHtml(downloadUrl)}" class="btn btn-primary btn-sm" download aria-label="${escapeHtml(t('files.download_named', { name: entry.name }))}" style="padding: 3px 10px; font-size: 11px; white-space: nowrap; text-decoration: none;">Download</a>
+                        ${showDelete ? `<button class="btn btn-danger btn-sm" aria-label="${escapeHtml(t('files.delete_named', { name: entry.name }))}" onclick="deleteFileByPath(${jsArg(entry.fullPath)})" style="padding: 3px 10px; font-size: 11px;">Delete</button>` : ''}
                     </div>
                 </div>
             `;
@@ -7219,9 +7211,11 @@ function toggleFolder(folderId) {
     if (folder.style.display === 'none') {
         folder.style.display = 'block';
         icon.textContent = '▼';
+        icon.parentElement.setAttribute('aria-expanded', 'true');
     } else {
         folder.style.display = 'none';
         icon.textContent = '▶';
+        icon.parentElement.setAttribute('aria-expanded', 'false');
     }
 }
 
@@ -7484,7 +7478,7 @@ async function importClientsCSV() {
 let clientGroups = [];
 
 function switchClientsSubtab(name) {
-    document.querySelectorAll('#clients-tab .subtab').forEach(b => b.classList.toggle('active', b.dataset.subtab === name));
+    selectSubtab(document.querySelector('#clients-tab .subtabs'), tab => tab.dataset.subtab === name);
     document.getElementById('clients-subtab').style.display = name === 'clients' ? '' : 'none';
     document.getElementById('client-groups-subtab').style.display = name === 'client-groups' ? '' : 'none';
     document.getElementById('san-targets-subtab').style.display = name === 'san-targets' ? '' : 'none';
@@ -7497,7 +7491,7 @@ function switchClientsSubtab(name) {
 }
 
 function switchImagesSubtab(name) {
-    document.querySelectorAll('#images-tab .subtab').forEach(b => b.classList.toggle('active', b.dataset.subtab === name));
+    selectSubtab(document.querySelector('#images-tab .subtabs'), tab => tab.dataset.subtab === name);
     document.getElementById('images-subtab').style.display = name === 'images' ? '' : 'none';
     document.getElementById('image-groups-subtab').style.display = name === 'image-groups' ? '' : 'none';
     if (name === 'image-groups') loadGroups();
@@ -7528,10 +7522,10 @@ function renderClientGroupsTable() {
         .filter(g => rowMatchesFilter('client-groups', [g.name, g.description, g.wol_broadcast_addr]))
         .map(g => `
         <tr class="row-clickable" onclick="showEditClientGroupModal(${g.id})">
-            <td><strong>${escapeHtml(g.name)}</strong></td>
+            <td><button type="button" class="row-open"><strong>${escapeHtml(g.name)}</strong></button></td>
             <td>${escapeHtml(g.description || '-')}</td>
             <td>${g.member_count}</td>
-            <td class="col-dot"><span class="status-dot ${g.enabled ? 'on' : 'off'}" title="${g.enabled ? 'Enabled' : 'Disabled'}"></span></td>
+            <td class="col-dot">${statusDot(g.enabled, t(g.enabled ? 'status.enabled' : 'status.disabled'))}</td>
             <td>${g.stagger_delay_millis || 0} ms</td>
             <td>${escapeHtml(g.wol_broadcast_addr || '(default)')}</td>
         </tr>
@@ -7541,7 +7535,7 @@ function renderClientGroupsTable() {
         <table>
             <thead><tr>
                 <th>Name</th><th>Description</th><th>Members</th>
-                <th class="col-dot" title="Enabled / Disabled">On</th>
+                <th class="col-dot" title="Enabled / Disabled">On <span class="sr-only">(Enabled / Disabled)</span></th>
                 <th>Stagger</th><th>WOL Broadcast</th>
             </tr></thead>
             <tbody>${rows}</tbody>
@@ -7683,6 +7677,7 @@ function addVariableRow(containerId, name = '', value = '') {
     nameInput.type = 'text';
     nameInput.className = 'kv-name';
     nameInput.placeholder = t('variables.name');
+    nameInput.setAttribute('aria-label', t('variables.name'));
     nameInput.autocomplete = 'off';
     nameInput.spellcheck = false;
     nameInput.value = name;
@@ -7691,6 +7686,7 @@ function addVariableRow(containerId, name = '', value = '') {
     valueInput.type = 'text';
     valueInput.className = 'kv-value';
     valueInput.placeholder = t('variables.value');
+    valueInput.setAttribute('aria-label', t('variables.value'));
     valueInput.autocomplete = 'off';
     valueInput.value = value;
 
@@ -7908,10 +7904,10 @@ function renderAutoInstallFilesTable() {
         for (const f of group) {
             const filenameAttr = escapeHtml(f.filename);
             body += `<tr class="row-clickable" onclick="showAutoInstallFileEditor({distro:${jsArg(f.distro)},filename:${jsArg(f.filename)}})">`;
-            body += `<td><code>${filenameAttr}</code></td>`;
+            body += `<td><button type="button" class="row-open"><code>${filenameAttr}</code></button></td>`;
             body += `<td><span class="badge badge-info">${escapeHtml(f.type)}</span></td>`;
             body += `<td>${formatBytes(f.size)}</td>`;
-            body += `<td onclick="event.stopPropagation()"><button class="btn btn-sm" onclick="downloadAutoInstallFile(${jsArg(f.distro)},${jsArg(f.filename)})" title="Download">⬇ Download</button></td>`;
+            body += `<td onclick="event.stopPropagation()"><button class="btn btn-sm" onclick="downloadAutoInstallFile(${jsArg(f.distro)},${jsArg(f.filename)})" title="Download"><span aria-hidden="true">⬇</span> Download</button></td>`;
             body += `</tr>`;
         }
     }
@@ -8187,6 +8183,7 @@ async function saveAutoInstallFile(force = false) {
     const content = document.getElementById('autoinstall-editor-content').value;
     if (!distro || !filename) {
         showNotification('Distro and filename are required', 'error');
+        showFieldError(document.getElementById(distro ? 'autoinstall-editor-filename' : 'autoinstall-editor-distro'), t('form.field_required'));
         return;
     }
     try {
@@ -8726,8 +8723,7 @@ async function showClusterConfigsModal(id) {
 
 function setClusterConfigMode(mode) {
     clusterConfigMode = mode;
-    document.getElementById('configs-mode-edit-btn').classList.toggle('active', mode === 'edit');
-    document.getElementById('configs-mode-upload-btn').classList.toggle('active', mode === 'upload');
+    selectSubtab(document.querySelector('#cluster-configs-modal .subtabs'), tab => tab.id === `configs-mode-${mode}-btn`);
     document.querySelectorAll('#cluster-configs-modal .configs-edit-controls').forEach(el => {
         el.style.display = mode === 'edit' ? '' : 'none';
     });
@@ -9598,7 +9594,7 @@ function renderDiskJobs() {
         <div class="table-scroll">
         <table>
             <thead><tr>
-                <th>Queued</th><th>Client</th><th>Job</th><th>Image</th><th>Disk</th><th>State</th><th>Duration</th><th>Message</th><th></th>
+                <th>Queued</th><th>Client</th><th>Job</th><th>Image</th><th>Disk</th><th>State</th><th>Duration</th><th>Message</th><th><span class="sr-only">${t('table.actions')}</span></th>
             </tr></thead>
             <tbody>
                 ${diskJobs.map(job => `
@@ -10142,13 +10138,13 @@ function renderEnrolmentRulesTable() {
         return;
     }
     const rows = enrolmentRules.map((r, i) => `
-        <tr style="${r.enabled ? '' : 'opacity: 0.6;'}">
+        <tr>
             <td style="white-space: nowrap;">
                 ${r.priority}
-                <button type="button" class="btn btn-sm admin-only" title="Move up" ${i === 0 ? 'disabled' : ''} onclick="moveEnrolmentRule(${r.id}, -1)">▲</button>
-                <button type="button" class="btn btn-sm admin-only" title="Move down" ${i === enrolmentRules.length - 1 ? 'disabled' : ''} onclick="moveEnrolmentRule(${r.id}, 1)">▼</button>
+                <button type="button" class="btn btn-sm admin-only" title="${t('rules.move_up')}" aria-label="${t('rules.move_up')}" ${i === 0 ? 'disabled' : ''} onclick="moveEnrolmentRule(${r.id}, -1)">▲</button>
+                <button type="button" class="btn btn-sm admin-only" title="${t('rules.move_down')}" aria-label="${t('rules.move_down')}" ${i === enrolmentRules.length - 1 ? 'disabled' : ''} onclick="moveEnrolmentRule(${r.id}, 1)">▼</button>
             </td>
-            <td><strong>${escapeHtml(r.name)}</strong>${r.enabled ? '' : ' <span class="badge badge-warning">disabled</span>'}</td>
+            <td data-row-name><strong>${escapeHtml(r.name)}</strong>${r.enabled ? '' : ' <span class="badge badge-warning">disabled</span>'}</td>
             <td style="font-size: 12px;">${enrolmentConditions(r)}</td>
             <td style="font-size: 12px;">${enrolmentActions(r)}</td>
             <td>${r.match_count || 0}${r.last_matched_at ? '<br><span style="color: var(--text-secondary); font-size: 11px;">' + new Date(r.last_matched_at).toLocaleString() + '</span>' : ''}</td>
