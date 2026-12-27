@@ -79,7 +79,7 @@ func (e *managerEnv) outsideEntries(t *testing.T) []string {
 func TestDownloadWritesInsideTheToolDirectory(t *testing.T) {
 	e := newManagerEnv(t)
 	e.save(t, models.BootTool{Name: "rescue", KernelPath: "boot/rescue.efi"})
-	if err := e.manager.Download("rescue", nil); err != nil {
+	if err := e.manager.Download(t.Context(), "rescue", nil); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(e.dataDir, "tools", "rescue", "boot", "rescue.efi"))
@@ -107,7 +107,7 @@ func TestDownloadRefusesStoredNamesAndPathsOutsideTheToolDirectory(t *testing.T)
 	}
 	for _, c := range cases {
 		e.save(t, c.tool)
-		if err := e.manager.Download(c.tool.Name, nil); !errors.Is(err, c.want) {
+		if err := e.manager.Download(t.Context(), c.tool.Name, nil); !errors.Is(err, c.want) {
 			t.Errorf("Download(%q) = %v, want %v", c.tool.Name, err, c.want)
 		}
 		if e.manager.IsDownloaded(c.tool.Name) && c.want == ErrInvalidName {
@@ -155,7 +155,7 @@ func TestDeleteLooksTheToolUpBeforeRemovingFiles(t *testing.T) {
 	}
 
 	e.save(t, models.BootTool{Name: "rescue", KernelPath: "rescue.efi"})
-	if err := e.manager.Download("rescue", nil); err != nil {
+	if err := e.manager.Download(t.Context(), "rescue", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.manager.Delete("rescue"); err != nil {

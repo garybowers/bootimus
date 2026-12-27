@@ -11,6 +11,7 @@ Kompletter Leitfaden zur Nutzung der Bootimus-Admin-Oberfläche und der REST-API
 - [Boot-Logs](#boot-logs)
 - [Housekeeping und Aufbewahrung](#housekeeping-und-aufbewahrung)
 - [Audit-Log](#audit-log)
+- [Barrierefreiheit](#barrierefreiheit)
 - [REST-API](#rest-api)
 - [Automatisierungs-Beispiele](#automatisierungs-beispiele)
 - [Security Best Practices](#security-best-practices)
@@ -371,6 +372,32 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 Die Antwort enthält `entries` (neueste zuerst) und `total`, sodass sich mit `offset` blättern lässt.
 
+## Barrierefreiheit
+
+Die Admin-Oberfläche wird nach den Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, entwickelt und getestet. Sie ist nicht zertifiziert, und es gibt noch Lücken: Teile der Oberfläche sind nur auf Englisch verfügbar, und Menschen, die täglich mit einem Screenreader arbeiten, haben sie noch nicht getestet.
+
+**Tastatur**
+
+| Taste | Wirkung |
+|-------|---------|
+| Tab, Umschalt+Tab | Zwischen Bedienelementen wechseln. Die erste Station jeder Seite ist **Zum Hauptinhalt springen** |
+| Eingabe, Leertaste | Schaltfläche betätigen, Zeile öffnen oder nach der fokussierten Spalte sortieren |
+| Pfeil links und rechts, Pos1, Ende | Zwischen den Reitern einer Seite wechseln, etwa Clients und Client Groups |
+| Escape | Dialog, Menü oder Kontomenü schließen. Hast du bereits etwas eingegeben, fragt Bootimus vor dem Verwerfen nach |
+| Strg+Umschalt+Eingabe | Die Remote-Konsole verlassen. Solange das Terminal den Fokus hat, erhält es alle anderen Tasten, auch Tab und Escape |
+
+**Anzeige**
+
+- Es gibt ein helles und ein dunkles Design; beide halten die Kontrastregeln ein. Status wird nicht nur durch Farbe, sondern auch durch Form und Text angezeigt.
+- Die Seiten passen sich kleinen Bildschirmen und einem Browser-Zoom bis 400 % an. Bei wenig Platz öffnet die Schaltfläche **Menü** die Navigation.
+- Animationen sind abgeschaltet, wenn dein System reduzierte Bewegung verlangt.
+- **Automatische Aktualisierung anhalten** im Kontomenü verhindert, dass sich die Seiten von selbst aktualisieren. Dein Browser merkt sich die Auswahl.
+- Benachrichtigungen werden von Screenreadern vorgelesen. Fehlermeldungen bleiben stehen, bis du sie schließt.
+
+**Problem melden**
+
+Wenn sich etwas schlecht oder gar nicht bedienen lässt, öffne ein Issue unter [github.com/garybowers/bootimus/issues](https://github.com/garybowers/bootimus/issues). Nenne die Seite, was du tun wolltest sowie deinen Browser und deine Hilfstechnik.
+
 ## REST-API
 
 Alle Admin-Funktionen sind zur Automatisierung über die REST-API verfügbar.
@@ -497,6 +524,9 @@ Den Ablauf beschreibt der [Leitfaden für Paketspiegel](package-mirrors.md).
 |--------|----------|-------------|
 | `GET` | `/api/downloads` | Laufende Downloads auflisten |
 | `GET` | `/api/downloads/progress?filename=<name>` | Download-Fortschritt abrufen |
+| `GET` | `/api/jobs` | Wartende, laufende und letzte Aufgaben auflisten |
+| `POST` | `/api/jobs/cancel?id=<id>`, `/api/jobs/retry?id=<id>` | Aufgabe abbrechen oder wiederholen |
+| `POST` | `/api/jobs/dismiss?id=<id>`, `/api/jobs/clear` | Beendete Aufgaben aus der Liste entfernen |
 
 #### Logs
 

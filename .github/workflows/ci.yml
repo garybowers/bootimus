@@ -128,7 +128,7 @@ jobs:
       - name: Test against PostgreSQL
         env:
           BOOTIMUS_TEST_POSTGRES_DSN: postgres://bootimus:bootimus@localhost:5432/bootimus?sslmode=disable
-        run: go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/ ./internal/mirror/
+        run: go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/ ./internal/mirror/ ./internal/jobs/
 
   docker:
     name: Docker build (no push)
@@ -156,7 +156,7 @@ jobs:
   ui:
     name: UI smoke in Playwright
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 

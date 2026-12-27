@@ -2,6 +2,7 @@ package tools
 
 import (
 	"archive/zip"
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"bootimus/internal/download"
 	"bootimus/internal/extractor"
 	"bootimus/internal/models"
 	"bootimus/internal/pathsafe"
@@ -60,6 +62,8 @@ func init() {
 	BuiltInTools = m.Tools
 }
 
+const userAgent = "Bootimus PXE Server"
+
 type DownloadProgress struct {
 	Status     string  `json:"status"`
 	Percent    float64 `json:"percent"`
@@ -72,19 +76,19 @@ type Manager struct {
 	store              storage.Storage
 	dataDir            string
 	progressMu         sync.RWMutex
-	progress           map[string]*DownloadProgress
+	progress           map[string]DownloadProgress
 	DisableRemoteCheck bool
 }
 
 func NewManager(store storage.Storage, dataDir string) *Manager {
-	return &Manager{store: store, dataDir: dataDir, progress: make(map[string]*DownloadProgress)}
+	return &Manager{store: store, dataDir: dataDir, progress: make(map[string]DownloadProgress)}
 }
 
 func (m *Manager) GetProgress(name string) DownloadProgress {
 	m.progressMu.RLock()
 	defer m.progressMu.RUnlock()
 	if p, ok := m.progress[name]; ok {
-		return *p
+		return p
 	}
 	return DownloadProgress{Status: "idle"}
 }
@@ -106,11 +110,11 @@ func (m *Manager) beginDownload(name string) error {
 	if p, ok := m.progress[name]; ok && activeStatus(p.Status) {
 		return ErrDownloadInProgress
 	}
-	m.progress[name] = &DownloadProgress{Status: "starting"}
+	m.progress[name] = DownloadProgress{Status: "starting"}
 	return nil
 }
 
-func (m *Manager) setProgress(name string, p *DownloadProgress) {
+func (m *Manager) setProgress(name string, p DownloadProgress) {
 	m.progressMu.Lock()
 	defer m.progressMu.Unlock()
 	m.progress[name] = p
@@ -315,24 +319,45 @@ func (m *Manager) IsDownloaded(name string) bool {
 
 var ErrDownloadInProgress = errors.New("download already in progress")
 
-func (m *Manager) Download(name string, progressCh chan<- string) error {
+type Report func(status string, done, total int64)
+
+func (m *Manager) Download(ctx context.Context, name string, report Report) error {
 	if _, err := m.ToolDir(name); err != nil {
 		return err
 	}
 	if err := m.beginDownload(name); err != nil {
 		return err
 	}
-	if err := m.download(name, progressCh); err != nil {
-		m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
+	track := func(status string, done, total int64) {
+		progress := DownloadProgress{Status: status, Downloaded: done, Total: total}
+		if total > 0 {
+			progress.Percent = float64(done) / float64(total) * 100
+		}
+		if status == "extracting" {
+			progress.Percent = 100
+		}
+		m.setProgress(name, progress)
+		if report != nil {
+			report(status, done, total)
+		}
+	}
+	written, err := m.download(ctx, name, track)
+	if ctx.Err() != nil && err != nil {
+		m.setProgress(name, DownloadProgress{Status: "error", Error: "the download was cancelled"})
+		return ctx.Err()
+	}
+	if err != nil {
+		m.setProgress(name, DownloadProgress{Status: "error", Error: err.Error()})
 		return err
 	}
+	m.setProgress(name, DownloadProgress{Status: "done", Percent: 100, Downloaded: written, Total: written})
 	return nil
 }
 
-func (m *Manager) download(name string, progressCh chan<- string) error {
+func (m *Manager) download(ctx context.Context, name string, report Report) (int64, error) {
 	tool, err := m.store.GetBootTool(name)
 	if err != nil {
-		return fmt.Errorf("tool not found in database: %w", err)
+		return 0, fmt.Errorf("tool not found in database: %w", err)
 	}
 
 	var displayName, downloadURL, kernelPath, archiveType string
@@ -356,16 +381,16 @@ func (m *Manager) download(name string, progressCh chan<- string) error {
 		downloadURLBIOS = tool.DownloadURLBIOS
 		kernelPathBIOS = tool.KernelPathBIOS
 	} else {
-		return fmt.Errorf("unknown tool: %s", name)
+		return 0, fmt.Errorf("unknown tool: %s", name)
 	}
 
 	if downloadURL == "" {
-		return fmt.Errorf("no download URL configured for %s", name)
+		return 0, fmt.Errorf("no download URL configured for %s", name)
 	}
 
 	toolDir, err := m.ToolDir(name)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	destName := kernelPath
 	if destName == "" {
@@ -373,165 +398,91 @@ func (m *Manager) download(name string, progressCh chan<- string) error {
 	}
 	if archiveType == "bin" {
 		if _, err := m.toolFile(name, destName); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	biosDest := ""
 	if downloadURLBIOS != "" && kernelPathBIOS != "" {
 		if biosDest, err = m.toolFile(name, kernelPathBIOS); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	if err := os.MkdirAll(toolDir, 0755); err != nil {
-		return fmt.Errorf("failed to create tool directory: %w", err)
+		return 0, fmt.Errorf("failed to create tool directory: %w", err)
 	}
 
 	log.Printf("Tools: Downloading %s from %s", displayName, downloadURL)
-
-	tmpFile, err := os.CreateTemp("", "bootimus-tool-*.zip")
+	workFile := download.WorkFile(m.ToolsDir())
+	defer os.Remove(workFile)
+	result, err := download.ToFile(ctx, downloadURL, workFile, download.Options{
+		UserAgent: userAgent,
+		Progress:  func(done, total int64) { report("downloading", done, total) },
+	})
 	if err != nil {
-		return fmt.Errorf("failed to create temp file: %w", err)
+		return 0, fmt.Errorf("download failed: %w", err)
 	}
-	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
-
-	req, err := http.NewRequest("GET", downloadURL, nil)
-	if err != nil {
-		tmpFile.Close()
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("User-Agent", "Bootimus PXE Server")
-
-	client := &http.Client{
-		Timeout: 30 * time.Minute,
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		tmpFile.Close()
-		return fmt.Errorf("download failed: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		tmpFile.Close()
-		m.setProgress(name, &DownloadProgress{Status: "error", Error: fmt.Sprintf("HTTP %d", resp.StatusCode)})
-		return fmt.Errorf("download returned status %d", resp.StatusCode)
-	}
-
-	totalSize := resp.ContentLength
-	prog := &DownloadProgress{Status: "downloading", Total: totalSize}
-	m.setProgress(name, prog)
-
-	pw := &progressWriter{
-		writer: tmpFile,
-		onProgress: func(n int64) {
-			prog.Downloaded = n
-			if totalSize > 0 {
-				prog.Percent = float64(n) / float64(totalSize) * 100
-			}
-			m.setProgress(name, prog)
-		},
-	}
-
-	written, err := io.Copy(pw, resp.Body)
-	tmpFile.Close()
-	if err != nil {
-		m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
-		return fmt.Errorf("download write failed: %w", err)
-	}
-
-	log.Printf("Tools: Downloaded %s (%d bytes)", displayName, written)
-	m.setProgress(name, &DownloadProgress{Status: "extracting", Percent: 100, Downloaded: written, Total: totalSize})
-
-	if archiveType == "" {
-		archiveType = "zip"
-	}
+	log.Printf("Tools: Downloaded %s (%d bytes)", displayName, result.Bytes)
+	report("extracting", result.Bytes, result.Bytes)
 
 	switch archiveType {
-	case "zip":
-		if err := extractZip(tmpPath, toolDir); err != nil {
-			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
-			return fmt.Errorf("zip extraction failed: %w", err)
+	case "zip", "":
+		if err := extractZip(ctx, workFile, toolDir); err != nil {
+			return 0, fmt.Errorf("zip extraction failed: %w", err)
 		}
 	case "bin":
 		destPath, err := m.toolFile(name, destName)
 		if err != nil {
-			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
-			return err
+			return 0, err
 		}
-		if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
-			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
-			return fmt.Errorf("failed to create directory: %w", err)
-		}
-		if err := copyFile(tmpPath, destPath); err != nil {
-			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
-			return fmt.Errorf("failed to copy binary: %w", err)
+		if err := replaceFile(workFile, destPath); err != nil {
+			return 0, fmt.Errorf("failed to save binary: %w", err)
 		}
 	case "iso":
-		if err := extractor.ExtractTree(tmpPath, toolDir); err != nil {
-			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
-			return fmt.Errorf("iso extraction failed: %w", err)
+		if err := extractor.ExtractTree(ctx, workFile, toolDir); err != nil {
+			return 0, fmt.Errorf("iso extraction failed: %w", err)
 		}
 		os.Remove(filepath.Join(toolDir, name+".iso"))
 	default:
-		m.setProgress(name, &DownloadProgress{Status: "error", Error: "unknown archive type: " + archiveType})
-		return fmt.Errorf("unknown archive type: %s", archiveType)
+		return 0, fmt.Errorf("unknown archive type: %s", archiveType)
 	}
 
 	if biosDest != "" {
-		if err := os.MkdirAll(filepath.Dir(biosDest), 0755); err != nil {
-			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
-			return fmt.Errorf("failed to create BIOS directory: %w", err)
-		}
 		log.Printf("Tools: Downloading BIOS variant for %s from %s", displayName, downloadURLBIOS)
-		if err := m.fetchToFile(downloadURLBIOS, biosDest); err != nil {
-			m.setProgress(name, &DownloadProgress{Status: "error", Error: err.Error()})
-			return fmt.Errorf("failed to download BIOS variant: %w", err)
+		if err := m.fetchToFile(ctx, downloadURLBIOS, biosDest); err != nil {
+			return 0, fmt.Errorf("failed to download BIOS variant: %w", err)
 		}
 	}
 
 	tool, err = m.store.GetBootTool(name)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	tool.Downloaded = true
 	tool.DownloadedURL = downloadURL
 	tool.UpdateAvailable = false
 	tool.UpdateURL = ""
 	if err := m.store.SaveBootTool(tool); err != nil {
-		return err
+		return 0, err
 	}
 
 	log.Printf("Tools: %s ready at %s", displayName, toolDir)
-	m.setProgress(name, &DownloadProgress{Status: "done", Percent: 100, Downloaded: written, Total: totalSize})
-
-	return nil
+	return result.Bytes, nil
 }
 
-func (m *Manager) fetchToFile(rawURL, destPath string) error {
-	req, err := http.NewRequest("GET", rawURL, nil)
-	if err != nil {
+func (m *Manager) fetchToFile(ctx context.Context, address, destPath string) error {
+	workFile := download.WorkFile(m.ToolsDir())
+	defer os.Remove(workFile)
+	if _, err := download.ToFile(ctx, address, workFile, download.Options{UserAgent: userAgent}); err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "Bootimus PXE Server")
-	client := &http.Client{Timeout: 30 * time.Minute}
-	resp, err := client.Do(req)
-	if err != nil {
+	return replaceFile(workFile, destPath)
+}
+
+func replaceFile(src, dst string) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
 		return err
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	out, err := os.Create(destPath)
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-	if _, err := io.Copy(out, resp.Body); err != nil {
-		return err
-	}
-	return nil
+	return os.Rename(src, dst)
 }
 
 func (m *Manager) Delete(name string) error {
@@ -617,37 +568,7 @@ type EnabledTool struct {
 	BootMethod    string
 }
 
-type progressWriter struct {
-	writer     io.Writer
-	written    int64
-	onProgress func(int64)
-}
-
-func (pw *progressWriter) Write(p []byte) (int, error) {
-	n, err := pw.writer.Write(p)
-	pw.written += int64(n)
-	if pw.onProgress != nil {
-		pw.onProgress(pw.written)
-	}
-	return n, err
-}
-
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-	_, err = io.Copy(out, in)
-	return err
-}
-
-func extractZip(zipPath, destDir string) error {
+func extractZip(ctx context.Context, zipPath, destDir string) error {
 	r, err := zip.OpenReader(zipPath)
 	if err != nil {
 		return err
@@ -655,6 +576,9 @@ func extractZip(zipPath, destDir string) error {
 	defer r.Close()
 
 	for _, f := range r.File {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		target := filepath.Join(destDir, f.Name)
 
 		if !strings.HasPrefix(filepath.Clean(target), filepath.Clean(destDir)+string(os.PathSeparator)) {

@@ -11,6 +11,7 @@ Guide complet pour utiliser l'interface d'administration Bootimus et son API RES
 - [Logs de boot](#logs-de-boot)
 - [Nettoyage et rétention](#nettoyage-et-rétention)
 - [Journal d'audit](#journal-daudit)
+- [Accessibilité](#accessibilité)
 - [API REST](#api-rest)
 - [Exemples d'automatisation](#exemples-dautomatisation)
 - [Bonnes pratiques de sécurité](#bonnes-pratiques-de-sécurité)
@@ -371,6 +372,32 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 La réponse contient `entries` (les plus récentes en premier) et `total`, ce qui permet d'utiliser `offset` pour paginer.
 
+## Accessibilité
+
+L'interface d'administration est développée et testée selon les règles pour l'accessibilité des contenus Web (WCAG) 2.2, niveau AA. Elle n'est pas certifiée et des lacunes subsistent : certaines parties de l'interface n'existent qu'en anglais, et elle n'a pas encore été testée par des personnes qui utilisent un lecteur d'écran au quotidien.
+
+**Clavier**
+
+| Touche | Effet |
+|--------|-------|
+| Tab, Maj+Tab | Passer d'un contrôle à l'autre. Le premier arrêt de chaque page est **Aller au contenu principal** |
+| Entrée, Espace | Activer le bouton, ouvrir la ligne ou trier selon la colonne qui a le focus |
+| Flèches gauche et droite, Origine, Fin | Passer d'un onglet à l'autre dans une page, par exemple Clients et Client Groups |
+| Échap | Fermer la boîte de dialogue, le menu ou le menu du compte. Si tu as saisi quelque chose, Bootimus demande confirmation avant de l'abandonner |
+| Ctrl+Maj+Entrée | Quitter la console distante. Tant que le terminal a le focus, il reçoit toutes les autres touches, y compris Tab et Échap |
+
+**Affichage**
+
+- Il existe un thème clair et un thème sombre, tous deux conformes aux règles de contraste. L'état est indiqué par la forme et le texte, pas seulement par la couleur.
+- Les pages s'adaptent aux petits écrans et au zoom du navigateur jusqu'à 400 %. Quand la place manque, le bouton **Menu** ouvre la navigation.
+- Les animations sont désactivées lorsque ton système demande de réduire les mouvements.
+- **Suspendre les mises à jour automatiques**, dans le menu du compte, empêche les pages de s'actualiser toutes seules. Ton navigateur retient ce choix.
+- Les lecteurs d'écran lisent les notifications. Les erreurs restent affichées jusqu'à ce que tu les fermes.
+
+**Signaler un problème**
+
+Si quelque chose est difficile ou impossible à utiliser, ouvre un ticket sur [github.com/garybowers/bootimus/issues](https://github.com/garybowers/bootimus/issues). Précise la page concernée, ce que tu voulais faire, ainsi que ton navigateur et ta technologie d'assistance.
+
 ## API REST
 
 Toutes les fonctions admin sont disponibles via une API REST pour l'automatisation.
@@ -497,6 +524,9 @@ Voir le [guide des miroirs de paquets](package-mirrors.md) pour le déroulement.
 |--------|----------|-------------|
 | `GET` | `/api/downloads` | Liste les téléchargements actifs |
 | `GET` | `/api/downloads/progress?filename=<name>` | Progression du téléchargement |
+| `GET` | `/api/jobs` | Liste les tâches en attente, en cours et récentes |
+| `POST` | `/api/jobs/cancel?id=<id>`, `/api/jobs/retry?id=<id>` | Annule ou relance une tâche |
+| `POST` | `/api/jobs/dismiss?id=<id>`, `/api/jobs/clear` | Retire de la liste les tâches terminées |
 
 #### Logs
 

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Page } from '@playwright/test';
+import { scan, setTheme, settle, themes } from './accessibility-helpers';
 import { mkdtemp, readdir, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,6 +37,14 @@ async function startUpstream(): Promise<Upstream> {
   };
 }
 
+async function expectAccessible(page: Page) {
+  for (const theme of themes) {
+    await setTheme(page, theme);
+    await settle(page);
+    expect(await scan(page), theme).toEqual([]);
+  }
+}
+
 test('a mirror can be added, synced, held back, promoted, rolled back and removed', async ({ page }) => {
   const upstream = await startUpstream();
   const name = `own-${uniqueSuffix()}`;
@@ -60,6 +70,7 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
     await expect(page.locator('#mirror-form-result')).toContainText('2 packages');
     await page.locator('#mirror-form button[type="submit"]').click();
     await expect(page.locator('#mirror-detail-title')).toHaveText(name);
+    await expect(page.locator('#mirror-detail-title')).toBeFocused();
     await expect(page.locator('#mirror-facts')).toContainText('Never synced');
     await expect(page.locator('#mirror-facts')).toContainText('Manual only');
 
@@ -73,11 +84,13 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
     await sync(2);
     await expect(channel('stable')).toContainText('Behind');
     await expect(channel('testing')).not.toContainText('Behind');
+    await expectAccessible(page);
     await channel('stable').getByRole('button', { name: 'Compare with Latest' }).click();
     await expect(page.locator('#mirror-compare-summary')).toHaveText('1 updated, 1 added, 1 removed');
     await page.fill('#mirror-compare-filter', 'alp');
     await expect(page.locator('#mirror-compare-table tbody tr')).toHaveCount(1);
     await expect(page.locator('#mirror-compare-table')).toContainText('2.0');
+    await expectAccessible(page);
     await page.locator('#mirror-compare-modal .modal-close').click();
 
     await channel('stable').getByRole('button', { name: 'Promote' }).click();
@@ -87,6 +100,7 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
 
     await channel('stable').getByRole('button', { name: 'Machine Setup' }).click();
     await expect(page.locator('#mirror-setup-files')).toContainText(`/mirror/${name}/stable`);
+    await expectAccessible(page);
     await page.locator('#mirror-setup-modal .modal-close').click();
 
     await page.fill('#mirror-channel-form input[name="channel"]', 'canary');
@@ -142,6 +156,7 @@ test('a mirror can be stored on another disk, moved, and survives the disk going
     await expect(page.locator('#mirror-locations thead')).toContainText('Ordner');
     await expect(row).toContainText(' von ');
     await page.selectOption('#lang-select', 'en-GB');
+    await expectAccessible(page);
 
     await page.getByRole('button', { name: 'Add Mirror' }).click();
     await page.selectOption('#mirror-preset', 'custom');
@@ -166,6 +181,7 @@ test('a mirror can be stored on another disk, moved, and survives the disk going
     await buttons.getByRole('button', { name: 'Sync Now' }).click();
     await expect(page.locator('#mirror-status')).toContainText('Check that the disk is mounted');
     await expect(facts).toContainText('Not available');
+    await expectAccessible(page);
     await rename(`${disk}-away`, disk);
 
     await page.getByRole('button', { name: 'All mirrors' }).click();
@@ -174,6 +190,7 @@ test('a mirror can be stored on another disk, moved, and survives the disk going
     await page.locator('#mirrors-table').getByRole('button', { name, exact: true }).click();
     await buttons.getByRole('button', { name: 'Move', exact: true }).click();
     await expect(page.locator('#mirror-move-title')).toHaveText(`Move ${name}`);
+    await expectAccessible(page);
     await page.getByLabel('Move to').selectOption('default');
     await page.locator('#mirror-move-form').getByRole('button', { name: 'Move' }).click();
     await expect(facts).toContainText('Default');

@@ -3,7 +3,6 @@ package admin
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"path/filepath"
 	"testing"
 
 	"bootimus/internal/models"
@@ -13,13 +12,14 @@ import (
 
 type downloadOrderStore struct {
 	storage.Storage
+	handler  *Handler
 	filename string
 	seen     []string
 }
 
 func (s *downloadOrderStore) record() {
-	if p := downloadMgr.Get(s.filename); p != nil {
-		s.seen = append(s.seen, p.Status)
+	if job, ok := s.handler.Jobs.Latest(jobImageDownload, s.filename); ok {
+		s.seen = append(s.seen, downloadProgress(job).Status)
 	}
 }
 
@@ -39,11 +39,10 @@ func TestDownloadCompletesAfterImageIsRegistered(t *testing.T) {
 	defer srv.Close()
 	sum := sha256.Sum256(body)
 	store := &downloadOrderStore{Storage: storagetest.New(t), filename: "test.iso"}
-	h := &Handler{isoDir: t.TempDir(), storage: store}
-	downloadMgr.TryBegin(srv.URL+"/pub/test.iso", "test.iso")
-	h.downloadISO(srv.URL+"/pub/test.iso", "test.iso", filepath.Join(h.isoDir, "test.iso"), downloadOptions{SHA256: hex.EncodeToString(sum[:])})
-
-	if p := waitForDownload(t, "test.iso"); p.Status != "completed" {
+	h := newJobsHandler(t, store)
+	store.handler = h
+	p := h.finishDownload(t, imageDownload{URL: srv.URL + "/pub/test.iso", Filename: "test.iso", SHA256: hex.EncodeToString(sum[:])})
+	if p.Status != "completed" {
 		t.Fatalf("progress = %+v", p)
 	}
 	if len(store.seen) != 2 {

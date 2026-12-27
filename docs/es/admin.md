@@ -11,6 +11,7 @@ Guía completa para usar la interfaz admin de Bootimus y la API REST.
 - [Logs de arranque](#logs-de-arranque)
 - [Limpieza y retención](#limpieza-y-retención)
 - [Registro de auditoría](#registro-de-auditoría)
+- [Accesibilidad](#accesibilidad)
 - [API REST](#api-rest)
 - [Ejemplos de automatización](#ejemplos-de-automatización)
 - [Buenas prácticas de seguridad](#buenas-prácticas-de-seguridad)
@@ -371,6 +372,32 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 La respuesta contiene `entries` (las más recientes primero) y `total`, así que se puede usar `offset` para paginar.
 
+## Accesibilidad
+
+La interfaz de administración se desarrolla y se prueba según las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.2, nivel AA. No está certificada y quedan carencias: algunas partes de la interfaz solo están en inglés y todavía no la han probado personas que usan un lector de pantalla a diario.
+
+**Teclado**
+
+| Tecla | Qué hace |
+|-------|----------|
+| Tab, Mayús+Tab | Pasar de un control a otro. La primera parada de cada página es **Saltar al contenido principal** |
+| Intro, Espacio | Pulsar el botón, abrir la fila u ordenar por la columna que tiene el foco |
+| Flechas izquierda y derecha, Inicio, Fin | Moverse entre las pestañas de una página, como Clients y Client Groups |
+| Escape | Cerrar el diálogo, el menú o el menú de la cuenta. Si has escrito algo, Bootimus pregunta antes de descartarlo |
+| Ctrl+Mayús+Intro | Salir de la consola remota. Mientras el terminal tiene el foco recibe todas las demás teclas, incluidas Tab y Escape |
+
+**Pantalla**
+
+- Hay un tema claro y otro oscuro, y ambos cumplen las reglas de contraste. El estado se indica con forma y texto, además de con color.
+- Las páginas se adaptan a pantallas pequeñas y a un zoom del navegador de hasta el 400 %. Si falta espacio, el botón **Menú** abre la navegación.
+- Las animaciones se desactivan cuando el sistema pide reducir el movimiento.
+- **Pausar las actualizaciones automáticas**, en el menú de la cuenta, evita que las páginas se actualicen solas. El navegador recuerda la elección.
+- Los lectores de pantalla leen las notificaciones. Los errores permanecen hasta que los descartes.
+
+**Informar de un problema**
+
+Si algo resulta difícil o imposible de usar, abre una incidencia en [github.com/garybowers/bootimus/issues](https://github.com/garybowers/bootimus/issues). Indica en qué página ocurre, qué intentabas hacer y qué navegador y tecnología de apoyo utilizas.
+
 ## API REST
 
 Todas las funciones admin están disponibles vía API REST para automatización.
@@ -497,6 +524,9 @@ Consulta la [guía de réplicas de paquetes](package-mirrors.md) para el flujo d
 |--------|----------|-------------|
 | `GET` | `/api/downloads` | Lista descargas activas |
 | `GET` | `/api/downloads/progress?filename=<name>` | Progreso de descarga |
+| `GET` | `/api/jobs` | Lista tareas en espera, en curso y recientes |
+| `POST` | `/api/jobs/cancel?id=<id>`, `/api/jobs/retry?id=<id>` | Cancela o reintenta una tarea |
+| `POST` | `/api/jobs/dismiss?id=<id>`, `/api/jobs/clear` | Quita de la lista las tareas terminadas |
 
 #### Logs
 

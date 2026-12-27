@@ -35,8 +35,7 @@ class BootMenuLayout {
     }
 
     text(key, params = {}) {
-        const safe = Object.fromEntries(Object.entries(params).map(([name, value]) => [name, String(value).replaceAll('$', '$$$$')]));
-        return t(`bootmenu.${key}`, safe);
+        return t(`bootmenu.${key}`, params);
     }
 
     async request(path, method = 'GET', body = undefined) {
@@ -128,6 +127,7 @@ class BootMenuLayout {
                 view = await this.request('/boot-menu/layout').catch(() => null);
                 if (view) this.revision = view.revision;
             }
+            while (this.dragged) await new Promise(resolve => setTimeout(resolve, 100));
             this.pending--;
             if (this.pending || !view) return;
             this.adopt(view);

@@ -63,6 +63,25 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
 curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
+### Aufgaben im Hintergrund
+
+Downloads und Extraktionen laufen auf dem Server und gehen deshalb weiter, wenn du die Seite verlässt oder den Browser schließt. Die Glocke in der Titelleiste zeigt, wie viele Aufgaben laufen oder warten. Sie öffnet eine Liste mit dem Fortschritt und meldet, wenn eine Aufgabe fertig ist oder fehlschlägt, auch wenn du gerade nicht da warst. Aufgaben von Paketspiegeln und Festplatten-Images stehen in derselben Liste.
+
+- **Gleichzeitig**: bis zu zwei Image-Downloads, zwei Netboot- oder Tool-Downloads und zwei Extraktionen. Der Rest wartet.
+- **Unfertige Dateien**: Ein Download bekommt seinen richtigen Namen erst, wenn er vollständig ist und die Prüfsumme stimmt. Bis dahin ist er eine versteckte Datei `.bootimus-….partial`, die Scans ignorieren und das Boot-Menü nie anbietet.
+- **Abbrechen und wiederholen**: Abbrechen entfernt die unfertige Datei. Wiederholen beginnt von vorn.
+- **Neustarts**: Wird Bootimus beendet, erscheinen seine Aufgaben als **Unterbrochen** und lassen sich wiederholen. Von selbst starten sie nicht wieder.
+- **Verlauf**: Beendete Aufgaben bleiben 30 Tage in der Liste, höchstens 100. Beim Leeren der Liste werden keine Images gelöscht.
+
+Uploads sind anders: Die Datei kommt aus deinem Browser. Lass die Seite geöffnet, bis der Upload fertig ist.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/jobs
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/cancel?id=12"
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/retry?id=12"
+bootimus jobs
+```
+
 ### Prüfsummen und Update-Benachrichtigungen
 
 **Verifikation beim Download.** Wird ein ISO über **Get Images** (den eingebauten Katalog) geholt, sucht Bootimus daneben nach einer veröffentlichten Prüfsummendatei (`SHA256SUMS`, `sha256sum.txt` und ähnliche) und hasht den Download, während er hereinströmt. Bei einer Abweichung schlägt der Download fehl und die Datei wird entfernt, sodass ein abgeschnittenes oder manipuliertes Image nie ins Boot-Menü gelangt. Downloads von einer einfachen URL lassen sich ebenfalls verifizieren, indem du `/api/images/download` ein `sha256` oder eine `checksum_url` mitgibst:

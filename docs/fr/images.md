@@ -63,6 +63,25 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
 curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
+### Tâches en arrière-plan
+
+Les téléchargements et extractions s'exécutent sur le serveur : ils continuent donc si tu quittes la page ou fermes le navigateur. La cloche de la barre de titre indique combien de tâches sont en cours ou en attente. Elle ouvre une liste avec leur avancement et te prévient quand une tâche se termine ou échoue, même en ton absence. Les tâches des miroirs de paquets et des images disque sont dans la même liste.
+
+- **En même temps** : jusqu'à deux téléchargements d'images, deux téléchargements netboot ou d'outils, et deux extractions. Les autres attendent leur tour.
+- **Fichiers incomplets** : un téléchargement ne reçoit son vrai nom qu'une fois complet et sa somme de contrôle vérifiée. D'ici là, c'est un fichier caché `.bootimus-….partial` que les scans ignorent et que le menu de boot ne propose jamais.
+- **Annuler et réessayer** : annuler supprime le fichier incomplet. Réessayer recommence depuis le début.
+- **Redémarrages** : si Bootimus s'arrête, ses tâches apparaissent comme **Interrompue** et peuvent être relancées. Elles ne reprennent pas toutes seules.
+- **Historique** : les tâches terminées restent 30 jours dans la liste, 100 au maximum. Vider la liste ne supprime aucune image.
+
+Les uploads sont différents : le fichier vient de ton navigateur, garde donc la page ouverte jusqu'à la fin de l'envoi.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/jobs
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/cancel?id=12"
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/jobs/retry?id=12"
+bootimus jobs
+```
+
 ### Sommes de contrôle et notifications de mise à jour
 
 **Vérification au téléchargement.** Quand un ISO est récupéré via **Get Images** (le catalogue intégré), Bootimus cherche un fichier de sommes de contrôle publié à côté (`SHA256SUMS`, `sha256sum.txt` et similaires) et hache le téléchargement au fil de l'eau. Une différence fait échouer le téléchargement et supprime le fichier, de sorte qu'une image tronquée ou altérée n'atteint jamais le menu de boot. Les téléchargements depuis une simple URL peuvent aussi être vérifiés en passant un `sha256` ou une `checksum_url` à `/api/images/download` :

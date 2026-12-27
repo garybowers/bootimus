@@ -1,6 +1,7 @@
 package extractor
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -55,11 +56,13 @@ var ErrUnsafeEntry = errors.New("image contains an entry with an unsafe name")
 type Extractor struct {
 	dataDir  string
 	progress *ProgressReporter
+	ctx      context.Context
 }
 
 func New(dataDir string) (*Extractor, error) {
 	return &Extractor{
 		dataDir: dataDir,
+		ctx:     context.Background(),
 	}, nil
 }
 
@@ -67,8 +70,19 @@ func (e *Extractor) SetProgress(p *ProgressReporter) {
 	e.progress = p
 }
 
+func (e *Extractor) SetContext(ctx context.Context) {
+	e.ctx = ctx
+}
+
+func (e *Extractor) reader(r io.Reader) io.Reader {
+	return cancellable{e.ctx, r}
+}
+
 func (e *Extractor) Extract(isoPath string) (*BootFiles, error) {
 	bootFiles, err := e.extract(isoPath)
+	if e.ctx.Err() != nil {
+		return nil, e.ctx.Err()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +102,9 @@ func (e *Extractor) extract(isoPath string) (*BootFiles, error) {
 		if err == nil {
 			return bootFiles, nil
 		}
+		if e.ctx.Err() != nil {
+			return nil, e.ctx.Err()
+		}
 		log.Printf("UDF extraction failed (%v), trying ISO9660 as fallback", err)
 		bootFiles, err = e.extractViaISO9660(isoPath)
 		if err != nil {
@@ -100,12 +117,18 @@ func (e *Extractor) extract(isoPath string) (*BootFiles, error) {
 	if err == nil {
 		return bootFiles, nil
 	}
+	if e.ctx.Err() != nil {
+		return nil, e.ctx.Err()
+	}
 
 	log.Printf("ISO9660 extraction failed (%v), trying UDF method", err)
 
 	bootFiles, err = e.extractViaUDF(isoPath)
 	if err == nil {
 		return bootFiles, nil
+	}
+	if e.ctx.Err() != nil {
+		return nil, e.ctx.Err()
 	}
 
 	log.Printf("Both ISO9660 and UDF failed, trying bsdtar fallback extraction")
@@ -159,7 +182,7 @@ func (e *Extractor) extractViaBsdtar(isoPath string) (*BootFiles, error) {
 	}
 
 	log.Printf("bsdtar: Extracting %s to %s", filename, extractDir)
-	cmd := exec.Command(bsdtarPath, "-xf", isoPath, "-C", extractDir)
+	cmd := exec.CommandContext(e.ctx, bsdtarPath, "-xf", isoPath, "-C", extractDir)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("bsdtar failed: %w (%s)", err, strings.TrimSpace(string(output)))
 	}
@@ -196,7 +219,7 @@ func (e *Extractor) extractViaBsdtar(isoPath string) (*BootFiles, error) {
 					return err
 				}
 				defer out.Close()
-				_, err = io.Copy(out, in)
+				_, err = io.Copy(out, e.reader(in))
 				return err
 			}
 
@@ -842,9 +865,12 @@ func (e *Extractor) cacheBootFiles(files *BootFiles, img *iso9660.Image, isoPath
 }
 
 func (e *Extractor) extractISOContents(img *iso9660.Image, isoPath, destDir string) error {
-	tarErr := extractWithBsdtar(isoPath, destDir, e.progress)
+	tarErr := extractWithBsdtar(e.ctx, isoPath, destDir, e.progress)
 	if tarErr == nil {
 		return nil
+	}
+	if e.ctx.Err() != nil {
+		return e.ctx.Err()
 	}
 	log.Printf("bsdtar extraction unavailable or failed (%v), using the built-in ISO9660 reader; long file names may be shortened", tarErr)
 
@@ -906,6 +932,9 @@ func (e *Extractor) extractDirectory(dir *iso9660.File, dest *os.Root, destRel, 
 				log.Printf("Extracting multi-extent file %s (%d extents)", childISOPath, len(extents))
 			}
 			if err := e.extractFile(extents, dest, childRel); err != nil {
+				if e.ctx.Err() != nil {
+					return e.ctx.Err()
+				}
 				log.Printf("Warning: failed to extract file %s: %v (skipping)", childISOPath, err)
 				continue
 			}
@@ -923,7 +952,7 @@ func (e *Extractor) extractFile(extents []*iso9660.File, dest *os.Root, destRel 
 	defer outFile.Close()
 
 	for _, extent := range extents {
-		n, err := io.Copy(outFile, extent.Reader())
+		n, err := io.Copy(outFile, e.reader(extent.Reader()))
 		if err != nil {
 			dest.Remove(destRel)
 			return fmt.Errorf("failed to copy file contents: %w", err)
@@ -1121,7 +1150,7 @@ func (e *Extractor) extractNamedFile(img *iso9660.Image, isoPath, destPath strin
 	}
 	defer dest.Close()
 
-	n, err := io.Copy(dest, reader)
+	n, err := io.Copy(dest, e.reader(reader))
 	if err != nil {
 		return err
 	}
@@ -1297,7 +1326,7 @@ func (e *Extractor) extractNamedFileUDF(reader *udf.Reader, isoPath, destPath st
 	}
 	defer dest.Close()
 
-	n, err := io.Copy(dest, fileReader)
+	n, err := io.Copy(dest, e.reader(fileReader))
 	if err != nil {
 		return err
 	}
@@ -1319,7 +1348,7 @@ func (e *Extractor) extractUDFContents(reader *udf.Reader, destDir string) error
 
 	for _, file := range root {
 		if err := e.extractUDFFile(file, dest, "."); err != nil {
-			if errors.Is(err, ErrUnsafeEntry) {
+			if errors.Is(err, ErrUnsafeEntry) || e.ctx.Err() != nil {
 				return err
 			}
 			log.Printf("Warning: failed to extract %s: %v", file.Name(), err)
@@ -1348,7 +1377,7 @@ func (e *Extractor) extractUDFFile(file *udf.File, dest *os.Root, parentRel stri
 
 		for _, child := range children {
 			if err := e.extractUDFFile(child, dest, destRel); err != nil {
-				if errors.Is(err, ErrUnsafeEntry) {
+				if errors.Is(err, ErrUnsafeEntry) || e.ctx.Err() != nil {
 					return err
 				}
 				log.Printf("Warning: failed to extract %s: %v", filepath.Join(destRel, child.Name()), err)
@@ -1366,7 +1395,7 @@ func (e *Extractor) extractUDFFile(file *udf.File, dest *os.Root, parentRel stri
 		}
 		defer outFile.Close()
 
-		n, err := io.Copy(outFile, fileReader)
+		n, err := io.Copy(outFile, e.reader(fileReader))
 		if err != nil {
 			dest.Remove(destRel)
 			return err

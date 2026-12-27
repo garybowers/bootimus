@@ -52,6 +52,7 @@ func updatePackageMirrorSync(db *gorm.DB, id uint, status models.PackageSyncStat
 		"sync_state":       status.State,
 		"sync_message":     status.Message,
 		"sync_upstream":    status.Upstream,
+		"sync_move_target": status.MoveTarget,
 		"sync_started_at":  status.StartedAt,
 		"sync_finished_at": status.FinishedAt,
 		"sync_success_at":  status.SuccessAt,
