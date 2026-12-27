@@ -78,7 +78,7 @@ Enable `--proxy-dhcp` on the replica if the branch has no PXE-aware DHCP server,
 | Client groups | Hardware inventory |
 | Images and image groups (metadata, boot method, boot parameters, WinPE selection, boot password policy) | Next-boot actions and Wake-on-LAN |
 | SAN targets | Discovered clients that have only ever booted at the branch |
-| Boot menu theme and boot password policy | Install callbacks and status |
+| Boot menu theme, arrangement and boot password policy | Install callbacks and status |
 | Custom distro profiles | Users, API tokens and the audit log |
 | Enabled boot tools and their files | Scheduled tasks and webhooks |
 | Auto-install files (admin token only) | Kubernetes clusters and node enrolment |

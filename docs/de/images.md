@@ -93,7 +93,34 @@ ISOs in Unterverzeichnissen werden im Boot-Menü automatisch gruppiert:
     └── win11.iso
 ```
 
-Gruppen werden beim Start und beim Scannen automatisch angelegt. Sie lassen sich auch manuell im Tab Gruppen im Admin-UI verwalten.
+Gruppen werden beim Start und beim Scannen automatisch angelegt. Sie lassen sich auch manuell im Tab Gruppen im Admin-UI verwalten. Ein Ordner behält seine Gruppe, wenn du sie umbenennst oder verschiebst, und ein Image, das du in eine andere Gruppe verschiebst, bleibt auch nach dem nächsten Scan dort.
+
+### Boot-Menü anordnen
+
+Jede Image-Gruppe ist ein Untermenü. **Boot Menu → Menu contents** zeigt alle Einträge in Menüreihenfolge. Dort kannst du:
+
+- Untermenüs anlegen, umbenennen, beschreiben, verschachteln, ausblenden und löschen
+- Einträge mit den Pfeilschaltflächen oder durch Ziehen umsortieren
+- Images, Untermenüs und Tools in ein Untermenü oder zurück ins Hauptmenü verschieben
+- eigene Überschriften hinzufügen sowie **Boot from Local Disk**, **Drop to iPXE shell** und **Reboot** pro Menü hinzufügen oder entfernen
+
+Jede Änderung wird sofort gespeichert und erscheint im Emulator neben der Liste. Alles geht auch allein mit der Tastatur; Nutzer mit Leserechten sehen die Anordnung.
+
+- **Von selbst ändert sich nichts.** Solange du nichts anordnest, behält das Menü seine automatische Reihenfolge. **Restore automatic order** stellt sie später wieder her. In einem angeordneten Menü zählt das Feld **Order** einer Gruppe nicht mehr.
+- **Zugriffsregeln gelten weiter.** Die Liste zeigt alles; ein Client bekommt nur die Images, die er booten darf. Ein Untermenü, in dem ein Client nichts sehen darf, bleibt für ihn verborgen. Image-Passwörter werden wie gewohnt abgefragt.
+- **Nichts geht verloren.** Neue Images und Gruppen erscheinen von selbst im Menü. Löschst du ein Untermenü, wandern seine Images und Untermenüs ins Hauptmenü und seine Tools zurück ins Tools-Menü. Das Hauptmenü bietet immer **Boot from Local Disk** an, und aus jedem Untermenü führt ein Weg zurück.
+- **Standardeintrag.** Liegt das Image für den nächsten Boot, das Profil-Image oder das SAN-Ziel eines Clients in einem Untermenü, wählt das Hauptmenü dieses Untermenü vor und das Untermenü den Eintrag. Der Countdown läuft dann einmal pro Menü.
+
+**Per API**:
+```bash
+curl -u admin:password http://localhost:8081/api/boot-menu/layout
+
+curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+  -H "Content-Type: application/json" \
+  -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
+```
+
+Menü `0` ist das Hauptmenü; die anderen Nummern sind Gruppen-IDs. Ein aufgeführtes Image oder `group:<id>` wird in dieses Menü verschoben. Alle Eintragsschlüssel stehen in der API-Referenz.
 
 ### Bestehende ISOs scannen
 

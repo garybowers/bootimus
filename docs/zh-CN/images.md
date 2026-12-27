@@ -93,7 +93,34 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
     └── win11.iso
 ```
 
-分组在启动时和扫描时自动创建。也可以通过管理 UI 的 Groups 标签手动管理。
+分组在启动时和扫描时自动创建。也可以通过管理 UI 的 Groups 标签手动管理。重命名或移动分组后,文件夹仍对应原来的分组;移到其他分组的镜像在下次扫描后也会留在那里。
+
+### 编排引导菜单
+
+每个镜像分组就是一个子菜单。**Boot Menu → Menu contents** 按菜单顺序列出所有条目,你可以:
+
+- 创建、重命名、描述、嵌套、隐藏和删除子菜单
+- 用箭头按钮或拖动来调整条目顺序
+- 把镜像、子菜单和工具移入某个子菜单,或移回主菜单
+- 添加自己的标题,并在每个菜单中添加或移除 **Boot from Local Disk**、**Drop to iPXE shell** 和 **Reboot**
+
+每次更改都会立即保存,并显示在列表旁边的模拟器中。所有操作都可以只用键盘完成,只读用户可以查看编排结果。
+
+- **不会自行改变。** 在你编排之前,菜单保持自动顺序。之后可用 **Restore automatic order** 恢复。在已编排的菜单中,分组的 **Order** 字段不再起作用。
+- **访问规则依然有效。** 列表显示全部内容,而客户端只会得到它可以引导的镜像。如果子菜单中没有客户端可见的内容,该子菜单会对它隐藏;镜像密码照常询问。
+- **不会丢失任何内容。** 新镜像和新分组会自动出现在菜单中。删除子菜单后,其中的镜像和子菜单移到主菜单,工具回到 Tools 菜单。主菜单始终提供 **Boot from Local Disk**,每个子菜单始终有返回项。
+- **默认条目。** 如果客户端的下次引导镜像、配置文件镜像或 SAN 目标位于子菜单中,主菜单会预选该子菜单,子菜单再预选该条目。这时每个菜单各倒计时一次。
+
+**通过 API**:
+```bash
+curl -u admin:password http://localhost:8081/api/boot-menu/layout
+
+curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+  -H "Content-Type: application/json" \
+  -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
+```
+
+菜单 `0` 是主菜单,其他数字是分组 ID。列出的镜像或 `group:<id>` 会移到该菜单。完整的条目键列表见 API 参考。
 
 ### 扫描已有 ISO
 

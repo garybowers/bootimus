@@ -30,6 +30,7 @@ type bootMenuAccess struct {
 	session string
 	imageID uint
 	draft   *menuDraft
+	redact  bool
 }
 
 type bootCaller struct {
@@ -38,6 +39,7 @@ type bootCaller struct {
 	guard      *bootAuthentication
 	draft      *menuDraft
 	commit     bool
+	redact     bool
 }
 
 type bootAttemptWindow struct {
@@ -371,7 +373,7 @@ func (server *Server) answerBootAuthentication(writer http.ResponseWriter, field
 		} else {
 			session = ""
 		}
-		rendered := server.renderBootMenuWithAccess(mac, caller.remoteAddr, caller.commit, bootMenuAccess{global: true, session: session, draft: caller.draft})
+		rendered := server.renderBootMenuWithAccess(mac, caller.remoteAddr, caller.commit, bootMenuAccess{global: true, session: session, draft: caller.draft, redact: caller.redact})
 		fmt.Fprint(writer, rendered.Script)
 	case "image":
 		identifier, err := strconv.ParseUint(fields.Get("image"), 10, 32)
@@ -401,7 +403,7 @@ func (server *Server) answerBootAuthentication(writer http.ResponseWriter, field
 				return
 			}
 		}
-		server.serveBootMenuImage(writer, mac, image, bootMenuAccess{global: globalAccepted, session: session, imageID: image.ID, draft: caller.draft}, caller.commit)
+		server.serveBootMenuImage(writer, mac, image, bootMenuAccess{global: globalAccepted, session: session, imageID: image.ID, draft: caller.draft, redact: caller.redact}, caller.commit)
 	default:
 		http.Error(writer, "Invalid authentication action", http.StatusBadRequest)
 	}

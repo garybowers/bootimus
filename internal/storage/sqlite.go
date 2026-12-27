@@ -475,20 +475,12 @@ func (s *SQLiteStore) UpdateImageGroup(id uint, group *models.ImageGroup) error 
 	return s.db.Model(&models.ImageGroup{}).Where("id = ?", id).Save(group).Error
 }
 
-func (s *SQLiteStore) DeleteImageGroup(id uint) error {
-	return deleteImageGroup(s.db, id)
+func (s *SQLiteStore) SaveMenuLayout(layout *models.MenuLayout) error {
+	return saveMenuLayout(s.db, layout)
 }
 
-func deleteImageGroup(db *gorm.DB, id uint) error {
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.ImageGroup{}).Where("parent_id = ?", id).Update("parent_id", nil).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&models.Image{}).Where("group_id = ?", id).Update("group_id", nil).Error; err != nil {
-			return err
-		}
-		return tx.Unscoped().Delete(&models.ImageGroup{}, id).Error
-	})
+func (s *SQLiteStore) DeleteImageGroup(id uint) error {
+	return deleteImageGroup(s.db, id)
 }
 
 func (s *SQLiteStore) ListImagesByGroup(groupID uint) ([]*models.Image, error) {
@@ -607,105 +599,7 @@ func (s *SQLiteStore) UpdateImageBootStats(imageName string) error {
 }
 
 func (s *SQLiteStore) SyncImages(isoFiles []models.SyncFile) error {
-	groupCache := make(map[string]*uint) // groupPath -> groupID
-
-	for _, iso := range isoFiles {
-		var groupID *uint
-		if iso.GroupPath != "" {
-			gid, err := s.resolveGroupPath(iso.GroupPath, groupCache)
-			if err != nil {
-				return fmt.Errorf("failed to resolve group for %s: %w", iso.GroupPath, err)
-			}
-			groupID = gid
-		}
-
-		var image models.Image
-		err := s.db.Where("filename = ?", iso.Filename).First(&image).Error
-
-		if err == gorm.ErrRecordNotFound {
-			image = models.Image{
-				Name:     iso.Name,
-				Filename: iso.Filename,
-				Size:     iso.Size,
-				Enabled:  true,
-				Public:   true,
-				GroupID:  groupID,
-			}
-			if iso.BootMethod != "" {
-				image.BootMethod = iso.BootMethod
-				image.BootParams = iso.BootParams
-			}
-			if err := s.db.Create(&image).Error; err != nil {
-				return fmt.Errorf("failed to create image %s: %w", iso.Name, err)
-			}
-		} else if err == nil {
-			updates := map[string]interface{}{}
-			if image.Size != iso.Size {
-				updates["size"] = iso.Size
-			}
-			if groupID != nil {
-				updates["group_id"] = *groupID
-			}
-			if len(updates) > 0 {
-				s.db.Model(&image).Updates(updates)
-			}
-		} else {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func (s *SQLiteStore) resolveGroupPath(groupPath string, cache map[string]*uint) (*uint, error) {
-	if id, ok := cache[groupPath]; ok {
-		return id, nil
-	}
-
-	segments := strings.Split(groupPath, string(filepath.Separator))
-	var parentID *uint
-	builtPath := ""
-
-	for _, seg := range segments {
-		if builtPath == "" {
-			builtPath = seg
-		} else {
-			builtPath = builtPath + string(filepath.Separator) + seg
-		}
-
-		if id, ok := cache[builtPath]; ok {
-			parentID = id
-			continue
-		}
-
-		var group models.ImageGroup
-		query := s.db.Where("name = ?", seg)
-		if parentID != nil {
-			query = query.Where("parent_id = ?", *parentID)
-		} else {
-			query = query.Where("parent_id IS NULL")
-		}
-
-		err := query.First(&group).Error
-		if err == gorm.ErrRecordNotFound {
-			group = models.ImageGroup{
-				Name:     seg,
-				ParentID: parentID,
-				Enabled:  true,
-			}
-			if err := s.db.Create(&group).Error; err != nil {
-				return nil, fmt.Errorf("failed to create group %s: %w", seg, err)
-			}
-		} else if err != nil {
-			return nil, err
-		}
-
-		id := group.ID
-		cache[builtPath] = &id
-		parentID = &id
-	}
-
-	return parentID, nil
+	return syncImages(s.db, isoFiles)
 }
 
 func (s *SQLiteStore) GetMenuTheme() (*models.MenuTheme, error) {

@@ -1101,11 +1101,15 @@ func (h *Handler) UpdateImage(w http.ResponseWriter, r *http.Request) {
 		image.Public = public
 	}
 	if groupID, ok := updates["group_id"]; ok {
+		before := image.GroupID
 		if groupID == nil {
 			image.GroupID = nil
 		} else if gid, ok := groupID.(float64); ok {
 			groupIDUint := uint(gid)
 			image.GroupID = &groupIDUint
+		}
+		if (before == nil) != (image.GroupID == nil) || before != nil && *before != *image.GroupID {
+			image.MenuPlaced = true
 		}
 	}
 	if order, ok := updates["order"].(float64); ok {
@@ -4532,8 +4536,9 @@ func (h *Handler) CreateImageGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if group.Name == "" {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Group name is required"})
+	group = models.ImageGroup{Name: group.Name, Description: group.Description, ParentID: group.ParentID, Order: group.Order, Enabled: group.Enabled}
+	if err := h.validateImageGroup(&group, nil); err != nil {
+		h.sendLayoutError(w, err)
 		return
 	}
 
@@ -4564,13 +4569,26 @@ func (h *Handler) UpdateImageGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var group models.ImageGroup
-	if err := json.NewDecoder(r.Body).Decode(&group); err != nil {
+	previous, err := h.storage.GetImageGroup(uint(id))
+	if err != nil {
+		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Group not found"})
+		return
+	}
+	changes := models.ImageGroup{Name: previous.Name, Description: previous.Description, Order: previous.Order, Enabled: previous.Enabled}
+	if previous.ParentID != nil {
+		parent := *previous.ParentID
+		changes.ParentID = &parent
+	}
+	if err := json.NewDecoder(r.Body).Decode(&changes); err != nil {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid request body"})
 		return
 	}
-
-	group.ID = uint(id)
+	group := *previous
+	group.Name, group.Description, group.ParentID, group.Order, group.Enabled = changes.Name, changes.Description, changes.ParentID, changes.Order, changes.Enabled
+	if err := h.validateImageGroup(&group, previous); err != nil {
+		h.sendLayoutError(w, err)
+		return
+	}
 
 	if err := h.storage.UpdateImageGroup(uint(id), &group); err != nil {
 		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
@@ -5567,6 +5585,7 @@ func (h *Handler) UpdateMenuTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	theme := updates.MenuTheme
+	theme.MenuEntries = previous.MenuEntries
 	theme.LockedMenuLocalBoot, theme.LockedMenuTimeout = previous.LockedMenuLocalBoot, previous.LockedMenuTimeout
 	if updates.LockedMenuLocalBoot != nil {
 		theme.LockedMenuLocalBoot = *updates.LockedMenuLocalBoot

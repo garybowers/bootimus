@@ -64,6 +64,7 @@ function bootMenuSettingsLoaded(theme) {
     }
     showBootMenuError('');
     bootMenuSaved = bootMenuSettings();
+    bootMenuLayout.load();
     refreshBootMenuPage();
 }
 

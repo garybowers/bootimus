@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"bootimus/internal/models"
 )
@@ -29,12 +28,7 @@ func (server *Server) lockedMenuImages(mac string) (string, string, error) {
 		if !image.Enabled || !image.BootMenuExempt {
 			continue
 		}
-		name := strings.Map(func(character rune) rune {
-			if unicode.IsControl(character) || strings.ContainsRune("$&|", character) {
-				return ' '
-			}
-			return character
-		}, image.Name)
+		name := ipxeText(image.Name)
 		if image.BootPasswordRequired || image.BootPasswordHash != "" {
 			name += " (image password)"
 		}
@@ -85,7 +79,7 @@ func (server *Server) answerBootMenuImage(writer http.ResponseWriter, fields url
 		fmt.Fprint(writer, server.imagePasswordForm(mac, image.ID))
 		return
 	}
-	server.serveBootMenuImage(writer, mac, image, bootMenuAccess{imageID: image.ID, draft: caller.draft}, caller.commit)
+	server.serveBootMenuImage(writer, mac, image, bootMenuAccess{imageID: image.ID, draft: caller.draft, redact: caller.redact}, caller.commit)
 }
 
 func (server *Server) serveBootMenuImage(writer http.ResponseWriter, mac string, image *models.Image, access bootMenuAccess, commit bool) {

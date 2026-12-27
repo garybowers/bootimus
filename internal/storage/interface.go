@@ -75,6 +75,7 @@ type Storage interface {
 	CreateImageGroup(group *models.ImageGroup) error
 	UpdateImageGroup(id uint, group *models.ImageGroup) error
 	DeleteImageGroup(id uint) error
+	SaveMenuLayout(layout *models.MenuLayout) error
 	ListImagesByGroup(groupID uint) ([]*models.Image, error)
 
 	ListClientGroups() ([]*models.ClientGroup, error)

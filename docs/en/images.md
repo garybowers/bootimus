@@ -97,7 +97,34 @@ ISOs placed in subdirectories are automatically grouped in the boot menu:
     └── win11.iso
 ```
 
-Groups are auto-created on startup and when scanning. They can also be managed manually via the Groups tab in the admin UI.
+Groups are auto-created on startup and when scanning. They can also be managed manually via the Groups tab in the admin UI. A folder keeps its group when you rename or move the group, and an image you move to another group stays there after the next scan.
+
+### Arrange the Boot Menu
+
+Every image group is a submenu. **Boot Menu → Menu contents** lists all entries in menu order and lets you:
+
+- create, rename, describe, nest, hide and delete submenus
+- reorder entries with the arrow buttons or by dragging them
+- move images, submenus and tools into a submenu, or back to the main menu
+- add your own headings, and add or remove **Boot from Local Disk**, **Drop to iPXE shell** and **Reboot** per menu
+
+Every change is saved at once and shows up in the emulator beside the list. All of it works with the keyboard alone, and read-only users can see the arrangement.
+
+- **Nothing changes by itself.** Until you arrange something, the menu keeps its automatic order. **Restore automatic order** brings it back later. In an arranged menu the **Order** field of a group no longer counts.
+- **Access rules still apply.** The list shows everything; a client only gets the images it may boot. A submenu without anything a client may see is hidden from that client, and image passwords are asked for as usual.
+- **Nothing gets lost.** New images and groups appear in the menu by themselves. Deleting a submenu moves its images and submenus to the main menu and its tools back to the Tools menu. The main menu always offers **Boot from Local Disk**, and each submenu always has a way back.
+- **Default entry.** If a client's next-boot image, profile image or SAN target sits in a submenu, the main menu preselects that submenu and the submenu preselects the entry. The countdown then runs once per menu.
+
+**Via API**:
+```bash
+curl -u admin:password http://localhost:8081/api/boot-menu/layout
+
+curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+  -H "Content-Type: application/json" \
+  -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
+```
+
+Menu `0` is the main menu; the other numbers are group IDs. Listing an image or a `group:<id>` moves it into that menu. The full list of entry keys is in the API reference.
 
 ### Scan Existing ISOs
 
