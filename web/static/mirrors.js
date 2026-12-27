@@ -224,11 +224,13 @@ async function openMirror(name) {
         showNotification(t('mirrors.request_failed'), 'error');
         await loadMirrors();
     }
+    if (!topDialog()) focusPageHeading();
 }
 
 async function closeMirror() {
     mirrorDetail = null;
     await loadMirrors();
+    focusPageHeading();
 }
 
 async function runMirrorAction(work, reload = true) {
