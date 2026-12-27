@@ -22,6 +22,7 @@ async function authFetch(url, options = {}) {
         options.headers = options.headers || {};
         options.headers['Authorization'] = 'Bearer ' + token;
     }
+    if (options.method && options.method !== 'GET') jobsMayChange();
     const res = await fetch(url, options);
     if (res.status === 401) {
         clearToken();
@@ -265,7 +266,6 @@ function openModal(modalId) {
 
 function closeModal(modalId) {
     document.getElementById(modalId).classList.remove('active');
-    if (modalId === 'get-images-modal' && typeof clearGetISOPolling === 'function') clearGetISOPolling();
     if (modalId === 'console-modal') disconnectClientConsole();
 }
 
@@ -474,6 +474,7 @@ function initApp() {
     if (!isReadOnly()) { loadUsers(); loadAPITokens(); }
     loadTOTPStatus();
     loadActiveSessions();
+    refreshJobs();
 
     // Refresh every 30 seconds
     setInterval(() => {
@@ -3476,6 +3477,7 @@ function refreshImagePropsIfOpenFor(filename) {
 async function extractImage(filename, name) {
     if (!confirm(`Extract kernel and initrd from ${name}?\n\nThis will mount the ISO and extract boot files for direct kernel booting.`)) return;
 
+    reportJobHere('boot_files', filename);
     extractionProgress[filename] = { progress: 0, status: 'Starting extraction...' };
     syncImagesProgress(filename);
 
@@ -3518,6 +3520,7 @@ async function extractImage(filename, name) {
         clearInterval(poll);
         delete extractionProgress[filename];
         syncImagesProgress(filename);
+        reportJobHere('boot_files', filename, false);
         showAlert('Failed to extract image', 'error');
     }
 }
@@ -3526,6 +3529,7 @@ async function downloadNetboot(filename, name) {
     if (!confirm(`Download netboot files for ${name}?\n\nThis will download and extract the proper network boot files required for Debian/Ubuntu network installation.`)) return;
 
     try {
+        reportJobHere('netboot_files', filename);
         extractionProgress[filename] = { progress: 0, status: 'Downloading netboot...' };
         syncImagesProgress(filename);
 
@@ -3565,6 +3569,7 @@ async function downloadNetboot(filename, name) {
     } catch (err) {
         delete extractionProgress[filename];
         syncImagesProgress(filename);
+        reportJobHere('netboot_files', filename, false);
         showAlert('Failed to download netboot files', 'error');
     }
 }
@@ -4339,12 +4344,10 @@ function startToolProgressPolling(name) {
             } else if (p.status === 'done') {
                 clearInterval(poll);
                 toolProgressIntervals.delete(name);
-                showNotification('Download complete', 'success');
                 loadTools();
             } else if (p.status === 'error') {
                 clearInterval(poll);
                 toolProgressIntervals.delete(name);
-                showNotification('Download failed: ' + (p.error || 'unknown error'), 'error');
                 loadTools();
             }
         } catch (e) { /* ignore poll errors */ }
@@ -5457,8 +5460,6 @@ document.getElementById('edit-group-form').addEventListener('submit', async func
 
 // ==================== ISO Download Management ====================
 
-let downloadProgressInterval = null;
-
 let isoCatalog = null;
 
 async function showGetImagesModal() {
@@ -5507,18 +5508,14 @@ function renderGetImagesList(filter) {
                 <div class="get-iso-label" title="${escapeHtml(r.label)}">${escapeHtml(r.label)}</div>
                 <select class="get-iso-mirror-sel" data-row="${escapeHtml(rowKey)}" data-path="${escapeHtml(r.path)}" onchange="updateGetISORowURL(this)">${mirrorOpts}</select>
                 <input type="text" id="get-iso-url-${escapeHtml(rowKey)}" class="get-iso-url" value="${escapeHtml(defaultURL)}">
-                <div id="get-iso-actions-${escapeHtml(rowKey)}" class="get-iso-actions">
-                    <button type="button" class="btn btn-sm" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distro.name)}, ${jsArg(r.label)}, ${jsArg(distro.id)}, ${jsArg(r.sha256 || '')}, ${jsArg(r.checksum_path || '')})">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        Download
-                    </button>
-                </div>
+                <div class="get-iso-actions" data-row="${escapeHtml(rowKey)}" data-distro="${escapeHtml(distro.name)}" data-release="${escapeHtml(r.label)}" data-catalogue="${escapeHtml(distro.id)}" data-sha256="${escapeHtml(r.sha256 || '')}" data-checksum="${escapeHtml(r.checksum_path || '')}"></div>
             </div>`;
         }
         html += '</div>';
     }
     if (!html) html = '<p style="color: var(--text-secondary); padding: 20px;">No matches.</p>';
     container.innerHTML = html;
+    renderImageDownloads();
 }
 
 function updateGetISORowURL(select) {
@@ -5527,217 +5524,6 @@ function updateGetISORowURL(select) {
     const base = select.value.replace(/\/+$/, '');
     const input = document.getElementById('get-iso-url-' + rowKey);
     if (input) input.value = base + path;
-}
-
-const getISOActiveDownloads = new Map();
-
-async function downloadFromGetISO(rowKey, distroName, releaseLabel, catalogueId, sha256, checksumPath) {
-    const input = document.getElementById('get-iso-url-' + rowKey);
-    if (!input) return;
-    const url = input.value.trim();
-    if (!url) {
-        showAlert('URL is required', 'error');
-        return;
-    }
-    renderGetISOProgress(rowKey, 'Starting…');
-    try {
-        const body = { url, description: `${distroName} ${releaseLabel}` };
-        if (!catalogueId) catalogueId = (rowKey || '').replace(/-\d+$/, '');
-        body.catalogue_id = catalogueId;
-        body.catalogue_release = releaseLabel;
-        if (sha256) body.sha256 = sha256;
-        if (checksumPath) body.checksum_url = checksumPath;
-        const res = await authFetch(`${API_BASE}/images/download`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-        });
-        const data = await res.json();
-        if (res.status === 409 && data.data && data.data.filename) {
-            showNotification('Download already in progress — resuming progress display', 'info');
-            startGetISOProgressPolling(rowKey, data.data.filename, distroName, releaseLabel);
-        } else if (data.success && data.data && data.data.filename) {
-            startGetISOProgressPolling(rowKey, data.data.filename, distroName, releaseLabel);
-        } else {
-            renderGetISOError(rowKey, data.error || 'Failed to start download', distroName, releaseLabel);
-        }
-    } catch (e) {
-        renderGetISOError(rowKey, e.message || 'Network error', distroName, releaseLabel);
-    }
-}
-
-function renderGetISOProgress(rowKey, statusText) {
-    const el = document.getElementById('get-iso-actions-' + rowKey);
-    if (!el) return;
-    el.innerHTML = `
-        <div class="get-iso-progress">
-            <div class="get-iso-bar"><div id="get-iso-bar-fill-${escapeHtml(rowKey)}" class="get-iso-bar-fill" style="width: 0%;"></div></div>
-            <span id="get-iso-status-${escapeHtml(rowKey)}" class="get-iso-status-text">${escapeHtml(statusText)}</span>
-        </div>`;
-}
-
-function startGetISOProgressPolling(rowKey, filename, distroName, releaseLabel) {
-    const existing = getISOActiveDownloads.get(rowKey);
-    if (existing) clearInterval(existing);
-
-    const stop = () => {
-        const id = getISOActiveDownloads.get(rowKey);
-        if (id) clearInterval(id);
-        getISOActiveDownloads.delete(rowKey);
-    };
-    const tick = async () => {
-        try {
-            const res = await authFetch(`${API_BASE}/downloads/progress?filename=${encodeURIComponent(filename)}`);
-            if (res.status === 404) {
-                stop();
-                renderGetISOError(rowKey, 'Download record disappeared (likely failed before tracking started)', distroName, releaseLabel);
-                return;
-            }
-            const data = await res.json();
-            if (!data.success) {
-                stop();
-                renderGetISOError(rowKey, data.error || 'Progress unavailable', distroName, releaseLabel);
-                return;
-            }
-            if (data.data) {
-                const p = data.data;
-                const pct = (p.percentage || 0).toFixed(1);
-                const fill = document.getElementById('get-iso-bar-fill-' + rowKey);
-                const status = document.getElementById('get-iso-status-' + rowKey);
-                if (fill) fill.style.width = pct + '%';
-                if (status) status.textContent = `${pct}% · ${p.speed || ''}${p.verification === 'pending' ? ' · verifying SHA-256' : ''}`;
-
-                if (p.status === 'completed') {
-                    stop();
-                    renderGetISOComplete(rowKey, distroName, releaseLabel, p.verification === 'verified');
-                    loadImages();
-                } else if (p.status === 'error') {
-                    stop();
-                    renderGetISOError(rowKey, p.error || 'Download failed', distroName, releaseLabel);
-                }
-            }
-        } catch (e) {
-            stop();
-            renderGetISOError(rowKey, 'Lost connection to server', distroName, releaseLabel);
-        }
-    };
-    tick();
-    const intervalId = setInterval(tick, 1000);
-    getISOActiveDownloads.set(rowKey, intervalId);
-}
-
-function renderGetISOError(rowKey, errorMsg, distroName, releaseLabel) {
-    const el = document.getElementById('get-iso-actions-' + rowKey);
-    if (!el) return;
-    const short = errorMsg.length > 50 ? errorMsg.slice(0, 50) + '…' : errorMsg;
-    el.innerHTML = `
-        <div class="get-iso-progress">
-            <span class="get-iso-status-text" style="color: var(--danger);" title="${escapeHtml(errorMsg)}">✗ ${escapeHtml(short)}</span>
-            <button type="button" class="btn btn-sm" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distroName)}, ${jsArg(releaseLabel)})">Retry</button>
-        </div>`;
-}
-
-function renderGetISOComplete(rowKey, distroName, releaseLabel, verified) {
-    const el = document.getElementById('get-iso-actions-' + rowKey);
-    if (!el) return;
-    el.innerHTML = `
-        <div class="get-iso-progress">
-            <span class="get-iso-status-text" style="color: var(--success);" title="${verified ? 'SHA-256 matched the published checksum' : 'No published checksum was found, so the file was not verified'}">✓ Downloaded${verified ? ' and verified' : ' (unverified)'}</span>
-            <button type="button" class="btn btn-sm" onclick="downloadFromGetISO(${jsArg(rowKey)}, ${jsArg(distroName)}, ${jsArg(releaseLabel)})">Again</button>
-        </div>`;
-}
-
-function clearGetISOPolling() {
-    for (const id of getISOActiveDownloads.values()) clearInterval(id);
-    getISOActiveDownloads.clear();
-}
-
-function showDownloadModal() {
-    document.getElementById('download-form').reset();
-    document.getElementById('download-progress-container').style.display = 'none';
-    document.getElementById('download-submit-btn').disabled = false;
-    if (downloadProgressInterval) {
-        clearInterval(downloadProgressInterval);
-        downloadProgressInterval = null;
-    }
-    openModal('download-modal');
-}
-
-document.getElementById('download-form').addEventListener('submit', function(e) {
-    e.preventDefault();
-    const formData = new FormData(e.target);
-
-    const downloadData = {
-        url: formData.get('url'),
-        description: formData.get('description')
-    };
-
-    // Disable submit button
-    document.getElementById('download-submit-btn').disabled = true;
-    document.getElementById('download-progress-container').style.display = 'block';
-
-    authFetch('/api/images/download', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(downloadData)
-    })
-    .then(response => response.json().then(data => ({ status: response.status, data })))
-    .then(({ status, data }) => {
-        if (status === 409 && data.data && data.data.filename) {
-            showNotification('Download already in progress — resuming progress display', 'info');
-            const filename = data.data.filename;
-            downloadProgressInterval = setInterval(() => {
-                checkDownloadProgress(filename);
-            }, 1000);
-        } else if (data.success) {
-            showNotification('Download started: ' + data.data.filename, 'success');
-
-            const filename = data.data.filename;
-            downloadProgressInterval = setInterval(() => {
-                checkDownloadProgress(filename);
-            }, 1000);
-        } else {
-            showNotification(data.error || 'Failed to start download', 'error');
-            document.getElementById('download-submit-btn').disabled = false;
-            document.getElementById('download-progress-container').style.display = 'none';
-        }
-    })
-    .catch(error => {
-        showNotification('Error: ' + error.message, 'error');
-        document.getElementById('download-submit-btn').disabled = false;
-        document.getElementById('download-progress-container').style.display = 'none';
-    });
-});
-
-function checkDownloadProgress(filename) {
-    authFetch('/api/downloads/progress?filename=' + encodeURIComponent(filename))
-        .then(response => response.json())
-        .then(data => {
-            if (data.success && data.data) {
-                const progress = data.data;
-                const progressBar = document.getElementById('download-progress-bar');
-                const progressText = document.getElementById('download-progress-text');
-
-                progressBar.style.width = progress.percentage.toFixed(1) + '%';
-                progressText.textContent = progress.percentage.toFixed(1) + '% - ' + (progress.speed || '0 B/s');
-
-                if (progress.status === 'completed') {
-                    clearInterval(downloadProgressInterval);
-                    downloadProgressInterval = null;
-                    showNotification('Download completed: ' + filename, 'success');
-                    closeModal('download-modal');
-                    loadImages(); // Refresh images list
-                } else if (progress.status === 'error') {
-                    clearInterval(downloadProgressInterval);
-                    downloadProgressInterval = null;
-                    showNotification('Download failed: ' + (progress.error || 'Unknown error'), 'error');
-                    document.getElementById('download-submit-btn').disabled = false;
-                }
-            }
-        })
-        .catch(error => {
-            console.error('Failed to check download progress:', error);
-        });
 }
 
 // Auto-Install Script Management
@@ -6429,29 +6215,6 @@ async function verifyImageFromProperties() {
         }, 1000);
     } catch (err) {
         showAlert('Verification could not start: ' + err.message, 'error');
-    }
-}
-
-async function downloadNewerImage() {
-    const filename = document.getElementById('image-props-filename').value;
-    const img = images.find(i => i.filename === filename);
-    if (!img || !img.update_url) return;
-    try {
-        const res = await authFetch(`${API_BASE}/images/download`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: img.update_url, description: img.description || '', catalogue_id: img.catalogue_id || '', catalogue_release: img.catalogue_release || '' }),
-        });
-        const data = await res.json();
-        if (data.success || res.status === 409) {
-            showAlert(`Downloading ${data.data && data.data.filename ? data.data.filename : 'newer release'} – progress is shown in the downloads list`, 'success');
-            closeModal('image-properties-modal');
-            if (typeof loadDownloads === 'function') loadDownloads();
-        } else {
-            showAlert(data.error || 'Download failed to start', 'error');
-        }
-    } catch (err) {
-        showAlert('Download failed to start: ' + err.message, 'error');
     }
 }
 

@@ -6,6 +6,7 @@
     <title>Bootimus Admin Panel</title>
     <link rel="icon" type="image/png" href="/favicon.png">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="jobs.css">
     <link rel="stylesheet" href="boot-menu.css">
     <link rel="stylesheet" href="vendor/xterm.css">
 </head>
@@ -70,6 +71,25 @@
             </p>
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
+            <div class="jobs-menu" id="jobs-menu">
+                <button id="jobs-button" class="jobs-button" type="button" aria-expanded="false" aria-controls="jobs-panel" aria-label="Jobs">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                    <span class="jobs-badge" id="jobs-badge" aria-hidden="true" hidden></span>
+                </button>
+                <section class="jobs-panel" id="jobs-panel" aria-labelledby="jobs-heading" hidden>
+                    <div class="jobs-header">
+                        <h2 id="jobs-heading" tabindex="-1" data-i18n="jobs.title">Jobs</h2>
+                        <button type="button" class="btn btn-sm" id="jobs-clear" data-i18n="jobs.clear" hidden>Clear finished</button>
+                        <button type="button" class="btn btn-sm" id="jobs-close" data-i18n="jobs.close">Close</button>
+                    </div>
+                    <p class="jobs-hint" data-i18n="jobs.background">Jobs carry on when you leave this page or close your browser.</p>
+                    <p class="jobs-message" id="jobs-message" hidden></p>
+                    <div id="jobs-group-running" hidden><h3 id="jobs-running-title" data-i18n="jobs.group.running">Running</h3><ul id="jobs-running" aria-labelledby="jobs-running-title"></ul></div>
+                    <div id="jobs-group-queued" hidden><h3 id="jobs-queued-title" data-i18n="jobs.group.queued">Waiting</h3><ul id="jobs-queued" aria-labelledby="jobs-queued-title"></ul></div>
+                    <div id="jobs-group-recent" hidden><h3 id="jobs-recent-title" data-i18n="jobs.group.recent">Recent</h3><ul id="jobs-recent" aria-labelledby="jobs-recent-title"></ul></div>
+                </section>
+                <div class="visually-hidden" id="jobs-live" role="status"></div>
+            </div>
             <a class="header-support" href="https://github.com/sponsors/garybowers" target="_blank" rel="noopener noreferrer" data-i18n-title="about.sponsor" title="Support Bootimus">
                 <svg class="support-heart" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>
                 <span class="header-support-label" data-i18n="about.sponsor">Support Bootimus</span>
@@ -2355,6 +2375,7 @@
                     <input type="checkbox" name="public" checked>
                     <label>Public (available to all clients)</label>
                 </div>
+                <p class="image-transfer-note" data-i18n="images.upload_stay">The file is sent from this browser, so keep this page open until the upload has finished. Closing or reloading the page stops it.</p>
                 <button type="submit" class="btn btn-primary">Upload</button>
                 <button type="button" class="btn" onclick="closeModal('upload-modal')">Cancel</button>
             </form>
@@ -2377,13 +2398,8 @@
                     <label>Description</label>
                     <textarea name="description" placeholder="Optional description" rows="3"></textarea>
                 </div>
-                <div id="download-progress-container" style="display: none; margin-top: 15px;">
-                    <div class="progress-bar">
-                        <div class="progress-fill" id="download-progress-bar" style="width: 0%"></div>
-                    </div>
-                    <div class="progress-text" id="download-progress-text">0% - 0 B/s</div>
-                </div>
-                <button type="submit" class="btn btn-primary" id="download-submit-btn">Start Download</button>
+                <p class="image-transfer-note" data-i18n="images.download_background">Downloads carry on in the background. You can close this window, go to another page or close your browser. Jobs in the title bar shows how they are getting on.</p>
+                <button type="submit" class="btn btn-primary">Start Download</button>
                 <button type="button" class="btn" onclick="closeModal('download-modal')">Cancel</button>
             </form>
         </div>
@@ -2869,8 +2885,9 @@
             <p style="color: var(--text-secondary); font-size: 13px; margin: 0 0 12px;">
                 Download popular Linux distributions directly from official mirrors. Switch the mirror per row, edit the URL freely if you need to point somewhere else, then hit Download. <strong>Mirror URLs and release versions can drift</strong> — please report issues so the catalogue can be kept up to date.
             </p>
+            <p class="image-transfer-note" data-i18n="images.download_background">Downloads carry on in the background. You can close this window, go to another page or close your browser. Jobs in the title bar shows how they are getting on.</p>
             <input type="search" class="toolbar-filter" id="get-iso-filter" placeholder="Filter…" oninput="renderGetImagesList(this.value)" style="margin-bottom: 12px;">
-            <div id="get-images-list" style="max-height: 65vh; overflow-y: auto; padding-right: 4px;"></div>
+            <div id="get-images-list" tabindex="-1" style="max-height: 65vh; overflow-y: auto; padding-right: 4px;"></div>
             <div style="margin-top: 12px;">
                 <button type="button" class="btn" onclick="closeModal('get-images-modal')">Close</button>
             </div>
@@ -3434,8 +3451,11 @@
     <script src="vendor/addon-fit.js"></script>
     <script src="i18n.js"></script>
     <script src="mirrors-i18n.js"></script>
+    <script src="jobs-i18n.js"></script>
     <script src="about.js"></script>
     <script src="app.js"></script>
+    <script src="jobs.js"></script>
+    <script src="image-downloads.js"></script>
     <script src="drivers.js"></script>
     <script src="mirrors.js"></script>
     <script src="boot-menu-emulator.js"></script>
