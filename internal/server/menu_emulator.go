@@ -91,7 +91,7 @@ func (s *Server) handleMenuPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	macAddress := normaliseMenuMAC(r.URL.Query().Get("mac"))
-	rendered := s.renderBootMenuWithAccess(macAddress, r.RemoteAddr, false, bootMenuAccess{draft: draft})
+	rendered := s.renderBootMenuWithAccess(macAddress, r.RemoteAddr, false, bootMenuAccess{draft: draft, redact: s.hidesSecrets(r)})
 	rendered.ScriptURL = s.bootEndpoint("/menu.ipxe") + "?" + url.Values{"mac": {macAddress}}.Encode()
 	writeEmulatorJSON(w, http.StatusOK, map[string]interface{}{"success": true, "data": rendered})
 }
@@ -145,6 +145,10 @@ func writeEmulatorJSON(w http.ResponseWriter, status int, payload interface{}) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(payload)
+}
+
+func (s *Server) hidesSecrets(r *http.Request) bool {
+	return s.config.Auth != nil && !auth.IsAdminFromContext(r.Context())
 }
 
 func (s *Server) emulatorAuthentication() *bootAuthentication {
@@ -215,21 +219,21 @@ func (s *Server) handleMenuPreviewRequest(w http.ResponseWriter, r *http.Request
 	if user == "" {
 		user = hostOf(r.RemoteAddr)
 	}
-	reply := s.emulateBootRequest(request, user)
+	reply := s.emulateBootRequest(request, user, s.hidesSecrets(r))
 	if testsPassword && reply.Kind == "boot-auth" {
 		log.Printf("Boot menu emulator: %s tested a boot password, answer %d", user, reply.Status)
 	}
 	writeEmulatorJSON(w, http.StatusOK, map[string]interface{}{"success": true, "data": reply})
 }
 
-func (s *Server) emulateBootRequest(request emulatedRequest, user string) emulatedReply {
+func (s *Server) emulateBootRequest(request emulatedRequest, user string, redact bool) emulatedReply {
 	target, err := url.Parse(request.URL)
 	if err != nil {
 		return emulatedReply{}
 	}
 	query := target.Query()
 	target.RawQuery, target.Fragment, target.RawFragment = "", "", ""
-	caller := bootCaller{address: "emulator:" + user, guard: s.emulatorAuthentication(), draft: request.Draft}
+	caller := bootCaller{address: "emulator:" + user, guard: s.emulatorAuthentication(), draft: request.Draft, redact: redact}
 	buffer := &replyBuffer{header: http.Header{}}
 	authentication := s.bootAuthenticationURL()
 	switch address := target.String(); {
@@ -244,7 +248,7 @@ func (s *Server) emulateBootRequest(request emulatedRequest, user string) emulat
 		s.answerBootMenuImage(buffer, query, caller)
 		return buffer.reply("boot-menu-image")
 	case address == s.bootEndpoint("/menu.ipxe"):
-		rendered := s.renderBootMenuWithAccess(normaliseMenuMAC(query.Get("mac")), "", false, bootMenuAccess{draft: request.Draft})
+		rendered := s.renderBootMenuWithAccess(normaliseMenuMAC(query.Get("mac")), "", false, bootMenuAccess{draft: request.Draft, redact: caller.redact})
 		return emulatedReply{Handled: true, Kind: "menu", Status: http.StatusOK, Script: rendered.Script}
 	case address == s.bootEndpoint("/boot-event"):
 		return emulatedReply{Handled: true, Kind: "boot-event", Status: http.StatusOK, Script: "#!ipxe\n"}

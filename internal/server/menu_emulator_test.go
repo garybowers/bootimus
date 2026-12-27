@@ -400,7 +400,7 @@ func TestEmulatorLockedMenuDraft(test *testing.T) {
 	if !strings.Contains(locked.Script, "choose --default local --timeout 7000 --retimeout 0 selected") {
 		test.Errorf("locked menu ignores the draft:\n%s", locked.Script)
 	}
-	reply := env.server.emulateBootRequest(emulatedRequest{URL: env.authURL(), Params: map[string]string{"action": "menu", "mac": bootTestMAC, "password": "menu&=%"}, Draft: draft}, "operator")
+	reply := env.server.emulateBootRequest(emulatedRequest{URL: env.authURL(), Params: map[string]string{"action": "menu", "mac": bootTestMAC, "password": "menu&=%"}, Draft: draft}, "operator", false)
 	if !strings.Contains(reply.Script, "menu Draft title\n") {
 		test.Errorf("unlocked menu ignores the draft: %+v", reply)
 	}

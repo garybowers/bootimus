@@ -471,7 +471,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/clients/menu-preview
 ```
 
-The response data contains `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` or `install`), `script` and `script_url`, the address a client would load it from. The optional `draft` parameter takes a JSON object with unsaved Boot Menu settings (`title`, `menu_timeout`, `default_menu_item`, `locked_menu_local_boot`, `locked_menu_timeout`). Read-only users can call this endpoint.
+The response data contains `mac`, `known_client`, `client_name`, `next_boot_image`, `kind` (`menu` or `install`), `script` and `script_url`, the address a client would load it from. The optional `draft` parameter takes a JSON object with unsaved Boot Menu settings (`title`, `menu_timeout`, `default_menu_item`, `locked_menu_local_boot`, `locked_menu_timeout`). Read-only users can call this endpoint. SAN target passwords are masked for them.
 
 ## Booting from iSCSI or AoE
 

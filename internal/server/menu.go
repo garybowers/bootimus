@@ -210,7 +210,7 @@ func (mb *MenuBuilder) buildDiskImagingSection() string {
 	}
 	var sb strings.Builder
 	sb.WriteString(":diskimaging\n")
-	sb.WriteString(fmt.Sprintf("echo %s...\n", mb.diskBoot.Label))
+	sb.WriteString(fmt.Sprintf("echo %s...\n", ipxeText(mb.diskBoot.Label)))
 	sb.WriteString(mb.bootEvent("diskimage", "1"))
 	params := mb.diskBoot.Params
 	if !hasInitrdParam(params) {
@@ -274,7 +274,7 @@ func (mb *MenuBuilder) resolveDefaultItem(visibleGroups []*models.ImageGroup, un
 
 func (mb *MenuBuilder) menuTitle() string {
 	if mb.theme != nil && mb.theme.Title != "" {
-		return mb.theme.Title
+		return ipxeText(mb.theme.Title)
 	}
 	return "Bootimus - Boot Menu"
 }
@@ -311,7 +311,7 @@ func (mb *MenuBuilder) buildMainMenu() string {
 	if len(visibleGroups) > 0 {
 		sb.WriteString("item --gap -- Groups:\n")
 		for _, group := range visibleGroups {
-			sb.WriteString(fmt.Sprintf("item group%d %s\n", group.ID, group.Name))
+			sb.WriteString(fmt.Sprintf("item group%d %s\n", group.ID, ipxeText(group.Name)))
 		}
 	}
 
@@ -323,13 +323,13 @@ func (mb *MenuBuilder) buildMainMenu() string {
 			if img.Extracted {
 				extractedTag = " [kernel]"
 			}
-			sb.WriteString(fmt.Sprintf("item iso%d %s (%s)%s\n", img.ID, img.Name, sizeStr, extractedTag))
+			sb.WriteString(fmt.Sprintf("item iso%d %s (%s)%s\n", img.ID, ipxeText(img.Name), sizeStr, extractedTag))
 		}
 	}
 
 	if mb.sanTarget != nil {
 		sb.WriteString("item --gap -- SAN:\n")
-		sb.WriteString(fmt.Sprintf("item san Boot from SAN: %s\n", mb.sanTarget.Name))
+		sb.WriteString(fmt.Sprintf("item san Boot from SAN: %s\n", ipxeText(mb.sanTarget.Name)))
 	}
 
 	sb.WriteString("item --gap -- Options:\n")
@@ -365,7 +365,7 @@ func (mb *MenuBuilder) buildGroupMenus() string {
 		}
 
 		sb.WriteString(fmt.Sprintf(":group%d\n", group.ID))
-		sb.WriteString(fmt.Sprintf("menu %s - %s\n", mb.menuTitle(), group.Name))
+		sb.WriteString(fmt.Sprintf("menu %s - %s\n", mb.menuTitle(), ipxeText(group.Name)))
 
 		childGroups := mb.getChildGroups(group.ID)
 		groupImages := mb.getGroupImages(group.ID)
@@ -380,7 +380,7 @@ func (mb *MenuBuilder) buildGroupMenus() string {
 			if len(visibleChildren) > 0 {
 				sb.WriteString("item --gap -- Subgroups:\n")
 				for _, child := range visibleChildren {
-					sb.WriteString(fmt.Sprintf("item group%d %s\n", child.ID, child.Name))
+					sb.WriteString(fmt.Sprintf("item group%d %s\n", child.ID, ipxeText(child.Name)))
 				}
 			}
 		}
@@ -393,13 +393,17 @@ func (mb *MenuBuilder) buildGroupMenus() string {
 				if img.Extracted {
 					extractedTag = " [kernel]"
 				}
-				sb.WriteString(fmt.Sprintf("item iso%d %s (%s)%s\n", img.ID, img.Name, sizeStr, extractedTag))
+				sb.WriteString(fmt.Sprintf("item iso%d %s (%s)%s\n", img.ID, ipxeText(img.Name), sizeStr, extractedTag))
 			}
 		}
 
 		sb.WriteString("item --gap -- Navigation:\n")
+		above := "start"
 		if parent := mb.findGroup(group.ParentID); parent != nil {
-			sb.WriteString(fmt.Sprintf("item group%d Back to %s\n", parent.ID, parent.Name))
+			if parent.Enabled {
+				above = fmt.Sprintf("group%d", parent.ID)
+			}
+			sb.WriteString(fmt.Sprintf("item group%d Back to %s\n", parent.ID, ipxeText(parent.Name)))
 		} else {
 			sb.WriteString("item start Back to Main Menu\n")
 		}
@@ -407,9 +411,9 @@ func (mb *MenuBuilder) buildGroupMenus() string {
 		sb.WriteString("item shell Drop to iPXE shell\n")
 		sb.WriteString("item reboot Reboot\n")
 		if timeoutMs := mb.menuTimeoutMs(); timeoutMs > 0 {
-			sb.WriteString(fmt.Sprintf("choose --timeout %d selected || goto group%d\n", timeoutMs, group.ID))
+			sb.WriteString(fmt.Sprintf("choose --timeout %d selected || goto %s\n", timeoutMs, above))
 		} else {
-			sb.WriteString(fmt.Sprintf("choose selected || goto group%d\n", group.ID))
+			sb.WriteString(fmt.Sprintf("choose selected || goto %s\n", above))
 		}
 		sb.WriteString("goto ${selected}\n\n")
 	}
@@ -431,7 +435,7 @@ func (mb *MenuBuilder) buildImageBootSections() string {
 			continue
 		}
 		sb.WriteString(mb.buildAutoInstallChoiceMenu(&img))
-		sb.WriteString(fmt.Sprintf("echo Booting %s...\n", img.Name))
+		sb.WriteString(fmt.Sprintf("echo Booting %s...\n", ipxeText(img.Name)))
 		sb.WriteString(mb.bootEvent("image", strconv.FormatUint(uint64(img.ID), 10)))
 
 		encodedFilename := encodePathSegments(img.Filename)
@@ -478,7 +482,7 @@ func (mb *MenuBuilder) buildImageBootSections() string {
 			sb.WriteString("boot || goto failed\n")
 
 		default:
-			sb.WriteString(fmt.Sprintf("sanboot --no-describe --drive 0x80 %s/isos/%s?mac=%s\n", mb.assetBase(&img), encodedFilename, mb.macAddress))
+			sb.WriteString(fmt.Sprintf("sanboot --no-describe --drive 0x80 %s/isos/%s?mac=%s || goto failed\n", mb.assetBase(&img), encodedFilename, mb.macAddress))
 		}
 
 		sb.WriteString(mb.imageSectionReturn(&img))
@@ -690,7 +694,7 @@ func (mb *MenuBuilder) buildFooter() string {
 		sb.WriteString(":tools\n")
 		sb.WriteString(fmt.Sprintf("menu %s - Tools\n", mb.menuTitle()))
 		for _, t := range mb.enabledTools {
-			sb.WriteString(fmt.Sprintf("item tool-%s %s\n", t.Name, t.DisplayName))
+			sb.WriteString(fmt.Sprintf("item tool-%s %s\n", t.Name, ipxeText(t.DisplayName)))
 		}
 		sb.WriteString("item --gap --\n")
 		sb.WriteString("item back << Back to main menu\n")
@@ -703,7 +707,7 @@ func (mb *MenuBuilder) buildFooter() string {
 
 	for _, t := range mb.enabledTools {
 		sb.WriteString(fmt.Sprintf(":tool-%s\n", t.Name))
-		sb.WriteString(fmt.Sprintf("echo Booting %s...\n", t.DisplayName))
+		sb.WriteString(fmt.Sprintf("echo Booting %s...\n", ipxeText(t.DisplayName)))
 		sb.WriteString(mb.bootEvent("tool", url.QueryEscape(t.Name)))
 
 		switch t.BootMethod {
@@ -855,21 +859,28 @@ func (mb *MenuBuilder) buildSANBootSection() string {
 	t := mb.sanTarget
 	var sb strings.Builder
 	sb.WriteString(":san\n")
-	sb.WriteString(fmt.Sprintf("echo Booting from SAN target %s...\n", t.Name))
+	sb.WriteString(fmt.Sprintf("echo Booting from SAN target %s...\n", ipxeText(t.Name)))
 	sb.WriteString(mb.bootEvent("san", strconv.FormatUint(uint64(t.ID), 10)))
 	if iqn := t.ResolveInitiatorIQN(mb.macAddress); iqn != "" {
 		sb.WriteString(fmt.Sprintf("set initiator-iqn %s\n", iqn))
 	}
 	if t.CHAPUsername != "" {
 		sb.WriteString(fmt.Sprintf("set username %s\n", t.CHAPUsername))
-		sb.WriteString(fmt.Sprintf("set password %s\n", t.CHAPPassword))
+		sb.WriteString(fmt.Sprintf("set password %s\n", mb.secret(t.CHAPPassword)))
 	}
 	if t.ReverseCHAPUsername != "" {
 		sb.WriteString(fmt.Sprintf("set reverse-username %s\n", t.ReverseCHAPUsername))
-		sb.WriteString(fmt.Sprintf("set reverse-password %s\n", t.ReverseCHAPPassword))
+		sb.WriteString(fmt.Sprintf("set reverse-password %s\n", mb.secret(t.ReverseCHAPPassword)))
 	}
 	sb.WriteString(fmt.Sprintf("sanboot --no-describe --drive 0x80 %s || goto failed\n\n", t.URI))
 	return sb.String()
+}
+
+func (mb *MenuBuilder) secret(value string) string {
+	if mb.bootAccess.redact {
+		return "********"
+	}
+	return value
 }
 
 func (mb *MenuBuilder) assetBase(img *models.Image) string {
