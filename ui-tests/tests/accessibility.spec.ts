@@ -1,9 +1,10 @@
 import { expect, loginAsAdmin, loginAsViewer, openClientsSubtab, openTab, test } from './helpers';
 import {
-  adminTabs, clientSubtabs, closeDialog, dialogs, openDialog, scan, seedData, setTheme, settle, themes, type Finding,
+  adminTabs, clientSubtabs, closeDialog, dialogs, openDialog, removeTestData, scan, seedData, setTheme, settle, themes, type Finding,
 } from './accessibility-helpers';
 
 test.describe.configure({ timeout: 240_000 });
+test.afterEach(({ request }) => removeTestData(request));
 
 for (const theme of themes) {
   test(`the login page has no WCAG A or AA violations in the ${theme} theme`, async ({ page }) => {

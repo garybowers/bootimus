@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-import { expect, randomMAC, uniqueSuffix } from './helpers';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { credentials, expect, randomMAC, uniqueSuffix } from './helpers';
 
 export type Theme = 'light' | 'dark';
 
@@ -87,8 +87,46 @@ export async function uploadImage(page: Page, name: string) {
   }, name);
 }
 
-export async function seedData(page: Page): Promise<Seed> {
+const suffixes: string[] = [];
+
+export function testSuffix() {
   const suffix = uniqueSuffix();
+  suffixes.push(suffix);
+  return suffix;
+}
+
+const collections: Array<[string, (item: any) => string]> = [
+  ['enrolment-rules', item => `enrolment-rules?id=${item.id}`],
+  ['scheduled-tasks', item => `scheduled-tasks/delete?id=${item.id}`],
+  ['deployment-profiles', item => `deployment-profiles?id=${item.id}`],
+  ['san-targets', item => `san-targets?id=${item.id}`],
+  ['clients', item => `clients?mac=${encodeURIComponent(item.mac_address)}`],
+  ['client-groups', item => `client-groups/delete?id=${item.id}`],
+  ['groups', item => `groups/delete?id=${item.id}`],
+  ['images', item => `images?filename=${encodeURIComponent(item.filename)}&delete_file=true`],
+  ['files', item => `files/delete?id=${item.id}`],
+  ['tokens', item => `tokens?id=${item.id}`],
+  ['clusters', item => `clusters/delete?id=${encodeURIComponent(item.id)}`],
+  ['autoinstall-files', item => `autoinstall-files/delete?distro=${encodeURIComponent(item.distro)}&filename=${encodeURIComponent(item.filename)}`],
+];
+
+export async function removeTestData(request: APIRequestContext) {
+  if (!suffixes.length) return;
+  const login = await (await request.post('/api/login', { data: { username: credentials.adminUser, password: credentials.adminPassword } })).json();
+  const headers = { Authorization: `Bearer ${login.token ?? login.data.token}` };
+  const ours = (item: any) => suffixes.some(suffix => `${item.name} ${item.filename}`.includes(suffix));
+  for (const [path, remove] of collections) {
+    const { data } = await (await request.get(`/api/${path}`, { headers })).json();
+    for (const item of (data ?? []).filter(ours)) {
+      const result = await (await request.delete(`/api/${remove(item)}`, { headers })).json();
+      expect(result.success, `${path}: ${result.error}`).toBe(true);
+    }
+  }
+  suffixes.length = 0;
+}
+
+export async function seedData(page: Page): Promise<Seed> {
+  const suffix = testSuffix();
   const mac = randomMAC();
   const image = `access-${suffix}.iso`;
   await uploadImage(page, image);

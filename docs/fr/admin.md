@@ -383,20 +383,20 @@ L'interface d'administration est développée et testée selon les règles pour 
 | Tab, Maj+Tab | Passer d'un contrôle à l'autre. Le premier arrêt de chaque page est **Aller au contenu principal** |
 | Entrée, Espace | Activer le bouton, ouvrir la ligne ou trier selon la colonne qui a le focus |
 | Flèches gauche et droite, Origine, Fin | Passer d'un onglet à l'autre dans une page, par exemple Clients et Client Groups |
-| Échap | Fermer la boîte de dialogue, le menu ou le menu du compte. Si vous avez saisi quelque chose, Bootimus demande confirmation avant de l'abandonner |
+| Échap | Fermer la boîte de dialogue, le menu ou le menu du compte. Si tu as saisi quelque chose, Bootimus demande confirmation avant de l'abandonner |
 | Ctrl+Maj+Entrée | Quitter la console distante. Tant que le terminal a le focus, il reçoit toutes les autres touches, y compris Tab et Échap |
 
 **Affichage**
 
 - Il existe un thème clair et un thème sombre, tous deux conformes aux règles de contraste. L'état est indiqué par la forme et le texte, pas seulement par la couleur.
 - Les pages s'adaptent aux petits écrans et au zoom du navigateur jusqu'à 400 %. Quand la place manque, le bouton **Menu** ouvre la navigation.
-- Les animations sont désactivées lorsque votre système demande de réduire les mouvements.
-- **Suspendre les mises à jour automatiques**, dans le menu du compte, empêche les pages de s'actualiser toutes seules. Votre navigateur retient ce choix.
-- Les lecteurs d'écran lisent les notifications. Les erreurs restent affichées jusqu'à ce que vous les fermiez.
+- Les animations sont désactivées lorsque ton système demande de réduire les mouvements.
+- **Suspendre les mises à jour automatiques**, dans le menu du compte, empêche les pages de s'actualiser toutes seules. Ton navigateur retient ce choix.
+- Les lecteurs d'écran lisent les notifications. Les erreurs restent affichées jusqu'à ce que tu les fermes.
 
 **Signaler un problème**
 
-Si quelque chose est difficile ou impossible à utiliser, ouvrez un ticket sur [github.com/garybowers/bootimus/issues](https://github.com/garybowers/bootimus/issues). Précisez la page concernée, ce que vous vouliez faire, ainsi que votre navigateur et votre technologie d'assistance.
+Si quelque chose est difficile ou impossible à utiliser, ouvre un ticket sur [github.com/garybowers/bootimus/issues](https://github.com/garybowers/bootimus/issues). Précise la page concernée, ce que tu voulais faire, ainsi que ton navigateur et ta technologie d'assistance.
 
 ## API REST
 
