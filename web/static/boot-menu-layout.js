@@ -35,8 +35,7 @@ class BootMenuLayout {
     }
 
     text(key, params = {}) {
-        const safe = Object.fromEntries(Object.entries(params).map(([name, value]) => [name, String(value).replaceAll('$', '$$$$')]));
-        return t(`bootmenu.${key}`, safe);
+        return t(`bootmenu.${key}`, params);
     }
 
     async request(path, method = 'GET', body = undefined) {

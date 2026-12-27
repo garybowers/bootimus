@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
+import { scan, setTheme, settle, themes } from './accessibility-helpers';
 import { expect, loginAsAdmin, loginAsViewer, openTab, test } from './helpers';
 
 test.use({ ignoreHTTPSErrors: true, viewport: { width: 1600, height: 1000 } });
@@ -220,5 +221,24 @@ test('submenu controls are large enough and fit a narrow screen', async ({ page 
     ];
   });
   expect(problems).toEqual([]);
+  await data.cleanup();
+});
+
+test('the arrangement and the submenu dialog have no WCAG A or AA violations', async ({ page }) => {
+  await loginAsAdmin(page);
+  const data = await fixtures(page);
+  await openTab(page, 'boot-menu');
+  await createSubmenu(page, `Workshop ${data.suffix}`);
+  for (const theme of themes) {
+    await setTheme(page, theme);
+    await settle(page);
+    expect(await scan(page), theme).toEqual([]);
+    await editor(page).getByRole('button', { name: 'New submenu' }).click();
+    await expect(page.getByRole('dialog', { name: 'New submenu' })).toBeVisible();
+    await settle(page);
+    expect(await scan(page), `${theme} dialog`).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(editor(page).getByRole('button', { name: 'New submenu' })).toBeFocused();
+  }
   await data.cleanup();
 });
