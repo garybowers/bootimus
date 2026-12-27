@@ -166,6 +166,28 @@ The local `make release` target also pushes Docker images and prints manual
 GitHub upload instructions. Use the tag workflow for the usual release process.
 Website deployments and appliance builds are separate.
 
+## Sponsors
+
+Sponsors shown in the admin UI's About box and on bootimus.com are listed in
+[web/static/sponsors/sponsors.json](web/static/sponsors/sponsors.json). Both
+sections stay hidden while nobody is listed. Only list people who sponsor
+publicly or have agreed to be named.
+
+```json
+{
+  "name": "Example Ltd",
+  "url": "https://example.com",
+  "logo": "example.png",
+  "show": ["app", "website"],
+  "until": "2027-12-31"
+}
+```
+
+`name` and `show` are required. Logos are PNG or WebP files in the same folder.
+A sponsor stops being shown after the `until` date. The app picks up changes in
+its next release and the website in its next deployment. Names and logos in the
+README are added by hand.
+
 ## Before opening a PR
 
 - [ ] `gofmt -l .` is clean

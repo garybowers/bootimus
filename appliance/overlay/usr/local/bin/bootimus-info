@@ -61,6 +61,8 @@ LOGO
 	fi
 	df -Ph "$data_dir" 2>/dev/null | awk 'NR == 2 { printf "  Storage:   %s free of %s for ISOs\n", $4, $2 }'
 
+	printf '  Support:   https://github.com/sponsors/garybowers\n'
+
 	if [ -s "$data_dir/admin-password.txt" ] && [ -r "$data_dir/admin-password.txt" ]; then
 		printf '\n  Initial admin password: %s  (username: admin)\n' "$(head -n 1 "$data_dir/admin-password.txt")"
 		printf '  Run bootimus-info --forget-password once you have saved it.\n'

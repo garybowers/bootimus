@@ -51,7 +51,8 @@ func printBanner() {
 `
 	fmt.Printf("%s%s%s", colorLightGreen, banner, colorReset)
 	fmt.Printf("%sVersion: %s%s\n", colorYellow, server.Version, colorReset)
-	fmt.Printf("%sPXE/HTTP Boot Server%s\n\n", colorLightGreen, colorReset)
+	fmt.Printf("%sPXE/HTTP Boot Server%s\n", colorLightGreen, colorReset)
+	fmt.Printf("Support Bootimus: %s\n\n", sponsorURL)
 }
 
 func runServe(cmd *cobra.Command, args []string) {

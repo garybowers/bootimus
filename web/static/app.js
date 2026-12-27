@@ -4885,6 +4885,43 @@ function showModal(id) {
     modal.classList.add('active');
 }
 
+async function showAbout() {
+    showModal('about-modal');
+    const section = document.getElementById('about-sponsors');
+    try {
+        const res = await fetch('/sponsors/sponsors.json');
+        if (!res.ok) return;
+        const { sponsors } = await res.json();
+        const today = new Date().toISOString().slice(0, 10);
+        const current = sponsors.filter(s => s.show.includes('app') && (!s.until || s.until >= today));
+        document.getElementById('about-sponsors-list').replaceChildren(...current.map(sponsorElement));
+        section.hidden = current.length === 0;
+    } catch (err) {
+        console.warn('Failed to load sponsors:', err);
+    }
+}
+
+function sponsorElement(sponsor) {
+    const linked = (sponsor.url || '').startsWith('https://');
+    const el = document.createElement(linked ? 'a' : 'span');
+    el.className = 'sponsor';
+    if (linked) {
+        el.href = sponsor.url;
+        el.target = '_blank';
+        el.rel = 'sponsored noopener noreferrer';
+    }
+    if (sponsor.logo) {
+        const img = document.createElement('img');
+        img.src = '/sponsors/' + encodeURIComponent(sponsor.logo);
+        img.alt = sponsor.name;
+        el.classList.add('has-logo');
+        el.append(img);
+    } else {
+        el.textContent = sponsor.name;
+    }
+    return el;
+}
+
 function closeModal(id) {
     document.getElementById(id).classList.remove('active');
 }

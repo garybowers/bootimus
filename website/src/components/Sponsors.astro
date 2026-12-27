@@ -1,0 +1,56 @@
+---
+import { useTranslations, getLocaleFromUrl } from '../i18n';
+import { getWebsiteSponsors } from '../lib/sponsors';
+const { t } = useTranslations(getLocaleFromUrl(Astro.url));
+const sponsors = getWebsiteSponsors();
+---
+{sponsors.length > 0 && (
+  <section id="sponsors" class="section">
+    <div class="container sponsors">
+      <h2>{t('sponsors.title')}</h2>
+      <p class="text-dim">{t('sponsors.sub')}</p>
+      <ul>
+        {sponsors.map((s) => {
+          const Tag = s.url ? 'a' : 'span';
+          const link = s.url ? { href: s.url, target: '_blank', rel: 'sponsored noopener' } : {};
+          return (
+            <li>
+              <Tag class:list={['sponsor', { 'has-logo': s.logo }]} {...link}>
+                {s.logo ? <img src={s.logo} alt={s.name} /> : s.name}
+              </Tag>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </section>
+)}
+
+<style>
+  .sponsors { text-align: center; }
+  .sponsors h2 { margin-bottom: 0.5rem; }
+  .sponsors ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+    list-style: none;
+    margin: 2rem 0 0;
+    padding: 0;
+  }
+  .sponsor {
+    display: flex;
+    align-items: center;
+    min-height: 64px;
+    padding: 0.75rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .sponsor.has-logo { background: #fff; }
+  .sponsor img {
+    display: block;
+    max-width: 180px;
+    max-height: 48px;
+  }
+</style>

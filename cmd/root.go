@@ -12,6 +12,8 @@ import (
 	"github.com/spf13/viper"
 )
 
+const sponsorURL = "https://github.com/sponsors/garybowers"
+
 var cfgFile string
 
 var rootCmd = &cobra.Command{
@@ -21,7 +23,9 @@ var rootCmd = &cobra.Command{
 - TFTP server for PXE boot
 - HTTP server for iPXE and ISO serving
 - Database-backed MAC address and image access control (SQLite or PostgreSQL)
-- Auto-generated boot menus based on client permissions`,
+- Auto-generated boot menus based on client permissions
+
+Support Bootimus: ` + sponsorURL,
 }
 
 func Execute() {

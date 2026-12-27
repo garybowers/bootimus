@@ -889,3 +889,31 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
 .autoinstall-choices .checkbox-group { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; }
 .autoinstall-choices input[type="checkbox"] { width: auto; flex: 0 0 auto; margin-top: 3px; }
 .autoinstall-choices span { overflow-wrap: anywhere; }
+
+.sponsor-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.sponsor {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.sponsor.has-logo {
+    background: #fff;
+}
+
+.sponsor img {
+    display: block;
+    max-width: 140px;
+    max-height: 36px;
+}

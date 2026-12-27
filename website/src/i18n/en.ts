@@ -111,6 +111,11 @@ export default {
     termTitle: 'bootloader sets — file fallthrough',
   },
 
+  sponsors: {
+    title: 'Sponsors',
+    sub: 'Thank you to everyone who supports bootimus.',
+  },
+
   cta: {
     title: 'Ready to stop babysitting tftpd?',
     sub: 'Docker or bare metal. Pick your poison.',

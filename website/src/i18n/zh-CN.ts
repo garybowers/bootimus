@@ -189,6 +189,11 @@ const zhCN = {
     termTitle: 'bootloader 套件 — 文件回退',
   },
 
+  sponsors: {
+    title: '赞助者',
+    sub: '感谢每一位支持 bootimus 的朋友。',
+  },
+
   cta: {
     title: '不想再当 tftpd 的保姆了?',
     sub: 'Docker 或裸金属。挑一个顺手的。',

@@ -17,6 +17,7 @@ COPY website/ ./
 # Docs live at repo root and are globbed at build time via `base: '../docs'`
 # in src/content.config.ts. They get baked into dist/, not needed at runtime.
 COPY docs/ /app/docs/
+COPY web/static/sponsors/ /app/web/static/sponsors/
 RUN yarn build
 
 FROM node:22-alpine AS runtime
