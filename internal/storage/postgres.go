@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -80,11 +81,20 @@ func (s *PostgresStore) Snapshot(w io.Writer) (string, error) {
 		return "", fmt.Errorf("pg_dump not found on PATH: %w (install postgresql-client in your image)", err)
 	}
 
+	var schema string
+	if err := s.db.Raw("SELECT COALESCE(current_schema(), '')").Scan(&schema).Error; err != nil {
+		return "", fmt.Errorf("find the database schema: %w", err)
+	}
+	if schema == "" {
+		return "", errors.New("find the database schema: no schema in the search path exists")
+	}
+
 	cmd := exec.Command("pg_dump",
 		"--host="+s.cfg.Host,
 		"--port="+strconv.Itoa(s.cfg.Port),
 		"--username="+s.cfg.User,
 		"--dbname="+s.cfg.DBName,
+		"--table="+quoteIdentifier(schema)+".*",
 		"--no-owner",
 		"--no-privileges",
 		"--clean",
@@ -103,6 +113,10 @@ func (s *PostgresStore) Snapshot(w io.Writer) (string, error) {
 		return "", fmt.Errorf("pg_dump failed: %w (stderr: %s)", err, strings.TrimSpace(stderr.String()))
 	}
 	return "bootimus.sql", nil
+}
+
+func quoteIdentifier(name string) string {
+	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 }
 
 func (s *PostgresStore) AutoMigrate() error {
@@ -135,6 +149,9 @@ func (s *PostgresStore) AutoMigrate() error {
 		&models.SANTarget{},
 		&models.DeploymentProfile{},
 		&models.EnrolmentRule{},
+		&models.PackageMirror{},
+		&models.PackageSnapshot{},
+		&models.PackageChannel{},
 	); err != nil {
 		return err
 	}

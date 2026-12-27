@@ -283,6 +283,7 @@ sudo journalctl -u bootimus -f
 |---------|------|----------------------|---------|
 | `iso_dir` | `--iso-dir` | `BOOTIMUS_ISO_DIR` | `<data_dir>/isos` |
 | `bootloaders_dir` | `--bootloaders-dir` | `BOOTIMUS_BOOTLOADERS_DIR` | `<data_dir>/bootloaders` |
+| `mirrors_dir` | `--mirrors-dir` | `BOOTIMUS_MIRRORS_DIR` | `<data_dir>/mirrors` |
 
 ```bash
 bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
@@ -293,6 +294,7 @@ bootimus serve --data-dir /opt/bootimus/data --iso-dir /mnt/images
 - ISO 目录不能是数据目录本身,也不能包含数据目录;两个目录不能相同,也不能互相嵌套。遇到这样的布局,Bootimus 会拒绝启动。
 - 无论 ISO 目录位于何处,备份都不包含它。引导加载程序集在备份归档中始终保存为 `bootloaders/`,并恢复到配置的引导加载程序目录。
 - 在 Docker 中,挂载额外的卷并设置环境变量,例如 `-v /mnt/images:/images -e BOOTIMUS_ISO_DIR=/images`。
+- `mirrors_dir` 存放[软件包镜像](package-mirrors.md),可能占用数百 GB。适用相同的布局规则,备份也不包含该目录。
 
 ### 磁盘空间要求
 
@@ -548,6 +550,7 @@ admin_port: 8081
 data_dir: ./data          # Base data directory
 iso_dir: ""                # ISO images and extracted boot files (default: <data_dir>/isos)
 bootloaders_dir: ""        # Custom bootloader sets (default: <data_dir>/bootloaders)
+mirrors_dir: ""            # 软件包镜像(默认:<data_dir>/mirrors)
 server_addr: ""           # Auto-detected if not specified
 bind_interface: ""        # 将所有监听绑定到单个网卡，例如 eth0（仅限 Linux；未指定时监听所有接口）
 
@@ -573,6 +576,7 @@ export BOOTIMUS_ADMIN_TLS_ENABLED=true          # HTTPS admin interface, self-si
 export BOOTIMUS_DATA_DIR=/var/lib/bootimus/data
 export BOOTIMUS_ISO_DIR=/mnt/images
 export BOOTIMUS_BOOTLOADERS_DIR=/var/lib/bootimus/bootloaders
+export BOOTIMUS_MIRRORS_DIR=/var/lib/bootimus/mirrors
 export BOOTIMUS_SERVER_ADDR=192.168.1.100
 
 # Database settings (PostgreSQL only)

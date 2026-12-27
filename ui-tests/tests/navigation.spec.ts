@@ -5,6 +5,7 @@ const tabs: Array<[string, string]> = [
   ['images', 'Image Management'],
   ['disk-images', 'Disk Images'],
   ['public-files', 'Public Files'],
+  ['mirrors', 'Package Mirrors'],
   ['autoinstall', 'Auto-Install Files'],
   ['profiles', 'Distro Profiles'],
   ['boot-menu', 'Boot Menu'],

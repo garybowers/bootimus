@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"errors"
+	"fmt"
 	"os/exec"
 	"testing"
 
@@ -29,6 +30,14 @@ func TestPostgresBackupRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	neighbour := testSchemaName(t)
+	for _, statement := range []string{"CREATE SCHEMA %s", "CREATE TABLE %s.notes (body text)", "INSERT INTO %s.notes VALUES ('before')"} {
+		if err := store.db.Exec(fmt.Sprintf(statement, neighbour)).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() { store.db.Exec("DROP SCHEMA " + neighbour + " CASCADE") })
+
 	var dump bytes.Buffer
 	name, err := store.Snapshot(&dump)
 	if err != nil {
@@ -39,6 +48,13 @@ func TestPostgresBackupRoundTrip(t *testing.T) {
 	}
 	if !bytes.Contains(dump.Bytes(), []byte(store.cfg.SearchPath)) {
 		t.Fatalf("dump does not mention the test schema %s", store.cfg.SearchPath)
+	}
+
+	if bytes.Contains(dump.Bytes(), []byte(neighbour)) {
+		t.Error("the dump includes another application's schema")
+	}
+	if err := store.db.Exec("UPDATE " + neighbour + ".notes SET body = 'after'").Error; err != nil {
+		t.Fatal(err)
 	}
 
 	later := "aa:bb:cc:dd:ee:51"
@@ -83,5 +99,9 @@ func TestPostgresBackupRoundTrip(t *testing.T) {
 	entries, total, err := store.ListAuditLogs(AuditLogFilter{Limit: 10})
 	if err != nil || total != 1 || len(entries) != 1 {
 		t.Fatalf("audit log after restore = %d entries (total %d), %v", len(entries), total, err)
+	}
+	var body string
+	if err := store.db.Raw("SELECT body FROM " + neighbour + ".notes").Scan(&body).Error; err != nil || body != "after" {
+		t.Errorf("another application's data after the restore = %q, %v", body, err)
 	}
 }

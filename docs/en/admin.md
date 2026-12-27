@@ -475,6 +475,27 @@ GET /api/stats
 
 See the [Disk Imaging guide](disk-imaging.md) for the workflow.
 
+#### Package Mirrors
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/mirrors` | List mirrors with their channels, sync state and disk use |
+| `POST` / `PUT` / `DELETE` | `/api/mirrors?name=<name>` | Add, change or remove a mirror |
+| `GET` | `/api/mirrors/detail?name=<name>` | One mirror with its channels, snapshots and warnings |
+| `GET` | `/api/mirrors/presets` | Presets from the distro profiles |
+| `POST` | `/api/mirrors/plan?name=<name>` | What a sync would download, for a mirror or for unsaved settings |
+| `POST` | `/api/mirrors/sync?name=<name>` | Start a sync in the background |
+| `POST` | `/api/mirrors/sync/cancel?name=<name>` | Stop a running sync |
+| `GET` | `/api/mirrors/compare?name=<name>&from=<a>&to=<b>` | Packages that differ between two snapshots |
+| `POST` | `/api/mirrors/promote?name=<name>`, `/rollback?name=<name>` | Move a channel: `{channel, snapshot}`, or back to its previous snapshot: `{channel}` |
+| `POST` / `DELETE` | `/api/mirrors/channels?name=<name>` | Add or change a channel: `{channel, follow}`, or delete one (`&channel=`) |
+| `DELETE` | `/api/mirrors/snapshots?name=<name>&id=<id>` | Delete a snapshot no channel uses |
+| `POST` | `/api/mirrors/prune?name=<name>` | Delete surplus snapshots and unused files |
+| `GET` | `/api/mirrors/client-config?name=<name>&channel=<channel>` | Settings for a machine |
+| `GET` | `/api/mirrors/export?name=<name>` | The settings as a preset |
+
+See the [Package Mirrors guide](package-mirrors.md) for the workflow.
+
 #### Deployment Profiles
 
 | Method | Endpoint | Description |

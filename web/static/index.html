@@ -105,6 +105,7 @@
                     <button class="nav-item" data-tab="images" data-i18n="nav.images"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg> Images</button>
                     <button class="nav-item" data-tab="disk-images"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg> Disk Images</button>
                     <button class="nav-item" data-tab="public-files" data-i18n="nav.public_files"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Public Files</button>
+                    <button class="nav-item" data-tab="mirrors" data-i18n="nav.mirrors"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg> Package Mirrors</button>
                     <button class="nav-item admin-only" data-tab="autoinstall" data-i18n="nav.autoinstall"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Auto-Install</button>
                     <button class="nav-item" data-tab="profiles" data-i18n="nav.profiles"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg> Distro Profiles</button>
                 </div>
@@ -1204,6 +1205,45 @@
         </div>
 
         <!-- PXE Debug Tab -->
+        <div id="mirrors-tab" class="tab-content">
+            <div id="mirrors-list-view">
+                <div class="card">
+                    <h2 data-i18n="nav.mirrors">Package Mirrors</h2>
+                    <p class="mirror-help" data-i18n="mirrors.intro"></p>
+                    <div class="toolbar">
+                        <button class="btn btn-primary admin-only" type="button" onclick="showMirrorForm()" data-i18n="mirrors.add">Add Mirror</button>
+                        <button class="btn" type="button" onclick="loadMirrors()" data-i18n="mirrors.refresh">Refresh</button>
+                    </div>
+                    <div id="mirrors-table" class="mirror-body"></div>
+                </div>
+            </div>
+            <div id="mirrors-detail-view" hidden>
+                <div class="card">
+                    <div class="mirror-heading">
+                        <button class="btn btn-sm read-ok" type="button" onclick="closeMirror()" data-i18n="mirrors.back">All mirrors</button>
+                        <h2 id="mirror-detail-title"></h2>
+                    </div>
+                    <div id="mirror-detail-error" class="mirror-body"></div>
+                    <div id="mirror-detail-buttons" class="toolbar"></div>
+                    <div id="mirror-status" class="mirror-body"></div>
+                    <dl id="mirror-facts" class="mirror-facts"></dl>
+                </div>
+                <div class="card">
+                    <h2 data-i18n="mirrors.channels">Channels</h2>
+                    <p class="mirror-help" data-i18n="mirrors.channels_help"></p>
+                    <div id="mirror-channels" class="mirror-body"></div>
+                    <form id="mirror-channel-form" class="toolbar admin-only">
+                        <input type="text" name="channel" required maxlength="63" class="toolbar-filter" data-i18n-placeholder="mirrors.new_channel" data-i18n-aria-label="mirrors.new_channel">
+                        <button class="btn" type="submit" data-i18n="mirrors.add_channel">Add Channel</button>
+                    </form>
+                </div>
+                <div class="card">
+                    <h2 data-i18n="mirrors.snapshots">Snapshots</h2>
+                    <div id="mirror-snapshots" class="mirror-body"></div>
+                </div>
+            </div>
+        </div>
+
         <div id="disk-images-tab" class="tab-content">
             <div class="card">
                 <h2>Disk Images</h2>
@@ -1414,6 +1454,156 @@
                 <button type="submit" class="btn btn-primary">Create Client</button>
                 <button type="button" class="btn" onclick="closeModal('add-client-modal')">Cancel</button>
             </form>
+        </div>
+    </div>
+
+    <div id="mirror-form-modal" class="modal slide-panel">
+        <div class="modal-content slide-panel-content" style="max-width: 720px;">
+            <div class="modal-header"><h2 id="mirror-form-title"></h2></div>
+            <form id="mirror-form">
+                <div id="mirror-preset-group">
+                    <div class="form-group">
+                        <label for="mirror-preset" data-i18n="mirrors.form.preset"></label>
+                        <select id="mirror-preset" name="preset"></select>
+                        <small class="mirror-sub" id="mirror-preset-notes"></small>
+                    </div>
+                    <div class="form-group">
+                        <label for="mirror-import" data-i18n="mirrors.form.import"></label>
+                        <input type="file" id="mirror-import" name="import_file" accept=".json,application/json">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-name" data-i18n="mirrors.name"></label>
+                    <input type="text" id="mirror-name" name="name" required maxlength="63" autocomplete="off">
+                    <small class="mirror-sub" data-i18n="mirrors.form.name_help"></small>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-format" data-i18n="mirrors.form.format"></label>
+                    <select id="mirror-format" name="format">
+                        <option value="pacman">pacman (Arch Linux)</option>
+                        <option value="apt">apt (Debian, Ubuntu)</option>
+                        <option value="rpm">rpm (Fedora, RHEL, openSUSE)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-upstreams" data-i18n="mirrors.form.upstreams"></label>
+                    <textarea id="mirror-upstreams" name="upstreams" rows="3" spellcheck="false" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label id="mirror-repositories-label" for="mirror-repositories"></label>
+                    <textarea id="mirror-repositories" name="repositories" rows="4" spellcheck="false" required></textarea>
+                </div>
+                <div data-mirror-format="apt">
+                <div class="form-group">
+                    <label for="mirror-components" data-i18n="mirrors.form.components"></label>
+                    <textarea id="mirror-components" name="components" rows="2" spellcheck="false"></textarea>
+                </div>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-architectures" data-i18n="mirrors.form.architectures"></label>
+                    <textarea id="mirror-architectures" name="architectures" rows="2" spellcheck="false"></textarea>
+                    <small class="mirror-sub" data-i18n="mirrors.form.architectures_help"></small>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-schedule-kind" data-i18n="mirrors.form.schedule"></label>
+                    <select id="mirror-schedule-kind" name="schedule_kind">
+                        <option value="manual" data-i18n="mirrors.schedule.manual"></option>
+                        <option value="daily" data-i18n="mirrors.schedule.daily"></option>
+                        <option value="weekly" data-i18n="mirrors.schedule.weekly"></option>
+                        <option value="custom" data-i18n="mirrors.schedule.custom"></option>
+                    </select>
+                </div>
+                <div id="mirror-schedule-custom" hidden>
+                <div class="form-group">
+                    <label for="mirror-schedule" data-i18n="mirrors.form.cron"></label>
+                    <input type="text" id="mirror-schedule" name="schedule" placeholder="0 3 * * 1">
+                </div>
+                </div>
+                <div class="form-group">
+                    <div class="checkbox-group"><input type="checkbox" id="mirror-enabled" name="enabled" checked><label for="mirror-enabled" data-i18n="mirrors.form.enabled"></label></div>
+                </div>
+                <div class="mirror-numbers">
+                    <div class="form-group">
+                        <label for="mirror-keep_snapshots" data-i18n="mirrors.form.keep"></label>
+                        <input type="number" id="mirror-keep_snapshots" name="keep_snapshots" min="0" max="365" value="4">
+                        <small class="mirror-sub" data-i18n="mirrors.form.keep_help"></small>
+                    </div>
+                    <div class="form-group">
+                        <label for="mirror-min_free_gb" data-i18n="mirrors.form.min_free"></label>
+                        <input type="number" id="mirror-min_free_gb" name="min_free_gb" min="0" max="1000000" value="20">
+                    </div>
+                    <div class="form-group">
+                        <label for="mirror-parallel" data-i18n="mirrors.form.parallel"></label>
+                        <input type="number" id="mirror-parallel" name="parallel" min="1" max="32" value="6">
+                    </div>
+                    <div class="form-group">
+                        <label for="mirror-bandwidth_mbps" data-i18n="mirrors.form.bandwidth"></label>
+                        <input type="number" id="mirror-bandwidth_mbps" name="bandwidth_mbps" min="0" max="1000000" value="0">
+                    </div>
+                </div>
+                <details id="mirror-advanced">
+                    <summary data-i18n="mirrors.form.advanced"></summary>
+                <div class="form-group">
+                    <div class="checkbox-group"><input type="checkbox" id="mirror-verify_signatures" name="verify_signatures"><label for="mirror-verify_signatures" data-i18n="mirrors.form.verify"></label></div>
+                    <small class="mirror-sub" data-i18n="mirrors.form.verify_help"></small>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-keyring" data-i18n="mirrors.form.keyring"></label>
+                    <textarea id="mirror-keyring" name="keyring" rows="4" spellcheck="false"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-key_urls" data-i18n="mirrors.form.key_urls"></label>
+                    <textarea id="mirror-key_urls" name="key_urls" rows="2" spellcheck="false"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-trusted_keys" data-i18n="mirrors.form.trusted_keys"></label>
+                    <textarea id="mirror-trusted_keys" name="trusted_keys" rows="2" spellcheck="false"></textarea>
+                </div>
+                <div data-mirror-format="pacman">
+                <div class="form-group">
+                    <label for="mirror-keyring_package" data-i18n="mirrors.form.keyring_package"></label>
+                    <input type="text" id="mirror-keyring_package" name="keyring_package">
+                    <small class="mirror-sub" data-i18n="mirrors.form.keyring_package_help"></small>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-layout" data-i18n="mirrors.form.layout"></label>
+                    <input type="text" id="mirror-layout" name="layout" placeholder="{repo}/os/{arch}">
+                </div>
+                </div>
+                <div data-mirror-format="apt">
+                <div class="form-group">
+                    <div class="checkbox-group"><input type="checkbox" id="mirror-allow_expired" name="allow_expired"><label for="mirror-allow_expired" data-i18n="mirrors.form.allow_expired"></label></div>
+                </div>
+                </div>
+                <div class="form-group">
+                    <label for="mirror-client_key" data-i18n="mirrors.form.client_key"></label>
+                    <input type="text" id="mirror-client_key" name="client_key">
+                </div>
+                </details>
+                <div id="mirror-form-result" aria-live="polite"></div>
+                <p class="mirror-sub" data-i18n="mirrors.form.after_save"></p>
+                <div class="mirror-buttons">
+                    <button type="submit" class="btn btn-primary" data-i18n="common.save">Save</button>
+                    <button type="button" class="btn" id="mirror-form-check" data-i18n="mirrors.form.check"></button>
+                    <button type="button" class="btn" onclick="closeModal('mirror-form-modal')" data-i18n="common.cancel">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="mirror-setup-modal" class="modal slide-panel">
+        <div class="modal-content slide-panel-content" style="max-width: 760px;">
+            <div class="modal-header"><h2 id="mirror-setup-title"></h2></div>
+            <div id="mirror-setup-files"></div>
+        </div>
+    </div>
+
+    <div id="mirror-compare-modal" class="modal slide-panel">
+        <div class="modal-content slide-panel-content" style="max-width: 960px;">
+            <div class="modal-header"><h2 id="mirror-compare-title"></h2></div>
+            <p id="mirror-compare-summary" class="mirror-help"></p>
+            <div class="toolbar"><input type="search" id="mirror-compare-filter" class="toolbar-filter" data-i18n-placeholder="mirrors.compare.filter" data-i18n-aria-label="mirrors.compare.filter"></div>
+            <div id="mirror-compare-table"></div>
         </div>
     </div>
 
@@ -2057,6 +2247,11 @@
                         <option value="ignition">Ignition (Fedora CoreOS / Flatcar)</option>
                         <option value="proxmox">Answer file (Proxmox VE)</option>
                     </select>
+                </div>
+                <div class="form-group">
+                    <label for="profile-package-mirrors">Package Mirror Presets (JSON, optional)</label>
+                    <textarea id="profile-package-mirrors" name="package_mirrors" rows="4" spellcheck="false" placeholder='[{"id": "my-distro", "name": "My Distro", "format": "apt", ...}]'></textarea>
+                    <small style="color: var(--text-muted);">Offered when adding a package mirror. Use Export Preset on an existing mirror to get one.</small>
                 </div>
                 <button type="submit" class="btn btn-primary">Create Profile</button>
                 <button type="button" class="btn" onclick="closeModal('add-profile-modal')">Cancel</button>
@@ -3173,8 +3368,10 @@
     <script src="vendor/xterm.js"></script>
     <script src="vendor/addon-fit.js"></script>
     <script src="i18n.js"></script>
+    <script src="mirrors-i18n.js"></script>
     <script src="app.js"></script>
     <script src="drivers.js"></script>
+    <script src="mirrors.js"></script>
     <script src="boot-menu-emulator.js"></script>
     <script src="boot-menu.js"></script>
 </body>

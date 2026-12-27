@@ -184,6 +184,31 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/prof
 | `boot_params_with_squashfs` | Нет | Альтернативные параметры загрузки, когда обнаружен squashfs |
 | `auto_install_type` | Нет | Формат автоустановки: `preseed`, `kickstart`, `autoinstall`, `autounattend`, `autoyast`, `agama`, `ignition`, `proxmox` (см. [Автоустановка](auto-install.md#поддерживаемые-форматы)) |
 | `boot_method` | Нет | Переопределение метода загрузки (например, `wimboot` для Windows) |
+| `package_mirrors` | Нет | Шаблоны, предлагаемые при добавлении [зеркала пакетов](package-mirrors.md); см. [ниже](#шаблоны-зеркал-пакетов) |
+
+### Шаблоны зеркал пакетов
+
+Профиль может описывать и репозитории пакетов своего дистрибутива. Каждая запись в `package_mirrors` — это шаблон для [зеркал пакетов](package-mirrors.md):
+
+```json
+"package_mirrors": [
+  {
+    "id": "my-distro",
+    "name": "My Distro 5",
+    "size_hint": "about 40 GB",
+    "format": "apt",
+    "upstreams": ["https://packages.example.org/my-distro"],
+    "repositories": ["stable", "stable-updates"],
+    "components": ["main"],
+    "architectures": ["amd64"],
+    "verify_signatures": true,
+    "keyring": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n...",
+    "client_key": "/usr/share/keyrings/my-distro.gpg"
+  }
+]
+```
+
+Проще всего получить шаблон кнопкой **Export Preset** у уже работающего зеркала. В форме пользовательского профиля вставьте его в поле **Package Mirror Presets**. Если сохранить профиль через API без `package_mirrors`, его шаблоны останутся; пустой список их удалит.
 
 ## Плейсхолдеры
 
