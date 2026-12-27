@@ -1074,6 +1074,7 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
     .about-build { flex-direction: column; }
     .about-links { grid-template-columns: 1fr; }
     .about-support-row { flex-wrap: wrap; }
+}
 
 .sr-only {
     position: absolute;
