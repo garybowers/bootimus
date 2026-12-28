@@ -36,7 +36,7 @@ var windowsTemplate = template.Must(template.New("autounattend").Funcs(template.
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>2</Order>
-          <Path>cmd.exe /c "diskpart /s X:\bootimus-disk.txt &gt;nul &amp;&amp; (echo Bootimus: nothing was erased. This machine has more than one disk, so choose one in the profile. &amp; pause &amp; wpeutil shutdown)"</Path>
+          <Path>cmd.exe /c "diskpart /s X:\bootimus-disk.txt &gt;nul &amp;&amp; (echo Bootimus: nothing was erased. This machine has more than one disk, so choose one in the profile. &amp; pause &amp; wpeutil shutdown) &amp; exit 0"</Path>
         </RunSynchronousCommand>
       </RunSynchronous>
 {{- end}}
@@ -177,7 +177,7 @@ func (m Machine) secret(sealed string, encode func(string) string) (string, erro
 	return encode(secret), nil
 }
 
-func (m Machine) editionIndex() (int, error) {
+func (m Machine) edition() (Edition, error) {
 	editions := m.Media.Editions
 	if m.Setup.Edition == "" {
 		if len(editions) > 1 {
@@ -185,29 +185,32 @@ func (m Machine) editionIndex() (int, error) {
 			for i, edition := range editions {
 				names[i] = edition.Name
 			}
-			return 0, fmt.Errorf("this image has several Windows editions, so choose one in the profile: %s", strings.Join(names, ", "))
+			return Edition{}, fmt.Errorf("this image has several Windows editions, so choose one in the profile: %s", strings.Join(names, ", "))
 		}
 		if len(editions) == 1 {
-			return editions[0].Index, nil
+			return editions[0], nil
 		}
-		return 1, nil
+		return Edition{Index: 1}, nil
 	}
 	for _, edition := range editions {
 		if strings.EqualFold(edition.Name, m.Setup.Edition) {
-			return edition.Index, nil
+			return edition, nil
 		}
 	}
-	return 0, fmt.Errorf("this image does not have the edition %q", m.Setup.Edition)
+	return Edition{}, fmt.Errorf("this image does not have the edition %q", m.Setup.Edition)
 }
 
 func windowsAnswer(m Machine) (string, error) {
-	index, err := m.editionIndex()
+	edition, err := m.edition()
 	if err != nil {
 		return "", err
 	}
 	key, err := m.secret(m.Setup.ProductKey, func(key string) string { return key })
 	if err != nil {
 		return "", err
+	}
+	if key == "" {
+		key = edition.SetupKey
 	}
 	choice, disk := m.disk()
 	if choice != models.InstallDiskNamed {
@@ -229,7 +232,7 @@ func windowsAnswer(m Machine) (string, error) {
 		Component:     `processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS"`,
 		MediaLanguage: language, Language: languageTag(m.Setup.Language), Keyboard: keyboardTag(m.Setup.Keyboard),
 		Timezone: windowsZones[m.Setup.Timezone], Hostname: windowsHostname(m.Hostname, m.Variables["MAC"]),
-		Disk: disk, ProductKey: key, EditionIndex: index, OnlyDisk: choice == models.InstallDiskOnly, UEFI: m.UEFI,
+		Disk: disk, ProductKey: key, EditionIndex: edition.Index, OnlyDisk: choice == models.InstallDiskOnly, UEFI: m.UEFI,
 		LogonCommand: `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$f = Join-Path $env:TEMP 'bootimus.ps1'; for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing '` +
 			m.DocumentURL + DocumentLogon + `' -OutFile $f; break } catch { Start-Sleep 5 } }; & $f"`,
 	}

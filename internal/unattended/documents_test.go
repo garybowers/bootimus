@@ -26,7 +26,7 @@ func testMachine(t *testing.T, distro string) Machine {
 	return Machine{
 		Setup: mustSetup(t, form, vault), Distro: distro, Hostname: "web-01", ServerURL: "http://10.0.0.1:8080",
 		DocumentURL: "http://10.0.0.1:8080/autoinstall/a%20b.iso/mac/aa:bb:cc:dd:ee:ff/", CallbackURL: "http://10.0.0.1:8080/install/callback?token=abc",
-		Media: Media{HasInstaller: true, HasPackages: true, Version: "10.3", Language: "en-US", Editions: []Edition{{1, "Pro"}}}, UEFI: true,
+		Media: Media{HasInstaller: true, HasPackages: true, Version: "10.3", Language: "en-US", Editions: []Edition{{Index: 1, Name: "Pro"}}}, UEFI: true,
 		Variables: map[string]string{"HOSTNAME": "web-01", "MAC": "aa:bb:cc:dd:ee:ff", "VAR.role": "db"}, Vault: vault,
 	}
 }
@@ -155,7 +155,7 @@ func TestWindowsAnswer(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<ComputerName>web-01</ComputerName>", "<TimeZone>GMT Standard Time</TimeZone>", "<Name>Office Admin</Name>", "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
-		encodeWindowsPassword(`p<a&s"s`), "<Type>EFI</Type>", "bootimus-disk.txt",
+		encodeWindowsPassword(`p<a&s"s`), "<Type>EFI</Type>", "bootimus-disk.txt", "wpeutil shutdown) &amp; exit 0",
 	} {
 		if !strings.Contains(answer, want) {
 			t.Errorf("answer lacks %q", want)
@@ -171,7 +171,7 @@ func TestWindowsAnswer(t *testing.T) {
 	if answer = document(t, m, DocumentAnswer); strings.Contains(answer, "ABCDE-") || strings.Contains(answer, encodeWindowsPassword(`p<a&s"s`)) {
 		t.Error("a preview shows secrets")
 	}
-	m.Media.Editions = []Edition{{1, "Home"}, {6, "Pro"}}
+	m.Media.Editions = []Edition{{Index: 1, Name: "Home"}, {Index: 6, Name: "Pro"}}
 	if _, err := m.Document(DocumentAnswer); err == nil || !strings.Contains(err.Error(), "Home, Pro") {
 		t.Errorf("an ambiguous edition = %v", err)
 	}
@@ -199,7 +199,7 @@ func TestReadMedia(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sources, "LANG.INI"), []byte("[Available UI Languages]\r\nde-de = 3\r\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	units := utf16.Encode([]rune("\ufeff<WIM><IMAGE INDEX=\"1\"><NAME>Windows 11 Home</NAME></IMAGE><IMAGE INDEX=\"6\"><NAME>Windows 11 Pro</NAME></IMAGE></WIM>"))
+	units := utf16.Encode([]rune("\ufeff<WIM><IMAGE INDEX=\"1\"><NAME>Windows 11 Home</NAME></IMAGE><IMAGE INDEX=\"6\"><NAME>Windows 11 Pro</NAME><WINDOWS><EDITIONID>Professional</EDITIONID></WINDOWS></IMAGE></WIM>"))
 	image := make([]byte, wimHeaderSize)
 	copy(image, "MSWIM\x00\x00\x00")
 	binary.LittleEndian.PutUint64(image[wimXMLOffset:], uint64(2*len(units))|2<<56)
@@ -210,8 +210,25 @@ func TestReadMedia(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sources, "INSTALL.WIM"), image, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	retail, volume := "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA", "BBBBB-BBBBB-BBBBB-BBBBB-BBBBB"
+	if err := os.WriteFile(filepath.Join(sources, "product.ini"), []byte("[cmi]\r\nprofessional="+retail+"\r\ngvlkprofessional="+volume+"\r\n[BuildInfo]\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	media := ReadMedia("windows", dir)
-	if media.Language != "de-DE" || len(media.Editions) != 2 || media.Editions[1] != (Edition{6, "Windows 11 Pro"}) {
+	if media.Language != "de-DE" || len(media.Editions) != 2 || media.Editions[0].SetupKey != "" ||
+		media.Editions[1] != (Edition{Index: 6, Name: "Windows 11 Pro", ID: "Professional", SetupKey: retail}) {
 		t.Errorf("media = %+v", media)
+	}
+	if err := os.WriteFile(filepath.Join(sources, "EI.CFG"), []byte("[Channel]\r\nvolume\r\n\r\n[VL]\r\n1\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	media = ReadMedia("windows", dir)
+	if media.Editions[1].SetupKey != volume {
+		t.Errorf("a volume image must use its volume setup key: %+v", media.Editions[1])
+	}
+	m := testMachine(t, "windows")
+	m.Media, m.Setup.Edition, m.Setup.ProductKey = media, "Windows 11 Pro", ""
+	if answer := document(t, m, DocumentAnswer); !strings.Contains(answer, "<Key>"+volume+"</Key>") {
+		t.Errorf("without a key, Setup asks which edition to install:\n%s", answer)
 	}
 }

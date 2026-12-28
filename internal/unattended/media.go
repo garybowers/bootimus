@@ -25,8 +25,10 @@ const (
 var mediaVersion = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
 
 type Edition struct {
-	Index int    `json:"index"`
-	Name  string `json:"name"`
+	Index    int    `json:"index"`
+	Name     string `json:"name"`
+	ID       string `json:"-"`
+	SetupKey string `json:"-"`
 }
 
 type Media struct {
@@ -47,7 +49,7 @@ func ReadMedia(distro, dir string) Media {
 		media := Media{Language: windowsLanguage(findChild(sources, "lang.ini"))}
 		for _, name := range []string{"install.wim", "install.esd", "install.swm"} {
 			if editions, err := readEditions(findChild(sources, name)); err == nil {
-				media.Editions = editions
+				media.Editions = addSetupKeys(editions, sources)
 				break
 			}
 		}
@@ -134,6 +136,46 @@ func languageCase(tag string) string {
 	return strings.Join(parts, "-")
 }
 
+func readSection(path, section string) map[string]string {
+	values := map[string]string{}
+	data, err := os.ReadFile(path)
+	if err != nil || len(data) > 1<<20 {
+		return values
+	}
+	current := ""
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			current = strings.ToLower(line)
+			continue
+		}
+		if current != "["+section+"]" || line == "" {
+			continue
+		}
+		name, value, _ := strings.Cut(line, "=")
+		values[strings.ToLower(strings.TrimSpace(name))] = strings.TrimSpace(value)
+	}
+	return values
+}
+
+func addSetupKeys(editions []Edition, sources string) []Edition {
+	keys := readSection(findChild(sources, "product.ini"), "cmi")
+	prefixes := []string{"", "gvlk"}
+	if _, volume := readSection(findChild(sources, "ei.cfg"), "channel")["volume"]; volume {
+		prefixes = []string{"gvlk", ""}
+	}
+	for i := range editions {
+		for _, prefix := range prefixes {
+			key := keys[prefix+strings.ToLower(editions[i].ID)]
+			if editions[i].ID != "" && productKey.MatchString(key) {
+				editions[i].SetupKey = key
+				break
+			}
+		}
+	}
+	return editions
+}
+
 func readEditions(path string) ([]Edition, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -166,6 +208,7 @@ func readEditions(path string) ([]Edition, error) {
 		Images []struct {
 			Index int    `xml:"INDEX,attr"`
 			Name  string `xml:"NAME"`
+			ID    string `xml:"WINDOWS>EDITIONID"`
 		} `xml:"IMAGE"`
 	}
 	if err := xml.Unmarshal([]byte(text), &parsed); err != nil {
@@ -173,7 +216,7 @@ func readEditions(path string) ([]Edition, error) {
 	}
 	editions := make([]Edition, 0, len(parsed.Images))
 	for _, image := range parsed.Images {
-		editions = append(editions, Edition{Index: image.Index, Name: image.Name})
+		editions = append(editions, Edition{Index: image.Index, Name: image.Name, ID: image.ID})
 	}
 	return editions, nil
 }

@@ -51,6 +51,8 @@ bootimus install cancel 12
 
 **Disques.** Si une machine a plusieurs disques, l'installation s'arrête par défaut sans rien effacer. Choisis le premier disque ou indique-en un dans le profil, ou indique-le en cliquant sur **Installer**.
 
+**Clé de produit Windows.** Laisse-la vide pour utiliser la clé d'installation fournie avec l'ISO. Elle installe l'édition choisie, mais n'active pas Windows ; fais-le ensuite.
+
 **Mots de passe.** Pour Linux, Bootimus ne garde qu'un hash. Windows a besoin du mot de passe lui-même : il est chiffré avec une clé placée dans `data/secrets.key`. Aucun n'est réaffiché. Les sauvegardes ne contiennent pas cette clé : après une restauration sur un autre serveur, saisis de nouveau les mots de passe et clés de produit Windows, ou copie le fichier toi-même. Les machines récupèrent leurs réglages en HTTP non chiffré, et seulement tant que leur installation est ouverte : utilise un réseau de démarrage de confiance et préfère les clés SSH. Un administrateur avec une clé SSH et sans mot de passe peut utiliser `sudo` sans mot de passe.
 
 **Avant de commencer.** Extrais les fichiers de boot de l'image. Debian a aussi besoin de ses **fichiers netboot**, et Windows a besoin de [SMB et Patch SMB](#notes-windows). Si une image Windows contient plusieurs éditions, indiques-en une dans le profil. Arch Linux ne peut pas être installé ainsi sur LVM. Ubuntu charge toute son ISO en mémoire : la machine a donc besoin de plus de mémoire que la taille de l'ISO (voir [Images](images.md)). Lance les installations depuis le serveur principal ; une [réplique](multi-site.md) ne les exécute pas.

@@ -52,6 +52,8 @@ bootimus install cancel 12
 
 **Disks.** By default the install stops, without erasing anything, when a machine has more than one disk. Choose the first disk or name one in the profile, or name the disk when you click **Install**.
 
+**Windows product key.** Leave it blank to use the setup key that comes with the ISO. It installs the edition you chose but does not activate Windows; do that afterwards.
+
 **Passwords.** For Linux, Bootimus keeps only a hash. For Windows, which needs the password itself, it is stored encrypted with a key in `data/secrets.key`. Neither is ever shown again. Backups leave that key out, so after restoring on a new server enter Windows passwords and product keys again, or copy the file yourself. Machines fetch their settings over plain HTTP, and only while their install is open: use a boot network you trust, and prefer SSH keys. An administrator with an SSH key and no password can use `sudo` without one.
 
 **Before you start.** Extract the image's boot files. Debian also needs its **netboot files**, and Windows needs [SMB and Patch SMB](#windows-notes). If a Windows image holds several editions, name one in the profile. Arch Linux cannot be installed on LVM this way. Ubuntu loads its whole ISO into memory, so the machine needs more memory than the ISO is large; see [Memory Requirements for Casper Live ISOs](images.md#memory-requirements-for-casper-live-isos). Order installs on the main server; a [replica](multi-site.md) does not run them.
