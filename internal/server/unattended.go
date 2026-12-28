@@ -111,6 +111,7 @@ func (s *Server) serveSetupDocument(w http.ResponseWriter, r *http.Request, clie
 		}
 	}
 	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	fmt.Fprint(w, content)
 	log.Printf("Unattended installs: served %s for %s to %s (profile: %s)", document, image.Filename, client.MACAddress, profile.Name)

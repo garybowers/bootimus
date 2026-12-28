@@ -13,7 +13,7 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-const diskToken = "BOOTIMUS_DISK"
+const diskPlaceholder = "BOOTIMUS_DISK"
 
 func (m Machine) fetch(document string) string {
 	return "curl -fsS --retry 5 " + shellQuote(m.DocumentURL+document) + " -o /tmp/bootimus-" + document
@@ -48,12 +48,12 @@ func ubuntuAnswer(m Machine) (string, error) {
 		"keyboard":          dict{"layout": m.Setup.Keyboard},
 		"timezone":          m.Setup.Timezone,
 		"ssh":               dict{"install-server": m.wantsSSH()},
-		"storage":           dict{"layout": dict{"name": layout, "match": dict{"path": diskToken}}},
+		"storage":           dict{"layout": dict{"name": layout, "match": dict{"path": diskPlaceholder}}},
 		"user-data":         dict{"hostname": m.Hostname, "users": list{}},
 		"shutdown":          "reboot",
 		"early-commands": list{
 			m.fetch(DocumentDisk) + " && sh /tmp/bootimus-" + DocumentDisk +
-				" && sed -i \"s|" + diskToken + "|$(cat /tmp/bootimus-disk)|\" /autoinstall.yaml",
+				" && sed -i \"s|" + diskPlaceholder + "|$(cat /tmp/bootimus-disk)|\" /autoinstall.yaml",
 		},
 		"late-commands": list{
 			m.fetch(DocumentFinish) + " && sh /tmp/bootimus-" + DocumentFinish + " /target curtin in-target --target=/target --",
