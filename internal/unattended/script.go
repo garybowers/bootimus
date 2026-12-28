@@ -144,7 +144,12 @@ add_keys() {
 	fmt.Fprintf(&out, `echo %[1]s >/etc/hostname
 sed -i '/^127\.0\.1\.1[[:space:]]/d' /etc/hosts
 echo "127.0.1.1 %[1]s" >>/etc/hosts
-`, m.Hostname)
+zone=%[2]s
+if [ -f "/usr/share/zoneinfo/$zone" ]; then
+	ln -sfn "../usr/share/zoneinfo/$zone" /etc/localtime
+	[ ! -e /etc/timezone ] || echo "$zone" >/etc/timezone
+fi
+`, m.Hostname, shellQuote(m.Setup.Timezone))
 	for i, account := range m.Setup.Accounts {
 		hash := account.PasswordHash
 		if hash == "" {

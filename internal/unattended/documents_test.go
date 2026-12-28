@@ -86,9 +86,23 @@ func TestEveryLinuxDocumentIsValid(t *testing.T) {
 		if !strings.Contains(final, "echo web-01 >/etc/hostname") {
 			t.Errorf("%s: the installer may set the hostname too early, so the last script must set it", distro)
 		}
+		if !strings.Contains(final, "zone='Europe/London'") {
+			t.Errorf("%s: Ubuntu does not apply the time zone itself, so the last script must set it", distro)
+		}
 		if !strings.Contains(final, `echo 'web-01' $HOME "db"`) {
 			t.Errorf("%s commands were not filled in:\n%s", distro, final)
 		}
+	}
+}
+
+func TestUbuntuLVMUsesTheWholeDisk(t *testing.T) {
+	m := testMachine(t, "ubuntu")
+	if strings.Contains(document(t, m, DocumentAnswer), "sizing-policy") {
+		t.Error("only LVM has a sizing policy")
+	}
+	m.Setup.Layout = models.InstallLayoutLVM
+	if answer := document(t, m, DocumentAnswer); !strings.Contains(answer, "sizing-policy: all") {
+		t.Errorf("LVM would leave part of the disk unused:\n%s", answer)
 	}
 }
 

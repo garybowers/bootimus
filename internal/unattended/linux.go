@@ -35,12 +35,12 @@ func ubuntuAnswer(m Machine) (string, error) {
 	if err := m.checkMirror(mirror.FormatAPT); err != nil {
 		return "", err
 	}
-	layout := "direct"
-	if m.Setup.Layout == models.InstallLayoutLVM {
-		layout = "lvm"
-	}
 	type list = []any
 	type dict = map[string]any
+	layout := dict{"name": "direct", "match": dict{"path": diskPlaceholder}}
+	if m.Setup.Layout == models.InstallLayoutLVM {
+		layout["name"], layout["sizing-policy"] = "lvm", "all"
+	}
 	install := dict{
 		"version":           1,
 		"refresh-installer": dict{"update": false},
@@ -48,7 +48,7 @@ func ubuntuAnswer(m Machine) (string, error) {
 		"keyboard":          dict{"layout": m.Setup.Keyboard},
 		"timezone":          m.Setup.Timezone,
 		"ssh":               dict{"install-server": m.wantsSSH()},
-		"storage":           dict{"layout": dict{"name": layout, "match": dict{"path": diskPlaceholder}}},
+		"storage":           dict{"layout": layout},
 		"user-data":         dict{"hostname": m.Hostname, "users": list{}},
 		"shutdown":          "reboot",
 		"early-commands": list{
