@@ -16,6 +16,8 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+const sqliteOptions = "?_pragma=busy_timeout(5000)&_txlock=immediate"
+
 type SQLiteStore struct {
 	db *gorm.DB
 }
@@ -23,7 +25,7 @@ type SQLiteStore struct {
 func NewSQLiteStore(dataDir string) (*SQLiteStore, error) {
 	dbPath := filepath.Join(dataDir, "bootimus.db")
 
-	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{
+	db, err := gorm.Open(sqlite.Open(dbPath+sqliteOptions), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
