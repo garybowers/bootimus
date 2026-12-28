@@ -126,7 +126,7 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 	autoInstallChoices := make(map[uint][]string)
 	dropsBootParam := make(map[uint]func(string) bool)
 	for i := range images {
-		if images[i].BootMethod != "kernel" && images[i].BootMethod != "nfs" {
+		if images[i].BootMethod != "kernel" {
 			continue
 		}
 		if order := s.openOrder(client, &images[i]); order != nil {
@@ -467,8 +467,7 @@ func (mb *MenuBuilder) buildImageBootSections() string {
 		case "nfs":
 			sb.WriteString("echo Using NFS root (streamed, low memory)...\n")
 			nfsPath := strings.TrimSuffix(img.Filename, filepath.Ext(img.Filename))
-			sb.WriteString(fmt.Sprintf("kernel http://%s:%d/boot/%s/vmlinuz initrd=initrd root=/dev/nfs boot=casper netboot=nfs nfsroot=%s:/%s/iso,vers=3,tcp,port=%d,mountport=%d,nolock ip=dhcp%s\n", mb.serverAddr, mb.httpPort, cacheDir, mb.serverAddr, nfsPath, mb.nfsPort, mb.nfsPort,
-				mb.buildAutoInstallParam(&img, fmt.Sprintf("http://%s:%d", mb.serverAddr, mb.httpPort), encodedFilename)))
+			sb.WriteString(fmt.Sprintf("kernel http://%s:%d/boot/%s/vmlinuz initrd=initrd root=/dev/nfs boot=casper netboot=nfs nfsroot=%s:/%s/iso,vers=3,tcp,port=%d,mountport=%d,nolock ip=dhcp\n", mb.serverAddr, mb.httpPort, cacheDir, mb.serverAddr, nfsPath, mb.nfsPort, mb.nfsPort))
 			sb.WriteString(fmt.Sprintf("initrd http://%s:%d/boot/%s/initrd\n", mb.serverAddr, mb.httpPort, cacheDir))
 			sb.WriteString("boot || goto failed\n")
 
