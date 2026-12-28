@@ -149,3 +149,14 @@ func TestHostnames(t *testing.T) {
 		t.Errorf("windowsHostname = %q", got)
 	}
 }
+
+func TestCheckImageSaysWhatToFix(t *testing.T) {
+	for want, image := range map[string]models.Image{
+		"extract the boot files": {Name: "Ubuntu", Enabled: true, Distro: "ubuntu", BootMethod: "sanboot"},
+		"boot method":            {Name: "Ubuntu", Enabled: true, Distro: "ubuntu", BootMethod: "nfs", Extracted: true},
+	} {
+		if err := CheckImage(&image); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s image = %v, want %q", image.BootMethod, err, want)
+		}
+	}
+}
