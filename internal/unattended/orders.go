@@ -117,7 +117,7 @@ func CheckImage(image *models.Image) error {
 	switch {
 	case !image.Enabled:
 		return fmt.Errorf("the image %s is disabled", image.Name)
-	case image.BootMethod != "kernel":
+	case image.BootMethod != "kernel" && (image.BootMethod != "nfs" || AnswerType(image.Distro) != "autoinstall"):
 		return fmt.Errorf("extract the boot files of %s first; an unattended install needs them", image.Name)
 	case image.NetbootRequired && !image.NetbootAvailable:
 		return fmt.Errorf("download the network boot files of %s first, on the Images page", image.Name)

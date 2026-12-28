@@ -175,7 +175,7 @@ func (s *Server) renderInstall(result bootMenuRender, order *models.InstallRecor
 		result.ClientName = client.Name
 	}
 	image, err := s.config.Storage.GetImage(order.ImageFilename)
-	if err != nil || !image.Enabled || image.BootMethod != "kernel" {
+	if err != nil || unattended.CheckImage(image) != nil {
 		if commit {
 			s.finishInstall(order, models.InstallStateFailed, "the image was removed, disabled or lost its boot files before the install started", "")
 		}

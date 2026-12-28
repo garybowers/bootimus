@@ -311,3 +311,15 @@ func TestInstallsShowUpAsJobs(t *testing.T) {
 		t.Errorf("cancelling a finished install = %d %s", code, body)
 	}
 }
+
+func TestUbuntuInstallsOverNFS(t *testing.T) {
+	env := newOrderEnv(t)
+	if err := env.store.CreateImage(&models.Image{Name: "Ubuntu", Filename: "ubuntu.iso", Enabled: true, BootMethod: "nfs", Distro: "ubuntu"}); err != nil {
+		t.Fatal(err)
+	}
+	env.order(map[string]any{"clients": []string{orderMAC}, "profile_id": env.profile, "image_filename": "ubuntu.iso"})
+	script := env.boot()
+	if !strings.Contains(script, "root=/dev/nfs") || !strings.Contains(script, "autoinstall ds=nocloud-net;s=http://10.0.0.1:8080/autoinstall/ubuntu.iso/mac/"+orderMAC+"/") {
+		t.Errorf("low-memory boot lacks the install settings:\n%s", script)
+	}
+}

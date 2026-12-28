@@ -54,7 +54,7 @@ bootimus install cancel 12
 
 **Passwords.** For Linux, Bootimus keeps only a hash. For Windows, which needs the password itself, it is stored encrypted with a key in `data/secrets.key`. Neither is ever shown again. Backups leave that key out, so after restoring on a new server enter Windows passwords and product keys again, or copy the file yourself. Machines fetch their settings over plain HTTP, and only while their install is open: use a boot network you trust, and prefer SSH keys. An administrator with an SSH key and no password can use `sudo` without one.
 
-**Before you start.** Extract the image's boot files. Debian also needs its **netboot files**, and Windows needs [SMB and Patch SMB](#windows-notes). If a Windows image holds several editions, name one in the profile. Arch Linux cannot be installed on LVM this way. Order installs on the main server; a [replica](multi-site.md) does not run them.
+**Before you start.** Extract the image's boot files. Debian also needs its **netboot files**, and Windows needs [SMB and Patch SMB](#windows-notes). If a Windows image holds several editions, name one in the profile. Arch Linux cannot be installed on LVM this way. Ubuntu loads its whole ISO into memory; for machines with less than about 6 GB, set the image to the [NFS boot method](images.md#when-the-iso-does-not-fit-in-ram-the-nfs-boot-method). Order installs on the main server; a [replica](multi-site.md) does not run them.
 
 ## Choosing a Windows answer file at boot
 

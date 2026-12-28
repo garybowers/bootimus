@@ -53,7 +53,7 @@ bootimus install cancel 12
 
 **Contraseñas.** Para Linux, Bootimus guarda solo un hash. Windows necesita la propia contraseña, así que se guarda cifrada con una clave en `data/secrets.key`. Ninguna se vuelve a mostrar. Las copias de seguridad no incluyen esa clave: tras restaurar en otro servidor, vuelve a escribir las contraseñas y claves de producto de Windows, o copia tú el archivo. Los equipos piden sus ajustes por HTTP sin cifrar, y solo mientras su instalación está abierta: usa una red de arranque de confianza y, mejor, claves SSH. Un administrador con clave SSH y sin contraseña puede usar `sudo` sin ella.
 
-**Antes de empezar.** Extrae los archivos de arranque de la imagen. Debian necesita además sus **archivos netboot**, y Windows necesita [SMB y Patch SMB](#notas-sobre-windows). Si una imagen de Windows contiene varias ediciones, indica una en el perfil. Arch Linux no se puede instalar así sobre LVM. Pide las instalaciones en el servidor principal; una [réplica](multi-site.md) no las ejecuta.
+**Antes de empezar.** Extrae los archivos de arranque de la imagen. Debian necesita además sus **archivos netboot**, y Windows necesita [SMB y Patch SMB](#notas-sobre-windows). Si una imagen de Windows contiene varias ediciones, indica una en el perfil. Arch Linux no se puede instalar así sobre LVM. Ubuntu carga toda su ISO en memoria; para equipos con menos de unos 6 GB, cambia la imagen al [método de arranque NFS](images.md). Pide las instalaciones en el servidor principal; una [réplica](multi-site.md) no las ejecuta.
 
 ## Formatos soportados
 

@@ -53,7 +53,7 @@ bootimus install cancel 12
 
 **Mots de passe.** Pour Linux, Bootimus ne garde qu'un hash. Windows a besoin du mot de passe lui-même : il est chiffré avec une clé placée dans `data/secrets.key`. Aucun n'est réaffiché. Les sauvegardes ne contiennent pas cette clé : après une restauration sur un autre serveur, saisis de nouveau les mots de passe et clés de produit Windows, ou copie le fichier toi-même. Les machines récupèrent leurs réglages en HTTP non chiffré, et seulement tant que leur installation est ouverte : utilise un réseau de démarrage de confiance et préfère les clés SSH. Un administrateur avec une clé SSH et sans mot de passe peut utiliser `sudo` sans mot de passe.
 
-**Avant de commencer.** Extrais les fichiers de boot de l'image. Debian a aussi besoin de ses **fichiers netboot**, et Windows a besoin de [SMB et Patch SMB](#notes-windows). Si une image Windows contient plusieurs éditions, indiques-en une dans le profil. Arch Linux ne peut pas être installé ainsi sur LVM. Lance les installations depuis le serveur principal ; une [réplique](multi-site.md) ne les exécute pas.
+**Avant de commencer.** Extrais les fichiers de boot de l'image. Debian a aussi besoin de ses **fichiers netboot**, et Windows a besoin de [SMB et Patch SMB](#notes-windows). Si une image Windows contient plusieurs éditions, indiques-en une dans le profil. Arch Linux ne peut pas être installé ainsi sur LVM. Ubuntu charge toute son ISO en mémoire ; pour les machines ayant moins de 6 Go environ, passe l'image à la [méthode de boot NFS](images.md). Lance les installations depuis le serveur principal ; une [réplique](multi-site.md) ne les exécute pas.
 
 ## Formats supportés
 

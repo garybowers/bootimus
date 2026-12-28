@@ -53,7 +53,7 @@ bootimus install cancel 12
 
 **密码。** 对于 Linux,Bootimus 只保存哈希。Windows 需要密码本身,因此会用 `data/secrets.key` 中的密钥加密保存。两者都不会再次显示。备份不包含该密钥:在新服务器上恢复后,请重新输入 Windows 密码和产品密钥,或自行复制该文件。机器通过未加密的 HTTP 获取设置,且仅在安装未结束时可以获取:请使用可信的启动网络,并优先使用 SSH 密钥。只有 SSH 密钥而没有密码的管理员可以免密码使用 `sudo`。
 
-**开始之前。** 先提取镜像的启动文件。Debian 还需要 **netboot 文件**,Windows 需要 [SMB 和 Patch SMB](#windows-注意事项)。如果 Windows 镜像包含多个版本,请在配置中指定一个。Arch Linux 不能以这种方式安装到 LVM。请在主服务器上下达安装;[副本](multi-site.md)不会执行安装。
+**开始之前。** 先提取镜像的启动文件。Debian 还需要 **netboot 文件**,Windows 需要 [SMB 和 Patch SMB](#windows-注意事项)。如果 Windows 镜像包含多个版本,请在配置中指定一个。Arch Linux 不能以这种方式安装到 LVM。Ubuntu 会把整个 ISO 载入内存;对于内存少于约 6 GB 的机器,请将镜像改为 [NFS 启动方式](images.md)。请在主服务器上下达安装;[副本](multi-site.md)不会执行安装。
 
 ## 支持的格式
 
