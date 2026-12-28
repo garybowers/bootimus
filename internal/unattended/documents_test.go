@@ -3,9 +3,11 @@ package unattended
 import (
 	"encoding/binary"
 	"encoding/xml"
+	"html"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -95,6 +97,23 @@ func TestEveryLinuxDocumentIsValid(t *testing.T) {
 	}
 }
 
+func TestWindowsDiskCheckCommands(t *testing.T) {
+	answer := document(t, testMachine(t, "windows"), DocumentAnswer)
+	commands := regexp.MustCompile(`<Path>(.*?)</Path>`).FindAllStringSubmatch(answer, -1)
+	if len(commands) != 2 {
+		t.Fatalf("found %d commands", len(commands))
+	}
+	for _, command := range commands {
+		text := html.UnescapeString(command[1])
+		if len(text) > 259 {
+			t.Errorf("Windows Setup allows 259 characters, this has %d: %s", len(text), text)
+		}
+		if regexp.MustCompile(`[0-9]>`).MatchString(text) {
+			t.Errorf("a digit right before > is read as a stream number, not as text: %s", text)
+		}
+	}
+}
+
 func TestUbuntuLVMUsesTheWholeDisk(t *testing.T) {
 	m := testMachine(t, "ubuntu")
 	if strings.Contains(document(t, m, DocumentAnswer), "sizing-policy") {
@@ -155,7 +174,7 @@ func TestWindowsAnswer(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<ComputerName>web-01</ComputerName>", "<TimeZone>GMT Standard Time</TimeZone>", "<Name>Office Admin</Name>", "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
-		encodeWindowsPassword(`p<a&s"s`), "<Type>EFI</Type>", "bootimus-disk.txt", "wpeutil shutdown) &amp; exit 0",
+		encodeWindowsPassword(`p<a&s"s`), "<Type>EFI</Type>", "echo select disk 1 &gt;", "|| exit 0)",
 	} {
 		if !strings.Contains(answer, want) {
 			t.Errorf("answer lacks %q", want)
@@ -164,7 +183,7 @@ func TestWindowsAnswer(t *testing.T) {
 	m.UEFI = false
 	m.Disk = "1"
 	answer = document(t, m, DocumentAnswer)
-	if strings.Contains(answer, "<Type>EFI</Type>") || !strings.Contains(answer, "<DiskID>1</DiskID>") || strings.Contains(answer, "bootimus-disk.txt") {
+	if strings.Contains(answer, "<Type>EFI</Type>") || !strings.Contains(answer, "<DiskID>1</DiskID>") || strings.Contains(answer, "select disk") {
 		t.Error("BIOS answer or chosen disk is wrong")
 	}
 	m.Masked = true

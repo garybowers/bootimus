@@ -32,11 +32,11 @@ var windowsTemplate = template.Must(template.New("autounattend").Funcs(template.
       <RunSynchronous>
         <RunSynchronousCommand wcm:action="add">
           <Order>1</Order>
-          <Path>cmd.exe /c "echo select disk 1&gt;X:\bootimus-disk.txt"</Path>
+          <Path>cmd.exe /c "echo select disk 0 &gt;X:\d0&amp; echo select disk 1 &gt;X:\d1"</Path>
         </RunSynchronousCommand>
         <RunSynchronousCommand wcm:action="add">
           <Order>2</Order>
-          <Path>cmd.exe /c "diskpart /s X:\bootimus-disk.txt &gt;nul &amp;&amp; (echo Bootimus: nothing was erased. This machine has more than one disk, so choose one in the profile. &amp; pause &amp; wpeutil shutdown) &amp; exit 0"</Path>
+          <Path>cmd.exe /c "diskpart /s X:\d0 &gt;nul &amp;&amp; (diskpart /s X:\d1 &gt;nul || exit 0) &amp; echo Bootimus: nothing was erased. This machine does not have exactly one disk, so choose one in the profile. &amp; pause &amp; wpeutil shutdown &amp; ping -n 3600 127.0.0.1 &gt;nul"</Path>
         </RunSynchronousCommand>
       </RunSynchronous>
 {{- end}}
