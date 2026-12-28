@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"bootimus/internal/models"
+	"bootimus/internal/unattended"
 	"bootimus/internal/webhook"
 )
 
@@ -47,10 +48,17 @@ func (s *Server) noteImageBoot(mac string, image *models.Image, client *models.C
 	if s.resolveAutoInstallType(image, client) == "" {
 		return
 	}
-	if rec, err := s.config.Storage.LatestOpenInstallRecord(mac, image.Filename); err == nil && time.Since(rec.BootedAt) < s.installTimeout() {
-		return
-	}
 	now := time.Now()
+	if rec, err := s.config.Storage.LatestOpenInstallRecord(mac, image.Filename); err == nil {
+		if rec.State == models.InstallStateWaiting {
+			rec.State, rec.BootedAt = models.InstallStateBooted, now
+			s.saveInstallProgress(rec, models.InstallStateWaiting)
+			return
+		}
+		if time.Since(rec.BootedAt) < s.installTimeout() {
+			return
+		}
+	}
 	rec := &models.InstallRecord{
 		MACAddress:    mac,
 		ImageFilename: image.Filename,
@@ -88,11 +96,14 @@ func (s *Server) noteAutoInstallFetch(mac string, image *models.Image) string {
 			log.Printf("Install tracking: failed to record install start for %s: %v", mac, err)
 			return ""
 		}
-	} else if rec.State == models.InstallStateBooted {
+	} else if rec.State == models.InstallStateBooted || rec.State == models.InstallStateWaiting {
+		if rec.State == models.InstallStateWaiting {
+			rec.BootedAt = now
+		}
 		rec.State = models.InstallStateInstalling
 		rec.InstallingAt = &now
-		if err := s.config.Storage.UpdateInstallRecord(rec); err != nil {
-			log.Printf("Install tracking: failed to mark %s as installing: %v", mac, err)
+		if !s.saveInstallProgress(rec, models.InstallStateWaiting, models.InstallStateBooted) {
+			return rec.Token
 		}
 	} else {
 		return rec.Token
@@ -102,6 +113,20 @@ func (s *Server) noteAutoInstallFetch(mac string, image *models.Image) string {
 	}
 	s.logAndBroadcast("Client %s: unattended install of %s started", mac, image.Name)
 	return rec.Token
+}
+
+func (s *Server) saveInstallProgress(rec *models.InstallRecord, from ...string) bool {
+	changed, err := s.config.Storage.ChangeInstallState(rec, from...)
+	if err != nil {
+		log.Printf("Install tracking: failed to mark %s as %s: %v", rec.MACAddress, rec.State, err)
+	}
+	if !changed {
+		return false
+	}
+	if err := s.config.Storage.SetClientInstallStatus(rec.MACAddress, rec.State, rec.ImageName, time.Now()); err != nil {
+		log.Printf("Install tracking: failed to update client %s: %v", rec.MACAddress, err)
+	}
+	return true
 }
 
 func installStateFromReport(status string) (string, bool) {
@@ -162,8 +187,11 @@ func (s *Server) finishInstall(rec *models.InstallRecord, state, message, ip str
 	rec.FinishedAt = &now
 	rec.Message = message
 	rec.ReporterIP = ip
-	if err := s.config.Storage.UpdateInstallRecord(rec); err != nil {
+	changed, err := s.config.Storage.ChangeInstallState(rec, models.InstallStateWaiting, models.InstallStateBooted, models.InstallStateInstalling)
+	if err != nil {
 		log.Printf("Install tracking: failed to finish record %d: %v", rec.ID, err)
+	}
+	if !changed {
 		return
 	}
 	if err := s.config.Storage.SetClientInstallStatus(rec.MACAddress, state, rec.ImageName, now); err != nil {
@@ -212,7 +240,15 @@ func (s *Server) sweepStaleInstalls() int {
 	for i := range stale {
 		s.finishInstall(&stale[i], models.InstallStateFailed, fmt.Sprintf("timed out after %s without a completion report", timeout), "")
 	}
-	return len(stale)
+	expired, err := s.config.Storage.ListExpiredInstallOrders(time.Now().Add(-unattended.OrderLifetime))
+	if err != nil {
+		log.Printf("Install tracking: failed to list expired installs: %v", err)
+		return len(stale)
+	}
+	for i := range expired {
+		s.finishInstall(&expired[i], models.InstallStateFailed, fmt.Sprintf("the machine did not boot from the network within %d hours, so nothing was installed", int(unattended.OrderLifetime.Hours())), "")
+	}
+	return len(stale) + len(expired)
 }
 
 func (s *Server) startInstallSweeper() {

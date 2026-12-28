@@ -28,6 +28,7 @@ export const dialogs: Array<[string, string]> = [
   ['edit-client-group-modal', 'showEditClientGroupModal(seed.clientGroup)'],
   ['san-target-modal', 'showSANTargetModal()'],
   ['deployment-profile-modal', 'showDeploymentProfileModal()'],
+  ['install-modal', 'showInstallDialog({ macs: [seed.mac] })'],
   ['enrolment-rule-modal', 'showEnrolmentRuleModal()'],
   ['upload-modal', 'showUploadModal()'],
   ['download-modal', 'showDownloadModal()'],

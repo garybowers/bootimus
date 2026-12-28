@@ -1,6 +1,6 @@
 # Deployment Profiles and Enrolment Rules
 
-A deployment profile is a named bundle of the settings that decide what a client boots into: an image, an auto-install file, a SAN target, a bootloader set and an optional first-boot action. Assign a profile to a client or to a client group and every member gets those settings each time it boots. Edit the profile and the change applies to all of them immediately, because nothing is copied into the clients.
+A deployment profile is a named bundle of the settings that decide what a client boots into: an image, how to install it (accounts, disk, language, packages), a SAN target, a bootloader set and an optional first-boot action. Assign a profile to a client or to a client group and every member gets those settings each time it boots. Edit the profile and the change applies to all of them immediately, because nothing is copied into the clients. Machines that are already installed are not changed; install settings apply to the next install.
 
 ## Table of Contents
 
@@ -18,11 +18,12 @@ A deployment profile is a named bundle of the settings that decide what a client
 | Field | Effect at boot |
 |-------|----------------|
 | Image | Always offered in the client's menu, even if it is private and not in the client's or group's allowed list |
-| Auto-install file | Used for images that have an unattended install, unless the client has its own file |
+| Install settings | Accounts, disk, language, packages and final commands; Bootimus writes the answer file from them. See [Install Without Writing a File](auto-install.md#install-without-writing-a-file) |
+| Auto-install file | Your own answer file, instead of install settings. Used for images that have an unattended install, unless the client has its own file |
 | SAN target and "boot from SAN by default" | Adds the SAN entry to the menu and, when ticked, makes it the entry the menu falls through to |
 | Bootloader set | The iPXE binaries served to the client by proxyDHCP and TFTP |
 | Public images | Show or hide public images for members, or leave the client's own setting alone |
-| First-boot action | Install the profile's image unattended, or deploy a Clonezilla disk image, on the client's next boot |
+| First-boot action | Install the profile's image unattended once, or deploy a Clonezilla disk image, on the client's next boot |
 
 ## Precedence
 
@@ -40,17 +41,19 @@ The "boot from SAN by default" flag is an exception: it is on when any of the cl
 
 ## First-boot actions
 
-**Install the image.** The profile's image becomes the default menu entry, so the client installs it when the menu times out without anyone choosing. Once an unattended install of that image reports completion through the [install callback](auto-install.md#reporting-install-completion), the image stays in the menu but is no longer the default, so the machine falls back to the normal default on later boots. A pending next-boot action always wins over the profile default.
+**Install the image.** The first time a client with this profile boots from the network, it installs the profile's image without anyone choosing. It does this once. As soon as the installer has fetched its settings the install counts as used, so a machine that fails halfway, or never reports back, boots from its disk instead of being erased again. To install it again, tick it in **Clients** and click **Install**.
+
+With install settings, the machine shows a ten-second notice before it starts, with a way to skip it. With your own auto-install file, the image is the default menu entry until the installer has fetched the file. A pending next-boot action wins over that default.
 
 **Deploy the disk image.** The first time a client with this profile requests its menu, Bootimus queues a Clonezilla deploy of the chosen [disk image](disk-imaging.md) to the client's first disk and boots it straight into that job. The job is queued once per client and image; cancel it from **Disk Images** if you change your mind. Disk imaging must be ready (NFS enabled and the Clonezilla tool downloaded), otherwise the attempt is logged and the normal menu is served.
 
 ## Creating and assigning profiles
 
 1. Open **Clients** → **Deployment Profiles** and click **Add Deployment Profile**.
-2. Choose the image, auto-install file, SAN target, bootloader set and first-boot action you want; leave anything blank that the client or group should keep deciding for itself.
+2. Choose the image, how to install it, the SAN target, bootloader set and first-boot action you want; leave anything blank that the client or group should keep deciding for itself.
 3. Assign it: edit a client and pick the profile under **Deployment Profile**, or edit a client group so every member inherits it.
 
-Clients with their own profile show it as a badge in the client list. Deleting a profile clears it from every client and group that used it.
+Clients with their own profile show it as a badge in the client list. **Duplicate** starts a new profile from an existing one and keeps its saved passwords. Deleting a profile clears it from every client and group that used it, and cancels installs that were waiting for it.
 
 ## Effective settings
 
@@ -58,7 +61,9 @@ Because a value can come from several places, the client editor shows an **Effec
 
 ## Examples
 
-**Zero-touch Ubuntu install.** Create a profile with the Ubuntu image, an Ubuntu cloud-init auto-install file and the first-boot action set to install. Assign it to a client group. New machines added to that group boot straight into the unattended install the next time they PXE boot and, once the install reports completion, return to the normal menu.
+**Zero-touch Ubuntu install.** Create a profile with the Ubuntu image, install settings and the first-boot action set to install. Assign it to a client group. New machines added to that group install themselves the next time they PXE boot, and boot from their own disk afterwards.
+
+**Different accounts for different machines.** Create one profile per kind of machine, for example `web-servers` with your team's SSH keys and `classroom` with a shared student account. Leave the image blank to choose the operating system each time you click **Install**.
 
 **Lab iSCSI boot.** Create a profile with the lab's SAN target and "boot from SAN by default" ticked, and assign it to the lab's client group. Every lab machine then falls through to its iSCSI disk after the menu timeout, while the rest of the menu remains available for rescue work.
 
@@ -71,6 +76,16 @@ Because a value can come from several places, the client editor shows an **Effec
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"name":"lab-ubuntu","image_filename":"ubuntu-24.04-live-server-amd64.iso","auto_install_file":"ubuntu/lab.yaml","first_boot_action":"install"}' \
   http://localhost:8081/api/deployment-profiles
+
+# Create a profile with install settings
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"web-servers","setup":{"system":"linux","language":"en_GB","keyboard":"gb","timezone":"Europe/London","packages":["htop"],"accounts":[{"username":"ops","admin":true,"ssh_keys":["ssh-ed25519 AAAA..."]}]}}' \
+  http://localhost:8081/api/deployment-profiles
+
+# Erase two machines and install them now
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"clients":["aa:bb:cc:dd:ee:ff","aa:bb:cc:dd:ee:00"],"profile_id":2,"image_filename":"debian-13.iso","start":"now"}' \
+  http://localhost:8081/api/installs/order
 
 # Assign it to a client
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

@@ -8,7 +8,10 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
+
+	"bootimus/internal/unattended"
 )
 
 func writeTestFile(t *testing.T, path, body string) {
@@ -119,5 +122,16 @@ func TestBackupArchivesRelocatedBootloadersUnderOneName(t *testing.T) {
 	want = []string{"bootloaders/inside/ipxe.efi", "files/note.txt"}
 	if got := sortedKeys(files); !slices.Equal(got, want) {
 		t.Fatalf("archive holds %v, want %v", got, want)
+	}
+}
+
+func TestBackupLeavesOutTheSecretsKey(t *testing.T) {
+	dataDir := t.TempDir()
+	writeTestFile(t, filepath.Join(dataDir, unattended.KeyFile), "key")
+	writeTestFile(t, filepath.Join(dataDir, "autoinstall", "ubuntu", "lab.yaml"), "x")
+	for name := range backupFileNames(t, dataDir, filepath.Join(dataDir, "isos"), filepath.Join(dataDir, "bootloaders")) {
+		if strings.Contains(name, unattended.KeyFile) {
+			t.Errorf("the backup holds the key that protects Windows passwords: %s", name)
+		}
 	}
 }

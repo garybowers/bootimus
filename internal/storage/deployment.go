@@ -34,6 +34,9 @@ func ValidateDeploymentProfile(p *models.DeploymentProfile) error {
 	default:
 		return fmt.Errorf("first-boot action must be install, deploy or empty, not %q", p.FirstBootAction)
 	}
+	if p.Setup != nil && p.AutoInstallFile != "" {
+		return errors.New("a profile uses either the install settings or your own auto-install file, not both")
+	}
 	if p.SANTargetID != nil && *p.SANTargetID == 0 {
 		p.SANTargetID = nil
 	}
@@ -85,7 +88,7 @@ func updateDeploymentProfile(db *gorm.DB, id uint, profile *models.DeploymentPro
 	}
 	profile.ID = id
 	return translateDeploymentProfileError(db, db.Model(&models.DeploymentProfile{}).Where("id = ?", id).
-		Select("Name", "Description", "ImageFilename", "AutoInstallFile", "SANTargetID", "BootFromSAN", "BootloaderSet", "DiskImageID", "FirstBootAction", "ShowPublicImages", "UpdatedAt").
+		Select("Name", "Description", "ImageFilename", "AutoInstallFile", "SANTargetID", "BootFromSAN", "BootloaderSet", "DiskImageID", "FirstBootAction", "ShowPublicImages", "Setup", "UpdatedAt").
 		Updates(profile).Error)
 }
 
@@ -103,6 +106,9 @@ func deleteDeploymentProfile(db *gorm.DB, id uint) error {
 			return err
 		}
 		if err := tx.Model(&models.ClientGroup{}).Where("profile_id = ?", id).Update("profile_id", nil).Error; err != nil {
+			return err
+		}
+		if err := cancelInstallOrders(tx.Where("profile_id = ?", id), "the profile was deleted"); err != nil {
 			return err
 		}
 		return tx.Delete(&models.DeploymentProfile{}, id).Error

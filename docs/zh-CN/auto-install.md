@@ -5,6 +5,7 @@
 ## 目录
 
 - [概述](#概述)
+- [无需编写文件即可安装](#无需编写文件即可安装)
 - [支持的格式](#支持的格式)
 - [文件库](#文件库)
 - [挂载文件](#挂载文件)
@@ -32,6 +33,28 @@
 
 Bootimus 通过 HTTP 在无人值守安装端点上提供渲染后的文件。Linux 安装程序通过内核参数获取它;对 Windows 而言,wimboot 会把同一个 URL 作为额外的 `initrd` 下载并以 `AutoUnattend.xml` 的名字注入 WinPE 的 RAM 盘,这样 `setup.exe /unattend:` 就能自动取用(见 [Windows 注意事项](#windows-注意事项))。
 
+## 无需编写文件即可安装
+
+安装 Ubuntu、Debian、Fedora、Rocky、AlmaLinux、CentOS Stream、Arch Linux 或 Windows 时,无需应答文件。在[部署配置](../en/deployment-profiles.md)中描述机器,Bootimus 会生成该文件。
+
+1. 打开 **Clients** → **Deployment Profiles** → **Add Deployment Profile**,选择**在此填写设置**。
+2. 添加一个或多个账户,每个账户可使用密码、SSH 密钥或两者。选择磁盘、语言、键盘、时区、额外软件包、[软件包镜像](package-mirrors.md)以及收尾命令。需要变体时,**复制**会连同已保存的密码一起复制配置。
+3. 在 **Clients** 中勾选机器并点击**安装**。选择**立即**可通过远程管理重启或唤醒机器,也可以等它们下次从网络启动时开始安装。
+
+```bash
+bootimus install web-01 web-02 --profile web-servers --start
+bootimus install list
+bootimus install cancel 12
+```
+
+**只安装一次。** 每次点击或命令只允许一次安装,并会清除磁盘。之后机器会重新从自己的磁盘启动,即使它从未回报结果。24 小时内未开始的安装会过期。可在**任务**中查看进度:等待中、正在安装、已完成、失败或已取消。
+
+**磁盘。** 默认情况下,如果机器有多个磁盘,安装会停止且不清除任何内容。可在配置中选择第一个磁盘或指定磁盘,也可在点击**安装**时指定。
+
+**密码。** 对于 Linux,Bootimus 只保存哈希。Windows 需要密码本身,因此会用 `data/secrets.key` 中的密钥加密保存。两者都不会再次显示。备份不包含该密钥:在新服务器上恢复后,请重新输入 Windows 密码和产品密钥,或自行复制该文件。机器通过未加密的 HTTP 获取设置,且仅在安装未结束时可以获取:请使用可信的启动网络,并优先使用 SSH 密钥。只有 SSH 密钥而没有密码的管理员可以免密码使用 `sudo`。
+
+**开始之前。** 先提取镜像的启动文件。Debian 还需要 **netboot 文件**,Windows 需要 [SMB 和 Patch SMB](#windows-注意事项)。如果 Windows 镜像包含多个版本,请在配置中指定一个。Arch Linux 不能以这种方式安装到 LVM。请在主服务器上下达安装;[副本](multi-site.md)不会执行安装。
+
 ## 支持的格式
 
 | 发行版家族 | 格式 | 文件扩展名 | 识别为 |
@@ -44,6 +67,7 @@ Bootimus 通过 HTTP 在无人值守安装端点上提供渲染后的文件。Li
 | openSUSE Leap 16 / Tumbleweed / SLES 16 | Agama profile | `opensuse/` 下的 `.json`, `.jsonnet` | `agama` |
 | Fedora CoreOS / Flatcar | Ignition 配置 | `.ign` | `ignition` |
 | Proxmox VE | 应答文件 | `proxmox/` 下的 `.toml` | `proxmox` |
+| Arch Linux | shell 脚本 | `arch/` 下的 `.sh` | `script` |
 | 其他任何 | 原始格式 | 任意 | `generic` |
 
 类型由文件的扩展名及其所在的发行版目录共同决定,因此同一个 `.xml` 文件在 `windows/` 下是 autounattend 文档,而在 `opensuse/` 下则是 AutoYaST profile。类型决定了 UI 内的标签、文件被服务时的 `Content-Type` 头,以及引导菜单添加的内核参数:
@@ -58,6 +82,7 @@ Bootimus 通过 HTTP 在无人值守安装端点上提供渲染后的文件。Li
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal`(Fedora CoreOS)或 `flatcar.first_boot=1 ignition.config.url=<url>`(Flatcar) | `application/json` |
 | `proxmox` | 无(安装程序自行获取应答文件,见 [Proxmox VE](#proxmox-ve-应答文件)) | `application/toml` |
+| `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | 无 | `text/plain` |
 
 `<url>` 即 `http://<server>:8080/autoinstall/<image-filename>?mac=<mac>`。`generic` 文件在请求时会被提供,但不会告知任何安装程序;如果希望引导菜单把文件传给安装程序,请选用上述某种具体格式。
@@ -435,7 +460,6 @@ Proxmox VE 从 `answer.toml` 安装([自动化安装](https://pve.proxmox.com/wi
 - **Alpine Linux** — `setup-alpine -f <answerfile>` 是引导之后才运行的命令;安装程序没有可通过内核参数获取应答文件的钩子。
 - **NixOS** — 安装由 `nixos-install` 驱动,依赖你写入目标系统的配置;live ISO 没有无人值守安装程序。
 - **FreeBSD** — `bsdinstall` 脚本从本地介质或环境变量 `BSDINSTALL_SCRIPT` 读取,而不是从 loader 命令行上的 URL。
-- **Arch Linux** — live ISO 没有安装程序;`archinstall` 可以接受配置文件,但必须手动或通过自定义 profile 获取并运行。
 
 对于这些发行版,请改为引导 live 镜像,然后通过 SSH 会话或自定义脚本运行安装程序。
 

@@ -42,6 +42,7 @@ import (
 	"bootimus/internal/sysstats"
 	"bootimus/internal/tools"
 	"bootimus/internal/uki"
+	"bootimus/internal/unattended"
 	"bootimus/internal/webhook"
 	"bootimus/internal/wim"
 	"bootimus/internal/wol"
@@ -87,8 +88,10 @@ type Handler struct {
 	Catalogue          *catalogue.Checker
 	Mirrors            *mirror.Manager
 	Jobs               *jobs.Manager
+	OpenAccess         bool
 	stallTimeout       time.Duration
 	verifier           *catalogue.Verifier
+	vault              *unattended.Vault
 }
 
 type extractionState struct {
@@ -116,6 +119,7 @@ func NewHandler(store storage.Storage, dataDir string, isoDir string, bootDir st
 		smbManager:         smbManager,
 		smbRequested:       smbRequested,
 		autoInstallLib:     autoInstallLib,
+		vault:              unattended.NewVault(dataDir),
 		extractionStates:   make(map[string]*extractionState),
 	}
 }

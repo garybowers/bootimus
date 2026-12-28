@@ -25,7 +25,7 @@ func TestFileType(t *testing.T) {
 		{"flatcar", "worker.ign", TypeIgnition},
 		{"proxmox", "answer.toml", TypeProxmox},
 		{"debian", "answer.toml", TypeGeneric},
-		{"arch", "install.sh", TypeGeneric},
+		{"arch", "install.sh", TypeScript},
 		{"", "noext", TypeGeneric},
 	}
 	for _, c := range cases {

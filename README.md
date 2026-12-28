@@ -24,6 +24,7 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Single binary, zero config**: Everything bundled - bootloaders, web UI, database. Just run it
 - **Standalone PXE**: Built-in proxyDHCP responder lets Bootimus drive PXE on any LAN without touching the existing DHCP server
 - **50+ distro support**: Automatic kernel/initrd extraction with a generic fallback scanner for unknown ISOs, plus OpenBSD and NetBSD netboot through their own loaders (new, feedback welcome)
+- **Hands-off installs**: Tick machines, click Install, and get Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch or Windows with your accounts, SSH keys, disk and packages. No answer file to write, and it never installs twice by itself
 - **Unattended Windows install** (opt-in): PXE-boot Windows 10/11 end-to-end — Bootimus hosts the install media over SMB and auto-launches `setup.exe`. Requires `samba` on the host (bundled in the Docker image)
 - **Built-in diagnostic tools**: GParted, Clonezilla, Memtest86+, SystemRescue, ShredOS, Netboot.xyz - one-click download and enable from the admin UI
 - **Custom tools**: Add your own PXE-bootable tools with configurable boot methods (kernel, chain, memdisk)
@@ -32,7 +33,7 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **NFS boot for large live ISOs**: Serve Ubuntu, Linux Mint and other casper live images over NFS when the ISO does not fit in the client's RAM
 - **Checksums and update notices**: Downloads from the catalogue are verified against SHA-256 checksums, and images and tools show a badge when a newer release is available
 - **Per-client access control**: Assign specific images per MAC address, toggle public image visibility per client
-- **Deployment profiles**: Bundle an image, auto-install file, SAN target, bootloader set and a first-boot action, assign the bundle to clients or groups, and it is resolved at every boot
+- **Deployment profiles**: Bundle an image, install settings (users, passwords, SSH keys, packages) or your own auto-install file, a SAN target, bootloader set and a first-boot action, assign the bundle to clients or groups, and it is resolved at every boot
 - **Auto-enrolment rules**: Match new machines on MAC prefix, manufacturer, product, serial, UUID or firmware and drop them into the right group and profile, named and static, on their first boot
 - **Client auto-discovery**: Clients are automatically detected when they PXE boot, like DHCP leases - promote to static when ready
 - **Next boot action**: Set a one-time boot image for a client with optional Wake-on-LAN - auto-clears after use
@@ -60,7 +61,7 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **UEFI Secure Boot**: A built-in Microsoft-signed shim bootloader set boots clients with Secure Boot enabled, with no certificate enrolment
 - **Raspberry Pi netboot**: Pi 3 and Pi 4 boards boot with no SD card — embedded UEFI firmware served over TFTP
 - **Modern admin UI**: Sidebar navigation, consistent toolbars, real-time colour-coded logs, REST API with a generated OpenAPI document
-- **Background jobs**: Downloads, extractions, mirror syncs and disk imaging carry on when you leave the page, with progress, cancel and retry in the title bar
+- **Background jobs**: Downloads, extractions, mirror syncs, unattended installs and disk imaging carry on when you leave the page, with progress, cancel and retry in the title bar
 - **Accessibility**: Built towards WCAG 2.2 AA, with keyboard control, screen reader labels, checked contrast in light and dark, and small-screen navigation
 - **Multilingual**: Admin UI in English, German, French, Spanish, Italian, Dutch, Russian and Simplified Chinese
 - **Public files**: Host files that every PXE client can download, alongside files that belong to a single image
@@ -160,13 +161,13 @@ $ systemctl start bootimus
 - **[USB Appliance](docs/en/appliance.md)** - Flashable Alpine+bootimus image for portable PXE servers, with pre-built images attached to each release
 - **[Admin Console](docs/en/admin.md)** - Web UI and REST API reference
 - **[DHCP Configuration](docs/en/dhcp.md)** - Configure your DHCP server
-- **[Auto-Install](docs/en/auto-install.md)** - autounattend.xml, cloud-init, kickstart, preseed
+- **[Auto-Install](docs/en/auto-install.md)** - Install from a form, or with your own autounattend.xml, cloud-init, kickstart, preseed
 - **[Client Management](docs/en/clients.md)** - MAC-based access control, auto-discovery, next boot
 - **[Multi-Site](docs/en/multi-site.md)** - Read-only branch replicas that mirror a primary
 - **[Disk Imaging](docs/en/disk-imaging.md)** - Capture a client's disk with Clonezilla and deploy it to one client or a whole group
 - **[Package Mirrors](docs/en/package-mirrors.md)** - Local pacman, apt and rpm repositories with snapshots, and updates released when you choose
 - **[App Releases](docs/en/releases.md)** - Version preparation, release checks and prerelease publishing
-- **[Deployment Profiles](docs/en/deployment-profiles.md)** - Profiles that bundle image, auto-install file, SAN target, bootloader set and first-boot action, and rules that enrol new machines into them
+- **[Deployment Profiles](docs/en/deployment-profiles.md)** - Profiles that bundle image, install settings, SAN target, bootloader set and first-boot action, and rules that enrol new machines into them
 - **[Authentication](docs/en/authentication.md)** - JWT auth, LDAP/Active Directory and OIDC single sign-on setup
 - **[Distro Profiles](docs/en/distro-profiles.md)** - Data-driven distro detection and boot params
 - **[Secure Boot](docs/en/secure-boot.md)** - The Microsoft-signed bootloader set for clients with UEFI Secure Boot enabled

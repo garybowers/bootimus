@@ -149,6 +149,12 @@ type Storage interface {
 	CreateInstallRecord(rec *models.InstallRecord) error
 	UpdateInstallRecord(rec *models.InstallRecord) error
 	GetInstallRecordByToken(token string) (*models.InstallRecord, error)
+	PlaceInstallOrder(rec *models.InstallRecord) error
+	LatestInstallOrder(mac string) (*models.InstallRecord, error)
+	GetInstallRecord(id uint) (*models.InstallRecord, error)
+	CountInstallOrders(mac string, profileID uint) (int64, error)
+	ChangeInstallState(rec *models.InstallRecord, from ...string) (bool, error)
+	ListExpiredInstallOrders(cutoff time.Time) ([]models.InstallRecord, error)
 	LatestOpenInstallRecord(mac, imageFilename string) (*models.InstallRecord, error)
 	ListInstallRecords(mac string, limit int) ([]models.InstallRecord, error)
 	ListOpenInstallRecordsBefore(cutoff time.Time) ([]models.InstallRecord, error)

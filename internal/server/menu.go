@@ -12,6 +12,7 @@ import (
 	"log"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,6 +33,7 @@ type MenuBuilder struct {
 	autoInstallTypes   map[uint]string
 	autoInstallChoices map[uint][]string
 	forceLocalDefault  bool
+	dropsBootParam     map[uint]func(string) bool
 	remoteBase         string
 	remoteImages       map[uint]bool
 	diskBoot           *diskimage.Boot
@@ -122,11 +124,16 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 
 	autoInstallTypes := make(map[uint]string)
 	autoInstallChoices := make(map[uint][]string)
+	dropsBootParam := make(map[uint]func(string) bool)
 	for i := range images {
 		if images[i].BootMethod != "kernel" {
 			continue
 		}
-		autoInstallChoices[images[i].ID] = s.autoInstallChoices(&images[i], client)
+		if order := s.openOrder(client, &images[i]); order != nil {
+			dropsBootParam[images[i].ID] = s.dropsBootParam(order, &images[i], client)
+		} else {
+			autoInstallChoices[images[i].ID] = s.autoInstallChoices(&images[i], client)
+		}
 		if t := s.resolveAutoInstallType(&images[i], client); t != "" {
 			autoInstallTypes[images[i].ID] = t
 		}
@@ -145,7 +152,8 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 		profileManager:     s.config.ProfileManager,
 		autoInstallTypes:   autoInstallTypes,
 		autoInstallChoices: autoInstallChoices,
-		forceLocalDefault:  client != nil && client.EnrollmentState == models.EnrollmentStateInstalled,
+		forceLocalDefault:  client != nil && client.EnrollmentState == models.EnrollmentStateInstalled || s.installedByOrder(client),
+		dropsBootParam:     dropsBootParam,
 		diskBoot:           diskBoot,
 		sanTarget:          sanTarget,
 		sanDefault:         sanDefault,
@@ -530,6 +538,9 @@ func (mb *MenuBuilder) buildKernelBootSection(img *models.Image, encodedFilename
 		}
 		bootParams = strings.Join(kept, " ")
 	}
+	if drops := mb.dropsBootParam[img.ID]; drops != nil {
+		bootParams = strings.Join(slices.DeleteFunc(strings.Fields(bootParams), drops), " ")
+	}
 	if bootParams != "" {
 		bootParams = " " + bootParams
 	}
@@ -553,7 +564,7 @@ func (mb *MenuBuilder) buildKernelBootSection(img *models.Image, encodedFilename
 		if len(mb.autoInstallChoices[img.ID]) > 0 {
 			sb.WriteString(fmt.Sprintf("initrd --name AutoUnattend.xml %s/autoinstall/%s?mac=%s&choice=${bootimus_answer} AutoUnattend.xml || goto failed\n", localURL, encodedFilename, mb.macAddress))
 		} else if mb.autoInstallTypes[img.ID] == "autounattend" {
-			sb.WriteString(fmt.Sprintf("initrd --name AutoUnattend.xml %s/autoinstall/%s?mac=%s AutoUnattend.xml || goto failed\n", localURL, encodedFilename, mb.macAddress))
+			sb.WriteString(fmt.Sprintf("initrd --name AutoUnattend.xml %s/autoinstall/%s?mac=%s&platform=${platform} AutoUnattend.xml || goto failed\n", localURL, encodedFilename, mb.macAddress))
 		}
 		if img.BCDPath != "" && img.BootSDIPath != "" {
 			sb.WriteString(fmt.Sprintf("initrd --name BCD %s/boot/%s/iso/%s BCD || goto failed\n", baseURL, cacheDir, encodePathSegments(img.BCDPath)))
@@ -606,6 +617,8 @@ func (mb *MenuBuilder) buildAutoInstallParam(img *models.Image, baseURL, encoded
 		return fmt.Sprintf(" inst.ks=%s", installURL)
 	case autoinstall.TypeAutoinstall:
 		return fmt.Sprintf(" autoinstall ds=nocloud-net;s=%s/autoinstall/%s/mac/%s/", baseURL, encodedFilename, mb.macAddress)
+	case autoinstall.TypeScript:
+		return fmt.Sprintf(" script=%s", installURL)
 	case autoinstall.TypeAutoYaST:
 		return fmt.Sprintf(" autoyast=%s", installURL)
 	case autoinstall.TypeAgama:

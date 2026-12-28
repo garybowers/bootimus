@@ -25,6 +25,10 @@
       "description": "Named bundles of image, auto-install file, SAN target, bootloader set and first-boot action, resolved at boot time for the clients and groups they are assigned to."
     },
     {
+      "name": "Unattended Installs",
+      "description": "Install an operating system once on one or more clients, with a deployment profile."
+    },
+    {
       "name": "Enrolment Rules",
       "description": "Rules that place newly discovered clients into a group and deployment profile from their MAC, inventory and firmware."
     },
@@ -157,7 +161,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 79
+        "x-bootimus-order": 83
       }
     },
     "/api/audit": {
@@ -223,7 +227,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 215
+        "x-bootimus-order": 219
       }
     },
     "/api/auth-info": {
@@ -271,7 +275,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 123
+        "x-bootimus-order": 127
       }
     },
     "/api/autoinstall-files/delete": {
@@ -306,7 +310,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 128
+        "x-bootimus-order": 132
       }
     },
     "/api/autoinstall-files/download": {
@@ -341,7 +345,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 127
+        "x-bootimus-order": 131
       }
     },
     "/api/autoinstall-files/get": {
@@ -376,7 +380,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 124
+        "x-bootimus-order": 128
       }
     },
     "/api/autoinstall-files/render": {
@@ -436,7 +440,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 129
+        "x-bootimus-order": 133
       }
     },
     "/api/autoinstall-files/save": {
@@ -471,7 +475,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 125
+        "x-bootimus-order": 129
       }
     },
     "/api/autoinstall-files/upload": {
@@ -521,7 +525,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 126
+        "x-bootimus-order": 130
       }
     },
     "/api/backup/export": {
@@ -545,7 +549,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 198
+        "x-bootimus-order": 202
       }
     },
     "/api/backup/import": {
@@ -569,7 +573,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 201
+        "x-bootimus-order": 205
       },
       "get": {
         "tags": [
@@ -591,7 +595,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 200
+        "x-bootimus-order": 204
       },
       "post": {
         "tags": [
@@ -629,7 +633,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 199
+        "x-bootimus-order": 203
       }
     },
     "/api/boot-menu/layout": {
@@ -653,7 +657,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 99
+        "x-bootimus-order": 103
       },
       "put": {
         "tags": [
@@ -686,7 +690,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 100
+        "x-bootimus-order": 104
       }
     },
     "/api/bootloaders": {
@@ -710,7 +714,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 102
+        "x-bootimus-order": 106
       }
     },
     "/api/bootloaders/create": {
@@ -745,7 +749,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 103
+        "x-bootimus-order": 107
       }
     },
     "/api/bootloaders/delete": {
@@ -788,7 +792,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 105
+        "x-bootimus-order": 109
       }
     },
     "/api/bootloaders/select": {
@@ -823,7 +827,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 106
+        "x-bootimus-order": 110
       }
     },
     "/api/bootloaders/upload": {
@@ -870,7 +874,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 104
+        "x-bootimus-order": 108
       }
     },
     "/api/catalogue/check": {
@@ -894,7 +898,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 205
+        "x-bootimus-order": 209
       }
     },
     "/api/client-groups": {
@@ -918,7 +922,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 50
+        "x-bootimus-order": 54
       },
       "post": {
         "tags": [
@@ -951,7 +955,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 51
+        "x-bootimus-order": 55
       }
     },
     "/api/client-groups/delete": {
@@ -986,7 +990,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 54
+        "x-bootimus-order": 58
       }
     },
     "/api/client-groups/get": {
@@ -1021,7 +1025,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 52
+        "x-bootimus-order": 56
       }
     },
     "/api/client-groups/membership": {
@@ -1056,7 +1060,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 55
+        "x-bootimus-order": 59
       }
     },
     "/api/client-groups/next-boot": {
@@ -1102,7 +1106,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 57
+        "x-bootimus-order": 61
       }
     },
     "/api/client-groups/power": {
@@ -1148,7 +1152,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 58
+        "x-bootimus-order": 62
       }
     },
     "/api/client-groups/update": {
@@ -1194,7 +1198,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 53
+        "x-bootimus-order": 57
       }
     },
     "/api/client-groups/wake": {
@@ -1229,7 +1233,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 56
+        "x-bootimus-order": 60
       }
     },
     "/api/clients": {
@@ -2017,7 +2021,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 162
+        "x-bootimus-order": 166
       },
       "post": {
         "tags": [
@@ -2050,7 +2054,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 163
+        "x-bootimus-order": 167
       }
     },
     "/api/clusters/config": {
@@ -2085,7 +2089,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 166
+        "x-bootimus-order": 170
       },
       "post": {
         "tags": [
@@ -2129,7 +2133,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 167
+        "x-bootimus-order": 171
       }
     },
     "/api/clusters/config/template": {
@@ -2173,7 +2177,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 168
+        "x-bootimus-order": 172
       }
     },
     "/api/clusters/delete": {
@@ -2208,7 +2212,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 165
+        "x-bootimus-order": 169
       }
     },
     "/api/clusters/nodes": {
@@ -2243,7 +2247,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 169
+        "x-bootimus-order": 173
       }
     },
     "/api/clusters/nodes/assign": {
@@ -2278,7 +2282,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 170
+        "x-bootimus-order": 174
       }
     },
     "/api/clusters/nodes/mark-installed": {
@@ -2313,7 +2317,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 173
+        "x-bootimus-order": 177
       }
     },
     "/api/clusters/nodes/reinstall": {
@@ -2348,7 +2352,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 172
+        "x-bootimus-order": 176
       }
     },
     "/api/clusters/nodes/unassign": {
@@ -2383,7 +2387,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 171
+        "x-bootimus-order": 175
       }
     },
     "/api/clusters/update": {
@@ -2429,7 +2433,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 164
+        "x-bootimus-order": 168
       }
     },
     "/api/deployment-profiles": {
@@ -2492,10 +2496,20 @@
         "tags": [
           "Deployment Profiles"
         ],
-        "summary": "Create a deployment profile.",
+        "summary": "Create a deployment profile. setup holds the install settings: {system, accounts[], disk_choice, disk, layout, language, keyboard, timezone, packages[], mirror, mirror_channel, commands, edition, product_key}. Passwords are write-only.",
         "operationId": "postApiDeploymentProfiles",
+        "parameters": [
+          {
+            "name": "copy_from",
+            "in": "query",
+            "description": "ID of a profile whose saved passwords and product key to reuse where the body has none",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
-          "description": "{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images}",
+          "description": "{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}",
           "required": true,
           "content": {
             "application/json": {
@@ -2539,7 +2553,7 @@
           }
         ],
         "requestBody": {
-          "description": "{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images}",
+          "description": "{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}",
           "required": true,
           "content": {
             "application/json": {
@@ -2564,6 +2578,51 @@
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
         "x-bootimus-order": 42
+      }
+    },
+    "/api/deployment-profiles/preview": {
+      "post": {
+        "tags": [
+          "Unattended Installs"
+        ],
+        "summary": "Show the answer file that install settings produce, with secrets hidden.",
+        "operationId": "postApiDeploymentProfilesPreview",
+        "parameters": [
+          {
+            "name": "copy_from",
+            "in": "query",
+            "description": "ID of the profile being edited or copied",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "{setup, image_filename, mac}",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 47
       }
     },
     "/api/disk-images": {
@@ -2598,7 +2657,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 91
+        "x-bootimus-order": 95
       },
       "get": {
         "tags": [
@@ -2620,7 +2679,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 89
+        "x-bootimus-order": 93
       },
       "put": {
         "tags": [
@@ -2664,7 +2723,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 90
+        "x-bootimus-order": 94
       }
     },
     "/api/disk-images/capture": {
@@ -2699,7 +2758,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 92
+        "x-bootimus-order": 96
       }
     },
     "/api/disk-images/deploy": {
@@ -2734,7 +2793,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 93
+        "x-bootimus-order": 97
       }
     },
     "/api/disk-images/jobs": {
@@ -2769,7 +2828,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 95
+        "x-bootimus-order": 99
       },
       "get": {
         "tags": [
@@ -2809,7 +2868,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 94
+        "x-bootimus-order": 98
       }
     },
     "/api/downloads": {
@@ -2833,7 +2892,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 82
+        "x-bootimus-order": 86
       }
     },
     "/api/downloads/progress": {
@@ -2868,7 +2927,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 83
+        "x-bootimus-order": 87
       }
     },
     "/api/drivers": {
@@ -2903,7 +2962,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 157
+        "x-bootimus-order": 161
       }
     },
     "/api/drivers/delete": {
@@ -2938,7 +2997,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 160
+        "x-bootimus-order": 164
       }
     },
     "/api/drivers/rebuild": {
@@ -2973,7 +3032,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 161
+        "x-bootimus-order": 165
       }
     },
     "/api/drivers/status": {
@@ -3008,7 +3067,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 158
+        "x-bootimus-order": 162
       }
     },
     "/api/drivers/upload": {
@@ -3052,7 +3111,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 159
+        "x-bootimus-order": 163
       }
     },
     "/api/enrolment-rules": {
@@ -3087,7 +3146,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 47
+        "x-bootimus-order": 51
       },
       "get": {
         "tags": [
@@ -3109,7 +3168,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 44
+        "x-bootimus-order": 48
       },
       "post": {
         "tags": [
@@ -3142,7 +3201,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 45
+        "x-bootimus-order": 49
       },
       "put": {
         "tags": [
@@ -3186,7 +3245,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 46
+        "x-bootimus-order": 50
       }
     },
     "/api/enrolment-rules/apply": {
@@ -3210,7 +3269,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 49
+        "x-bootimus-order": 53
       }
     },
     "/api/enrolment-rules/test": {
@@ -3245,7 +3304,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 48
+        "x-bootimus-order": 52
       }
     },
     "/api/files": {
@@ -3269,7 +3328,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 130
+        "x-bootimus-order": 134
       }
     },
     "/api/files/delete": {
@@ -3304,7 +3363,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 133
+        "x-bootimus-order": 137
       }
     },
     "/api/files/update": {
@@ -3350,7 +3409,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 132
+        "x-bootimus-order": 136
       }
     },
     "/api/files/upload": {
@@ -3403,7 +3462,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 131
+        "x-bootimus-order": 135
       }
     },
     "/api/groups": {
@@ -3427,7 +3486,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 96
+        "x-bootimus-order": 100
       },
       "post": {
         "tags": [
@@ -3460,7 +3519,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 97
+        "x-bootimus-order": 101
       }
     },
     "/api/groups/delete": {
@@ -3495,7 +3554,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 101
+        "x-bootimus-order": 105
       }
     },
     "/api/groups/update": {
@@ -3541,7 +3600,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 98
+        "x-bootimus-order": 102
       }
     },
     "/api/housekeeping": {
@@ -3565,7 +3624,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 202
+        "x-bootimus-order": 206
       },
       "put": {
         "tags": [
@@ -3598,7 +3657,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 203
+        "x-bootimus-order": 207
       }
     },
     "/api/housekeeping/run": {
@@ -3622,7 +3681,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 204
+        "x-bootimus-order": 208
       }
     },
     "/api/images": {
@@ -3665,7 +3724,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 61
+        "x-bootimus-order": 65
       },
       "get": {
         "tags": [
@@ -3697,7 +3756,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 59
+        "x-bootimus-order": 63
       },
       "put": {
         "tags": [
@@ -3741,7 +3800,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 60
+        "x-bootimus-order": 64
       }
     },
     "/api/images/autoinstall": {
@@ -3776,7 +3835,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 77
+        "x-bootimus-order": 81
       },
       "post": {
         "tags": [
@@ -3820,7 +3879,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 78
+        "x-bootimus-order": 82
       }
     },
     "/api/images/boot-candidates": {
@@ -3855,7 +3914,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 69
+        "x-bootimus-order": 73
       }
     },
     "/api/images/boot-method": {
@@ -3901,7 +3960,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 74
+        "x-bootimus-order": 78
       }
     },
     "/api/images/download": {
@@ -3936,7 +3995,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 63
+        "x-bootimus-order": 67
       }
     },
     "/api/images/extract": {
@@ -3971,7 +4030,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 66
+        "x-bootimus-order": 70
       }
     },
     "/api/images/extract-progress": {
@@ -4006,7 +4065,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 67
+        "x-bootimus-order": 71
       }
     },
     "/api/images/files": {
@@ -4041,7 +4100,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 70
+        "x-bootimus-order": 74
       }
     },
     "/api/images/files/delete": {
@@ -4076,7 +4135,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 71
+        "x-bootimus-order": 75
       }
     },
     "/api/images/netboot/download": {
@@ -4111,7 +4170,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 76
+        "x-bootimus-order": 80
       }
     },
     "/api/images/patch-smb": {
@@ -4146,7 +4205,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 72
+        "x-bootimus-order": 76
       }
     },
     "/api/images/redetect": {
@@ -4181,7 +4240,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 68
+        "x-bootimus-order": 72
       }
     },
     "/api/images/unpatch-smb": {
@@ -4216,7 +4275,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 73
+        "x-bootimus-order": 77
       }
     },
     "/api/images/upload": {
@@ -4263,7 +4322,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 62
+        "x-bootimus-order": 66
       }
     },
     "/api/images/verify": {
@@ -4298,7 +4357,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 65
+        "x-bootimus-order": 69
       },
       "post": {
         "tags": [
@@ -4342,7 +4401,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 64
+        "x-bootimus-order": 68
       }
     },
     "/api/images/winpe": {
@@ -4388,7 +4447,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 75
+        "x-bootimus-order": 79
       }
     },
     "/api/installs": {
@@ -4425,6 +4484,100 @@
         "x-bootimus-order": 27
       }
     },
+    "/api/installs/cancel": {
+      "post": {
+        "tags": [
+          "Unattended Installs"
+        ],
+        "summary": "Cancel an install that has not finished.",
+        "operationId": "postApiInstallsCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Install ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 46
+      }
+    },
+    "/api/installs/options": {
+      "get": {
+        "tags": [
+          "Unattended Installs"
+        ],
+        "summary": "Languages, keyboard layouts, time zones, package mirrors and images that install settings can use.",
+        "operationId": "getApiInstallsOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 44
+      }
+    },
+    "/api/installs/order": {
+      "post": {
+        "tags": [
+          "Unattended Installs"
+        ],
+        "summary": "Install an operating system once on the given clients. This erases their disks. start is now (restart through remote management, or wake) or wait (until the next network boot). hostname and disk apply to a single client.",
+        "operationId": "postApiInstallsOrder",
+        "requestBody": {
+          "description": "{clients[], groups[], profile_id, image_filename, hostname, disk, start}",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 45
+      }
+    },
     "/api/iso-catalog": {
       "get": {
         "tags": [
@@ -4446,7 +4599,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 122
+        "x-bootimus-order": 126
       }
     },
     "/api/isos": {
@@ -4470,7 +4623,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 81
+        "x-bootimus-order": 85
       }
     },
     "/api/jobs": {
@@ -4494,7 +4647,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 84
+        "x-bootimus-order": 88
       }
     },
     "/api/jobs/cancel": {
@@ -4529,7 +4682,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 85
+        "x-bootimus-order": 89
       }
     },
     "/api/jobs/clear": {
@@ -4553,7 +4706,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 88
+        "x-bootimus-order": 92
       }
     },
     "/api/jobs/dismiss": {
@@ -4588,7 +4741,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 87
+        "x-bootimus-order": 91
       }
     },
     "/api/jobs/retry": {
@@ -4623,7 +4776,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 86
+        "x-bootimus-order": 90
       }
     },
     "/api/kubernetes/providers": {
@@ -4647,7 +4800,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 178
+        "x-bootimus-order": 182
       }
     },
     "/api/login": {
@@ -4724,7 +4877,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 212
+        "x-bootimus-order": 216
       }
     },
     "/api/logs/buffer": {
@@ -4748,7 +4901,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 214
+        "x-bootimus-order": 218
       }
     },
     "/api/logs/stream": {
@@ -4772,7 +4925,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 213
+        "x-bootimus-order": 217
       }
     },
     "/api/me": {
@@ -4933,7 +5086,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 137
+        "x-bootimus-order": 141
       },
       "get": {
         "tags": [
@@ -4955,7 +5108,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 134
+        "x-bootimus-order": 138
       },
       "post": {
         "tags": [
@@ -4988,7 +5141,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 135
+        "x-bootimus-order": 139
       },
       "put": {
         "tags": [
@@ -5032,7 +5185,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 136
+        "x-bootimus-order": 140
       }
     },
     "/api/mirrors/channels": {
@@ -5076,7 +5229,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 152
+        "x-bootimus-order": 156
       },
       "post": {
         "tags": [
@@ -5120,7 +5273,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 151
+        "x-bootimus-order": 155
       }
     },
     "/api/mirrors/client-config": {
@@ -5164,7 +5317,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 155
+        "x-bootimus-order": 159
       }
     },
     "/api/mirrors/compare": {
@@ -5216,7 +5369,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 148
+        "x-bootimus-order": 152
       }
     },
     "/api/mirrors/detail": {
@@ -5251,7 +5404,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 138
+        "x-bootimus-order": 142
       }
     },
     "/api/mirrors/export": {
@@ -5286,7 +5439,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 156
+        "x-bootimus-order": 160
       }
     },
     "/api/mirrors/locations": {
@@ -5321,7 +5474,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 143
+        "x-bootimus-order": 147
       },
       "get": {
         "tags": [
@@ -5343,7 +5496,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 140
+        "x-bootimus-order": 144
       },
       "post": {
         "tags": [
@@ -5376,7 +5529,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 141
+        "x-bootimus-order": 145
       },
       "put": {
         "tags": [
@@ -5420,7 +5573,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 142
+        "x-bootimus-order": 146
       }
     },
     "/api/mirrors/move": {
@@ -5466,7 +5619,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 144
+        "x-bootimus-order": 148
       }
     },
     "/api/mirrors/plan": {
@@ -5511,7 +5664,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 145
+        "x-bootimus-order": 149
       }
     },
     "/api/mirrors/presets": {
@@ -5535,7 +5688,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 139
+        "x-bootimus-order": 143
       }
     },
     "/api/mirrors/promote": {
@@ -5581,7 +5734,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 149
+        "x-bootimus-order": 153
       }
     },
     "/api/mirrors/prune": {
@@ -5616,7 +5769,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 154
+        "x-bootimus-order": 158
       }
     },
     "/api/mirrors/rollback": {
@@ -5662,7 +5815,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 150
+        "x-bootimus-order": 154
       }
     },
     "/api/mirrors/snapshots": {
@@ -5706,7 +5859,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 153
+        "x-bootimus-order": 157
       }
     },
     "/api/mirrors/sync": {
@@ -5741,7 +5894,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 146
+        "x-bootimus-order": 150
       }
     },
     "/api/mirrors/sync/cancel": {
@@ -5776,7 +5929,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 147
+        "x-bootimus-order": 151
       }
     },
     "/api/node-images": {
@@ -5800,7 +5953,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 174
+        "x-bootimus-order": 178
       },
       "post": {
         "tags": [
@@ -5833,7 +5986,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 175
+        "x-bootimus-order": 179
       }
     },
     "/api/node-images/delete": {
@@ -5868,7 +6021,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 177
+        "x-bootimus-order": 181
       }
     },
     "/api/node-images/download": {
@@ -5903,7 +6056,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 176
+        "x-bootimus-order": 180
       }
     },
     "/api/oidc/callback": {
@@ -5999,7 +6152,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 118
+        "x-bootimus-order": 122
       }
     },
     "/api/profiles/delete": {
@@ -6034,7 +6187,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 120
+        "x-bootimus-order": 124
       }
     },
     "/api/profiles/save": {
@@ -6069,7 +6222,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 119
+        "x-bootimus-order": 123
       }
     },
     "/api/profiles/update": {
@@ -6093,7 +6246,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 121
+        "x-bootimus-order": 125
       }
     },
     "/api/proxydhcp/events": {
@@ -6117,7 +6270,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 216
+        "x-bootimus-order": 220
       }
     },
     "/api/proxydhcp/events/clear": {
@@ -6141,7 +6294,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 218
+        "x-bootimus-order": 222
       }
     },
     "/api/proxydhcp/stream": {
@@ -6165,7 +6318,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 217
+        "x-bootimus-order": 221
       }
     },
     "/api/replica/status": {
@@ -6189,7 +6342,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 210
+        "x-bootimus-order": 214
       }
     },
     "/api/replica/sync": {
@@ -6213,7 +6366,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 211
+        "x-bootimus-order": 215
       }
     },
     "/api/san-targets": {
@@ -6371,7 +6524,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 80
+        "x-bootimus-order": 84
       }
     },
     "/api/scheduled-tasks": {
@@ -6395,7 +6548,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 182
+        "x-bootimus-order": 186
       },
       "post": {
         "tags": [
@@ -6428,7 +6581,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 183
+        "x-bootimus-order": 187
       }
     },
     "/api/scheduled-tasks/delete": {
@@ -6463,7 +6616,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 185
+        "x-bootimus-order": 189
       }
     },
     "/api/scheduled-tasks/run": {
@@ -6498,7 +6651,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 186
+        "x-bootimus-order": 190
       }
     },
     "/api/scheduled-tasks/update": {
@@ -6544,7 +6697,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 184
+        "x-bootimus-order": 188
       }
     },
     "/api/server-info": {
@@ -6659,7 +6812,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 209
+        "x-bootimus-order": 213
       }
     },
     "/api/sync/boot-verifiers": {
@@ -6683,7 +6836,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 207
+        "x-bootimus-order": 211
       }
     },
     "/api/sync/manifest": {
@@ -6707,7 +6860,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 206
+        "x-bootimus-order": 210
       }
     },
     "/api/sync/tool-files": {
@@ -6742,7 +6895,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 208
+        "x-bootimus-order": 212
       }
     },
     "/api/theme": {
@@ -6766,7 +6919,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 196
+        "x-bootimus-order": 200
       },
       "put": {
         "tags": [
@@ -6799,7 +6952,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 197
+        "x-bootimus-order": 201
       }
     },
     "/api/tokens": {
@@ -6834,7 +6987,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 195
+        "x-bootimus-order": 199
       },
       "get": {
         "tags": [
@@ -6856,7 +7009,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 193
+        "x-bootimus-order": 197
       },
       "post": {
         "tags": [
@@ -6889,7 +7042,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 194
+        "x-bootimus-order": 198
       }
     },
     "/api/tools": {
@@ -6913,7 +7066,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 109
+        "x-bootimus-order": 113
       }
     },
     "/api/tools/custom": {
@@ -6948,7 +7101,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 115
+        "x-bootimus-order": 119
       }
     },
     "/api/tools/custom/delete": {
@@ -6983,7 +7136,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 116
+        "x-bootimus-order": 120
       }
     },
     "/api/tools/delete": {
@@ -7018,7 +7171,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 112
+        "x-bootimus-order": 116
       }
     },
     "/api/tools/download": {
@@ -7053,7 +7206,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 111
+        "x-bootimus-order": 115
       }
     },
     "/api/tools/progress": {
@@ -7088,7 +7241,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 113
+        "x-bootimus-order": 117
       }
     },
     "/api/tools/toggle": {
@@ -7134,7 +7287,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 110
+        "x-bootimus-order": 114
       }
     },
     "/api/tools/update": {
@@ -7158,7 +7311,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 117
+        "x-bootimus-order": 121
       }
     },
     "/api/tools/url": {
@@ -7204,7 +7357,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 114
+        "x-bootimus-order": 118
       }
     },
     "/api/usb": {
@@ -7228,7 +7381,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 107
+        "x-bootimus-order": 111
       }
     },
     "/api/usb/download": {
@@ -7263,7 +7416,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 108
+        "x-bootimus-order": 112
       }
     },
     "/api/users": {
@@ -7298,7 +7451,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 190
+        "x-bootimus-order": 194
       },
       "get": {
         "tags": [
@@ -7320,7 +7473,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 187
+        "x-bootimus-order": 191
       },
       "post": {
         "tags": [
@@ -7353,7 +7506,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 188
+        "x-bootimus-order": 192
       },
       "put": {
         "tags": [
@@ -7397,7 +7550,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 189
+        "x-bootimus-order": 193
       }
     },
     "/api/users/reset-password": {
@@ -7443,7 +7596,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 191
+        "x-bootimus-order": 195
       }
     },
     "/api/users/totp/reset": {
@@ -7478,7 +7631,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 192
+        "x-bootimus-order": 196
       }
     },
     "/api/webhook": {
@@ -7502,7 +7655,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 179
+        "x-bootimus-order": 183
       },
       "put": {
         "tags": [
@@ -7535,7 +7688,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 180
+        "x-bootimus-order": 184
       }
     },
     "/api/webhook/test": {
@@ -7559,7 +7712,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 181
+        "x-bootimus-order": 185
       }
     },
     "/autoexec.ipxe": {
@@ -7583,7 +7736,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 221
+        "x-bootimus-order": 225
       }
     },
     "/autoinstall/{filename}": {
@@ -7618,7 +7771,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 226
+        "x-bootimus-order": 230
       }
     },
     "/boot-auth": {
@@ -7653,7 +7806,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 235
+        "x-bootimus-order": 239
       }
     },
     "/boot-event": {
@@ -7720,7 +7873,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 223
+        "x-bootimus-order": 227
       }
     },
     "/boot-menu-image": {
@@ -7763,7 +7916,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 220
+        "x-bootimus-order": 224
       }
     },
     "/boot/{cache_dir}/{path}": {
@@ -7807,7 +7960,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 225
+        "x-bootimus-order": 229
       }
     },
     "/bootenv/{filename}": {
@@ -7842,7 +7995,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 229
+        "x-bootimus-order": 233
       }
     },
     "/diskimage/callback": {
@@ -7902,7 +8055,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 233
+        "x-bootimus-order": 237
       }
     },
     "/diskimage/job": {
@@ -7937,7 +8090,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 232
+        "x-bootimus-order": 236
       }
     },
     "/files/{filename}": {
@@ -7972,7 +8125,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 228
+        "x-bootimus-order": 232
       }
     },
     "/health": {
@@ -8047,7 +8200,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 227
+        "x-bootimus-order": 231
       }
     },
     "/inventory": {
@@ -8082,7 +8235,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 222
+        "x-bootimus-order": 226
       }
     },
     "/isos/{filename}": {
@@ -8117,7 +8270,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 224
+        "x-bootimus-order": 228
       }
     },
     "/logout": {
@@ -8193,7 +8346,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 234
+        "x-bootimus-order": 238
       }
     },
     "/menu.ipxe": {
@@ -8227,7 +8380,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 219
+        "x-bootimus-order": 223
       }
     },
     "/metrics": {
@@ -8286,7 +8439,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 231
+        "x-bootimus-order": 235
       }
     },
     "/tools/{path}": {
@@ -8321,7 +8474,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 230
+        "x-bootimus-order": 234
       }
     }
   },

@@ -5,6 +5,7 @@ Unbeaufsichtigte Installationen für Windows, Ubuntu, Debian, die Red-Hat-Famili
 ## Inhaltsverzeichnis
 
 - [Überblick](#überblick)
+- [Installieren ohne eigene Datei](#installieren-ohne-eigene-datei)
 - [Unterstützte Formate](#unterstützte-formate)
 - [Die Dateibibliothek](#die-dateibibliothek)
 - [Dateien anhängen](#dateien-anhängen)
@@ -32,6 +33,28 @@ Auto-Install-Konfigurationen werden in einer Per-Distro-Bibliothek unter `data/a
 
 Bootimus liefert die gerenderte Datei über HTTP am Auto-Install-Endpunkt aus. Linux-Installer holen sie über einen Kernel-Parameter; für Windows holt wimboot dieselbe URL als zusätzliche `initrd` und injiziert sie als `AutoUnattend.xml` in die WinPE-RAM-Disk, sodass `setup.exe /unattend:` sie automatisch aufgreift (siehe [Windows-Hinweise](#windows-hinweise)).
 
+## Installieren ohne eigene Datei
+
+Für Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux und Windows brauchst du keine Answer-Datei. Beschreibe den Rechner in einem [Bereitstellungsprofil](../en/deployment-profiles.md), und Bootimus schreibt die Datei.
+
+1. Öffne **Clients** → **Deployment Profiles** → **Add Deployment Profile** und wähle **Einstellungen hier ausfüllen**.
+2. Lege ein oder mehrere Konten an, jeweils mit Passwort, SSH-Schlüsseln oder beidem. Wähle Festplatte, Sprache, Tastatur, Zeitzone, zusätzliche Pakete, einen [Paketspiegel](package-mirrors.md) und Befehle für den Schluss. **Duplizieren** kopiert ein Profil samt gespeicherter Passwörter, wenn du eine Variante brauchst.
+3. Hake unter **Clients** die Rechner an und klicke auf **Installieren**. Mit **Jetzt** werden sie per Fernverwaltung neu gestartet oder aufgeweckt; sonst beginnt die Installation beim nächsten Start über das Netzwerk.
+
+```bash
+bootimus install web-01 web-02 --profile web-servers --start
+bootimus install list
+bootimus install cancel 12
+```
+
+**Es wird einmal installiert.** Jeder Klick oder Befehl erlaubt eine Installation und löscht die Festplatte. Danach startet der Rechner wieder von seiner Festplatte, auch wenn er sich nie zurückmeldet. Eine Installation, die nicht innerhalb von 24 Stunden beginnt, verfällt. Den Fortschritt siehst du unter **Aufgaben**: wartet, wird installiert, fertig, fehlgeschlagen oder abgebrochen.
+
+**Festplatten.** Hat ein Rechner mehr als eine Festplatte, hält die Installation normalerweise an, ohne etwas zu löschen. Wähle im Profil die erste Festplatte oder nenne eine, oder gib sie beim Klick auf **Installieren** an.
+
+**Passwörter.** Für Linux speichert Bootimus nur einen Hash. Windows braucht das Passwort selbst; es wird mit einem Schlüssel in `data/secrets.key` verschlüsselt gespeichert. Beides wird nie wieder angezeigt. Backups enthalten diesen Schlüssel nicht: Gib nach dem Wiederherstellen auf einem neuen Server Windows-Passwörter und Produktschlüssel neu ein oder kopiere die Datei selbst. Rechner holen ihre Einstellungen über unverschlüsseltes HTTP, und nur solange ihre Installation offen ist: Nutze ein Boot-Netzwerk, dem du vertraust, und möglichst SSH-Schlüssel. Ein Administrator mit SSH-Schlüssel und ohne Passwort kann `sudo` ohne Passwort verwenden.
+
+**Vorbereitung.** Extrahiere die Boot-Dateien des Images. Debian braucht außerdem seine **Netboot-Dateien**, Windows braucht [SMB und Patch SMB](#windows-hinweise). Enthält ein Windows-Image mehrere Editionen, nenne eine im Profil. Arch Linux lässt sich so nicht auf LVM installieren. Starte Installationen auf dem Hauptserver; eine [Replik](multi-site.md) führt sie nicht aus.
+
 ## Unterstützte Formate
 
 | Distro-Familie | Format | Datei-Endung | Erkannt als |
@@ -44,6 +67,7 @@ Bootimus liefert die gerenderte Datei über HTTP am Auto-Install-Endpunkt aus. L
 | openSUSE Leap 16 / Tumbleweed / SLES 16 | Agama-Profil | `.json`, `.jsonnet` unter `opensuse/` | `agama` |
 | Fedora CoreOS / Flatcar | Ignition-Config | `.ign` | `ignition` |
 | Proxmox VE | Answer-Datei | `.toml` unter `proxmox/` | `proxmox` |
+| Arch Linux | Shell-Skript | `.sh` unter `arch/` | `script` |
 | Alles andere | raw | beliebig | `generic` |
 
 Der Typ wird aus der Datei-Endung und dem Distro-Verzeichnis abgeleitet, in dem die Datei liegt — eine `.xml`-Datei ist unter `windows/` also ein autounattend-Dokument, unter `opensuse/` aber ein AutoYaST-Profil. Der Typ steuert das Label im UI, den `Content-Type`-Header beim Ausliefern und den Kernel-Parameter, den das Boot-Menü hinzufügt:
@@ -58,6 +82,7 @@ Der Typ wird aus der Datei-Endung und dem Distro-Verzeichnis abgeleitet, in dem 
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal` (Fedora CoreOS) oder `flatcar.first_boot=1 ignition.config.url=<url>` (Flatcar) | `application/json` |
 | `proxmox` | keiner (der Installer holt die Answer-Datei selbst, siehe [Proxmox VE](#proxmox-ve-answer-datei)) | `application/toml` |
+| `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | keiner | `text/plain` |
 
 `<url>` ist `http://<server>:8080/autoinstall/<image-filename>?mac=<mac>`. Eine `generic`-Datei wird auf Anfrage ausgeliefert, aber kein Installer erfährt davon; wähle eines der spezifischen Formate, wenn das Boot-Menü sie an den Installer durchreichen soll.
@@ -435,7 +460,6 @@ Manche Distributionen haben keine Möglichkeit, eine Datei für die unbeaufsicht
 - **Alpine Linux** — `setup-alpine -f <answerfile>` ist ein Befehl, den du nach dem Boot ausführst; der Installer hat keinen Kernel-Parameter-Hook, um eine Datei zu holen.
 - **NixOS** — die Installation läuft über `nixos-install` mit einer Konfiguration, die du auf das Ziel schreibst; die Live-ISO hat keinen unbeaufsichtigten Installer.
 - **FreeBSD** — `bsdinstall`-Skripte werden vom lokalen Medium oder aus `BSDINSTALL_SCRIPT` in der Umgebung gelesen, nicht von einer URL auf der Loader-Kommandozeile.
-- **Arch Linux** — die Live-ISO hat keinen Installer; `archinstall` kann eine Config-Datei nehmen, die aber von Hand oder aus einem eigenen Profil geholt und ausgeführt werden muss.
 
 Boote für diese stattdessen das Live-Image und starte den Installer aus einer SSH-Session oder einem eigenen Skript.
 
