@@ -3,6 +3,8 @@ package mirror
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -33,7 +35,7 @@ type routeCache struct {
 	manager   *Manager
 	mu        sync.Mutex
 	routes    map[string]route
-	loadMu    sync.Mutex
+	loading   sync.Map
 	manifests map[string]*servedManifest
 }
 
@@ -117,8 +119,9 @@ func (c *routeCache) load(store *blobStore, digest string) (*Manifest, error) {
 	if manifest := c.cached(digest); manifest != nil {
 		return manifest, nil
 	}
-	c.loadMu.Lock()
-	defer c.loadMu.Unlock()
+	lock, _ := c.loading.LoadOrStore(store.root, &sync.Mutex{})
+	lock.(*sync.Mutex).Lock()
+	defer lock.(*sync.Mutex).Unlock()
 	if manifest := c.cached(digest); manifest != nil {
 		return manifest, nil
 	}
@@ -153,6 +156,20 @@ func (c *routeCache) cached(digest string) *Manifest {
 	return served.manifest
 }
 
+func storageUnavailable(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "60")
+	http.Error(w, "The storage of this mirror is not available", http.StatusServiceUnavailable)
+}
+
+func storageFailure(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, fs.ErrNotExist) {
+		http.NotFound(w, r)
+		return
+	}
+	log.Printf("Mirrors: Failed to read %s: %v", r.URL.Path, err)
+	storageUnavailable(w)
+}
+
 func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -167,8 +184,7 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	name, channel, file := parts[0], parts[1], parts[2]
 	found, err := m.routes.lookup(name, channel)
 	if errors.Is(err, ErrUnavailable) {
-		w.Header().Set("Retry-After", "60")
-		http.Error(w, "The storage of this mirror is not available", http.StatusServiceUnavailable)
+		storageUnavailable(w)
 		return
 	}
 	if err != nil {
@@ -177,7 +193,7 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	manifest, err := m.routes.load(found.store, found.digest)
 	if err != nil {
-		http.NotFound(w, r)
+		storageFailure(w, r, err)
 		return
 	}
 	entry, ok := manifest.Files[file]
@@ -187,7 +203,7 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	blob, err := os.Open(found.store.blobPath(entry.SHA256))
 	if err != nil {
-		http.NotFound(w, r)
+		storageFailure(w, r, err)
 		return
 	}
 	defer blob.Close()

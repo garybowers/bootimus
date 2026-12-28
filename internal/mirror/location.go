@@ -13,6 +13,7 @@ import (
 
 	"bootimus/internal/models"
 	"bootimus/internal/pathsafe"
+	"bootimus/internal/patience"
 
 	"github.com/shirou/gopsutil/v3/disk"
 )
@@ -86,8 +87,16 @@ func (m *Manager) checkLocation(location *models.PackageLocation) error {
 	if pathsafe.Contains(m.root, location.Path) || pathsafe.Contains(location.Path, m.root) {
 		return fmt.Errorf("storage location %q: %w: %s overlaps the default mirrors folder %s", location.Name, ErrUnavailable, location.Path, m.root)
 	}
-	token, err := os.ReadFile(filepath.Join(location.Path, locationMarker))
+	token, err := patience.Try("mirrors:"+location.Path, patience.Limit, func() ([]byte, error) {
+		token, err := os.ReadFile(filepath.Join(location.Path, locationMarker))
+		if err == nil {
+			_, err = disk.Usage(location.Path)
+		}
+		return token, err
+	})
 	switch {
+	case errors.Is(err, patience.ErrNotResponding):
+		return fmt.Errorf("storage location %q: %w: %s is not responding. Check the disk, or the NAS and the network", location.Name, ErrUnavailable, location.Path)
 	case errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("storage location %q: %w: %s has no mirror storage in it. Check that the disk is mounted", location.Name, ErrUnavailable, location.Path)
 	case err != nil:

@@ -156,6 +156,26 @@ Bootimus leaves small marker files in a storage location. If they are not there,
 
 If the disk is now mounted somewhere else, **Edit** the location or run `bootimus mirror location set big-disk /new/path`. If it is lost, point the location at an empty folder with `--take-over` and sync again. New snapshots are created, and channels that do not follow them have to be promoted again.
 
+### Using a NAS
+
+Mount the NFS or SMB share on the server like any other disk, then add a folder on it as a storage location:
+
+```bash
+mount -t nfs4 192.168.1.20:/export /mnt/nas
+bootimus mirror location add nas /mnt/nas/mirrors
+```
+
+In Docker, let Docker mount the share. Start the container with `-v nas:/nas` and use `/nas/mirrors` as the folder:
+
+```bash
+docker volume create -d local -o type=nfs4 -o o=addr=192.168.1.20,rw -o device=:/export nas
+bootimus mirror location add nas /nas/mirrors
+```
+
+- Only put mirrors on the share. Keep the data directory on a local disk, because the SQLite database in it does not work reliably on network shares.
+- Bootimus must be allowed to write to the share. For SMB, mount it with the `uid` of the account Bootimus runs as.
+- If the NAS stops answering, its mirrors return an error after a few seconds, and mirrors stored elsewhere carry on. When it is back, everything continues without a restart. A sync or move that was already running waits for the NAS.
+
 ## Addresses
 
 Mirrors are served over HTTP on the boot port, without a login:

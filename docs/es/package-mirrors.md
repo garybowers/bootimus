@@ -156,6 +156,26 @@ Bootimus deja pequeños archivos de marca en cada ubicación. Si no están, por 
 
 Si el disco está montado ahora en otro sitio, cambia la ubicación con **Edit** o con `bootimus mirror location set big-disk /nueva/ruta`. Si se ha perdido, apunta la ubicación a una carpeta vacía con `--take-over` y vuelve a sincronizar. Se crean instantáneas nuevas, y hay que volver a promover los canales que no las siguen.
 
+### Usar un NAS
+
+Monta el recurso compartido NFS o SMB en el servidor como cualquier otro disco y añade después una carpeta suya como ubicación:
+
+```bash
+mount -t nfs4 192.168.1.20:/export /mnt/nas
+bootimus mirror location add nas /mnt/nas/mirrors
+```
+
+En Docker, deja que Docker monte el recurso. Inicia el contenedor con `-v nas:/nas` y usa `/nas/mirrors` como carpeta:
+
+```bash
+docker volume create -d local -o type=nfs4 -o o=addr=192.168.1.20,rw -o device=:/export nas
+bootimus mirror location add nas /nas/mirrors
+```
+
+- Pon solo réplicas en el recurso compartido. Deja el directorio de datos en un disco local, porque la base de datos SQLite que contiene no funciona de forma fiable en recursos de red.
+- Bootimus necesita permiso de escritura en el recurso. Con SMB, móntalo con el `uid` de la cuenta con la que se ejecuta Bootimus.
+- Si el NAS deja de responder, sus réplicas devuelven un error a los pocos segundos y las guardadas en otros sitios siguen funcionando. Cuando vuelve, todo continúa sin reiniciar. Una sincronización o un traslado que ya estaba en marcha espera al NAS.
+
 ## Direcciones
 
 Las réplicas se sirven por HTTP en el puerto de arranque, sin inicio de sesión:

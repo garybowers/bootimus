@@ -156,6 +156,26 @@ Bootimus legt kleine Markierungsdateien in einem Speicherort ab. Fehlen sie, etw
 
 Ist die Platte jetzt woanders eingehängt, ändere den Speicherort mit **Edit** oder `bootimus mirror location set big-disk /neuer/pfad`. Ist sie verloren, richte den Speicherort mit `--take-over` auf einen leeren Ordner und synchronisiere erneut. Dabei entstehen neue Snapshots, und Kanäle, die ihnen nicht folgen, müssen neu freigegeben werden.
 
+### Ein NAS verwenden
+
+Hänge die NFS- oder SMB-Freigabe wie jede andere Platte auf dem Server ein und füge dann einen Ordner darauf als Speicherort hinzu:
+
+```bash
+mount -t nfs4 192.168.1.20:/export /mnt/nas
+bootimus mirror location add nas /mnt/nas/mirrors
+```
+
+Bei Docker lässt du die Freigabe von Docker einhängen. Starte den Container mit `-v nas:/nas` und verwende `/nas/mirrors` als Ordner:
+
+```bash
+docker volume create -d local -o type=nfs4 -o o=addr=192.168.1.20,rw -o device=:/export nas
+bootimus mirror location add nas /nas/mirrors
+```
+
+- Lege nur Spiegel auf die Freigabe. Das Datenverzeichnis gehört auf eine lokale Platte, denn die SQLite-Datenbank darin funktioniert auf Netzwerkfreigaben nicht zuverlässig.
+- Bootimus muss auf die Freigabe schreiben dürfen. Hänge SMB-Freigaben mit der `uid` des Kontos ein, unter dem Bootimus läuft.
+- Antwortet das NAS nicht mehr, liefern seine Spiegel nach wenigen Sekunden einen Fehler, und Spiegel an anderen Speicherorten laufen weiter. Ist es wieder da, geht alles ohne Neustart weiter. Eine Synchronisierung oder ein Verschieben, das schon lief, wartet auf das NAS.
+
 ## Adressen
 
 Spiegel werden über HTTP auf dem Boot-Port ohne Anmeldung bereitgestellt:

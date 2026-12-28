@@ -145,7 +145,9 @@ func (m *Manager) runMove(ctx context.Context, mirror *models.PackageMirror, tar
 	if err != nil {
 		return err
 	}
-	flush()
+	if err := flush(destination.root); err != nil {
+		return fmt.Errorf("write %s to disk: %w", destination.root, err)
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

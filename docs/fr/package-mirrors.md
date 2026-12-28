@@ -156,6 +156,26 @@ Bootimus dépose de petits fichiers marqueurs dans chaque emplacement. S'ils son
 
 Si le disque est maintenant monté ailleurs, modifie l'emplacement avec **Edit** ou `bootimus mirror location set big-disk /nouveau/chemin`. S'il est perdu, fais pointer l'emplacement vers un dossier vide avec `--take-over`, puis synchronise de nouveau. De nouveaux instantanés sont créés, et les canaux qui ne les suivent pas doivent être promus à nouveau.
 
+### Utiliser un NAS
+
+Monte le partage NFS ou SMB sur le serveur comme n'importe quel disque, puis ajoute un de ses dossiers comme emplacement :
+
+```bash
+mount -t nfs4 192.168.1.20:/export /mnt/nas
+bootimus mirror location add nas /mnt/nas/mirrors
+```
+
+Avec Docker, laisse Docker monter le partage. Démarre le conteneur avec `-v nas:/nas` et utilise `/nas/mirrors` comme dossier :
+
+```bash
+docker volume create -d local -o type=nfs4 -o o=addr=192.168.1.20,rw -o device=:/export nas
+bootimus mirror location add nas /nas/mirrors
+```
+
+- Ne mets que des miroirs sur le partage. Garde le répertoire de données sur un disque local, car la base SQLite qu'il contient ne fonctionne pas de façon fiable sur un partage réseau.
+- Bootimus doit pouvoir écrire sur le partage. Pour SMB, monte-le avec l'`uid` du compte sous lequel Bootimus tourne.
+- Si le NAS ne répond plus, ses miroirs renvoient une erreur après quelques secondes et ceux stockés ailleurs continuent. À son retour, tout reprend sans redémarrage. Une synchronisation ou un déplacement déjà en cours attend le NAS.
+
 ## Adresses
 
 Les miroirs sont servis en HTTP sur le port de démarrage, sans connexion :

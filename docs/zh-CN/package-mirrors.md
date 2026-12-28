@@ -156,6 +156,26 @@ Bootimus 会在存储位置中留下小的标记文件。如果这些文件不�
 
 如果磁盘现在挂载在其他位置,请用 **Edit** 或 `bootimus mirror location set big-disk /new/path` 修改该位置。如果磁盘已丢失,请使用 `--take-over` 将该位置指向一个空文件夹并重新同步。这会创建新的快照,未跟随新快照的通道需要重新发布。
 
+### 使用 NAS
+
+像挂载其他磁盘一样,在服务器上挂载 NFS 或 SMB 共享,然后将其中的文件夹添加为存储位置:
+
+```bash
+mount -t nfs4 192.168.1.20:/export /mnt/nas
+bootimus mirror location add nas /mnt/nas/mirrors
+```
+
+在 Docker 中,请让 Docker 挂载共享。使用 `-v nas:/nas` 启动容器,并将 `/nas/mirrors` 用作文件夹:
+
+```bash
+docker volume create -d local -o type=nfs4 -o o=addr=192.168.1.20,rw -o device=:/export nas
+bootimus mirror location add nas /nas/mirrors
+```
+
+- 共享上只存放镜像。请将数据目录保留在本地磁盘上,因为其中的 SQLite 数据库在网络共享上无法可靠工作。
+- Bootimus 必须对共享有写入权限。对于 SMB,请使用运行 Bootimus 的账户的 `uid` 进行挂载。
+- 如果 NAS 停止响应,其中的镜像会在几秒后返回错误,存放在其他位置的镜像则继续工作。NAS 恢复后,一切会自动继续,无需重启。已在进行的同步或移动会等待 NAS。
+
 ## 地址
 
 镜像通过引导端口以 HTTP 提供,无需登录:

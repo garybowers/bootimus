@@ -29,6 +29,7 @@ const (
 
 	DefaultKeepSnapshots = 4
 	snapshotPrefix       = "snapshot-"
+	stopTimeout          = 10 * time.Second
 	scheduleInterval     = 30 * time.Second
 	lockWait             = 2 * time.Second
 	usageLifetime        = 30 * time.Second
@@ -111,7 +112,16 @@ func (m *Manager) Start() {
 
 func (m *Manager) Stop() {
 	m.stop()
-	m.wg.Wait()
+	done := make(chan struct{})
+	go func() {
+		m.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(stopTimeout):
+		log.Printf("Mirrors: Some work did not stop in time, and carries on at the next sync")
+	}
 }
 
 func (m *Manager) runSchedules() {

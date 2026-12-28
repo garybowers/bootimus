@@ -22,7 +22,8 @@
     "typescript": "^5.7.0"
   },
   "resolutions": {
-    "css-what": "^8.1.0"
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.0"
   },
   "engines": {
     "node": ">=22.23.4"
