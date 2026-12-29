@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 
 	"bootimus/internal/mirror"
@@ -17,6 +16,31 @@ const diskPlaceholder = "BOOTIMUS_DISK"
 
 func (m Machine) fetch(document string) string {
 	return "curl -fsS --retry 5 " + shellQuote(m.DocumentURL+document) + " -o /tmp/bootimus-" + document
+}
+
+func (m Machine) place(document string) string {
+	if !m.Standalone {
+		return m.fetch(document)
+	}
+	if document == DocumentFinish {
+		return embed(DocumentFinal, m.finalScript()) + "\n" + embed(document, m.finishScript())
+	}
+	return embed(document, m.diskScript())
+}
+
+func (m Machine) next() string {
+	if m.Standalone {
+		return "\n"
+	}
+	return " && "
+}
+
+func embed(document, content string) string {
+	delimiter := "END_OF_" + strings.ToUpper(strings.ReplaceAll(document, ".", "_"))
+	for strings.Contains(content, delimiter) {
+		delimiter += "_"
+	}
+	return "cat >/tmp/bootimus-" + document + " <<'" + delimiter + "'\n" + content + delimiter
 }
 
 func (m Machine) checkMirror(formats ...string) error {
@@ -52,11 +76,11 @@ func ubuntuAnswer(m Machine) (string, error) {
 		"user-data":         dict{"hostname": m.Hostname, "users": list{}},
 		"shutdown":          "reboot",
 		"early-commands": list{
-			m.fetch(DocumentDisk) + " && sh /tmp/bootimus-" + DocumentDisk +
+			m.place(DocumentDisk) + m.next() + "sh /tmp/bootimus-" + DocumentDisk +
 				" && sed -i \"s|" + diskPlaceholder + "|$(cat /tmp/bootimus-disk)|\" /autoinstall.yaml",
 		},
 		"late-commands": list{
-			m.fetch(DocumentFinish) + " && sh /tmp/bootimus-" + DocumentFinish + " /target curtin in-target --target=/target --",
+			m.place(DocumentFinish) + m.next() + "sh /tmp/bootimus-" + DocumentFinish + " /target curtin in-target --target=/target --",
 		},
 		"error-commands": list{
 			"curl -fsS --retry 5 " + shellQuote(m.CallbackURL+"&status=failed&message=The%20Ubuntu%20installer%20stopped%20with%20an%20error"),
@@ -85,18 +109,22 @@ func debianAnswer(m Machine) (string, error) {
 	}
 	host, directory, protocol := "deb.debian.org", "/debian", "http"
 	if base := m.mirrorBase(); base != "" {
-		address, err := url.Parse(base)
-		if err != nil {
-			return "", err
-		}
-		host, directory = address.Host, address.Path
+		host, directory, _ = strings.Cut(strings.TrimPrefix(base, "http://"), "/")
+		directory = "/" + directory
 	}
 	method := "regular"
 	if m.Setup.Layout == models.InstallLayoutLVM {
 		method = "lvm"
 	}
 	get := func(document string) string {
+		if m.Standalone {
+			return extractCommand(document)
+		}
 		return "wget -q -O /tmp/bootimus-" + document + " " + shellQuote(m.DocumentURL+document)
+	}
+	finish := get(DocumentFinish)
+	if m.Standalone {
+		finish = get(DocumentFinal) + " && " + finish
 	}
 	include := "sudo curl"
 	if m.wantsSSH() {
@@ -147,10 +175,28 @@ func debianAnswer(m Machine) (string, error) {
 		"popularity-contest popularity-contest/participate boolean false",
 		"d-i grub-installer/only_debian boolean true",
 		"d-i grub-installer/with_other_os boolean true",
-		"d-i preseed/late_command string "+get(DocumentFinish)+" && sh /tmp/bootimus-"+DocumentFinish+" /target in-target",
+		"d-i preseed/late_command string "+finish+" && sh /tmp/bootimus-"+DocumentFinish+" /target in-target",
 		"d-i finish-install/reboot_in_progress note",
 	)
+	if m.Standalone {
+		lines = append(lines, "")
+		lines = append(lines, commented(DocumentDisk, m.diskScript())...)
+		lines = append(lines, commented(DocumentFinish, m.finishScript())...)
+		lines = append(lines, commented(DocumentFinal, m.finalScript())...)
+	}
 	return strings.Join(lines, "\n") + "\n", nil
+}
+
+func extractCommand(document string) string {
+	return "wget -q -O /tmp/bootimus-answers \"$(debconf-get preseed/url)\" && sed -n 's/^#" + document + "|//p' /tmp/bootimus-answers >/tmp/bootimus-" + document
+}
+
+func commented(document, content string) []string {
+	lines := strings.Split(strings.TrimSuffix(content, "\n"), "\n")
+	for i, line := range lines {
+		lines[i] = "#" + document + "|" + line
+	}
+	return lines
 }
 
 func kickstartAnswer(m Machine) (string, error) {
@@ -196,14 +242,14 @@ func kickstartAnswer(m Machine) (string, error) {
 		"%end",
 		"",
 		"%pre --erroronfail --interpreter=/bin/sh",
-		m.fetch(DocumentDisk)+" && sh /tmp/bootimus-"+DocumentDisk+" || exit 1",
+		m.place(DocumentDisk)+m.next()+"sh /tmp/bootimus-"+DocumentDisk+" || exit 1",
 		"disk=$(cat /tmp/bootimus-disk)",
 		"disk=${disk#/dev/}",
 		"printf 'ignoredisk --only-use=%s\\nzerombr\\nclearpart --all --initlabel --drives=%s\\n' \"$disk\" \"$disk\" >/tmp/bootimus-disk.ks",
 		"%end",
 		"",
 		"%post --nochroot --interpreter=/bin/sh",
-		m.fetch(DocumentFinish)+" && sh /tmp/bootimus-"+DocumentFinish+" /mnt/sysimage chroot /mnt/sysimage",
+		m.place(DocumentFinish)+m.next()+"sh /tmp/bootimus-"+DocumentFinish+" /mnt/sysimage chroot /mnt/sysimage",
 		"%end",
 		"",
 		"%onerror --interpreter=/bin/sh",
@@ -333,7 +379,7 @@ ln -sf ../run/systemd/resolve/stub-resolv.conf /mnt/etc/resolv.conf
 trap - ERR
 umount -R /mnt || true
 reboot
-`, mirrorlist, m.fetch(DocumentDisk), DocumentDisk, map[bool]string{true: " openssh"}[m.wantsSSH()],
+`, mirrorlist, m.place(DocumentDisk), DocumentDisk, map[bool]string{true: " openssh"}[m.wantsSSH()],
 		shellQuote("/usr/share/zoneinfo/"+m.Setup.Timezone), m.locale(), consoleKeymap(m.Setup.Keyboard), m.Hostname,
-		m.fetch(DocumentFinish), DocumentFinish), nil
+		m.place(DocumentFinish), DocumentFinish), nil
 }

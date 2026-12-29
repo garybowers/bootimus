@@ -348,7 +348,7 @@ done
 
 ## Next-Boot-Aktion
 
-Setze für einen Client ein einmaliges Boot-Image. Beim nächsten PXE-Boot wird das gewählte Image als Default-Menüeintrag mit Timeout vorausgewählt. Die Aktion löscht sich nach Nutzung automatisch — folgende Boots laufen wieder normal.
+Setze für einen Client ein einmaliges Boot-Image. Beim nächsten PXE-Boot startet der Client dieses Image, ohne im Menü zu warten. Die Aktion löscht sich nach Nutzung automatisch — folgende Boots laufen wieder normal.
 
 ### Per Web-Oberfläche
 
@@ -372,8 +372,8 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/clients
 
 ### Verhalten
 
-- Das Boot-Menü wird wie gewohnt angezeigt, aber das Next-Boot-Image ist als Default vorausgewählt
-- Wenn das globale Menü-Timeout deaktiviert ist (auf 0 gesetzt), wird ersatzweise ein 10-Sekunden-Timeout angewandt
+- Der Client startet das Image sofort, ohne im Menü zu warten
+- Das klappt auch, wenn das Netzwerkmenü mit einem Passwort gesperrt ist. Der Rest des Menüs bleibt gesperrt. Images mit eigenem Passwort und SAN-Ziele warten weiterhin, bis jemand das Menü entsperrt
 - Wenn der Client nicht bootet, bevor die Aktion verbraucht ist, löscht sich der Next-Boot beim ersten PXE-Request
 - Leere Gruppen werden aus dem Menü ausgeblendet, wenn ein Client zugewiesene Images hat
 

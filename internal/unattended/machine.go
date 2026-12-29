@@ -38,23 +38,23 @@ type Machine struct {
 	Variables   map[string]string
 	Vault       *Vault
 	Masked      bool
+	Standalone  bool
 }
 
 type generator struct {
 	system     string
 	answerType string
-	answer     func(Machine) (string, error)
 }
 
 var generators = map[string]generator{
-	"ubuntu":  {models.InstallSystemLinux, autoinstall.TypeAutoinstall, ubuntuAnswer},
-	"debian":  {models.InstallSystemLinux, autoinstall.TypePreseed, debianAnswer},
-	"fedora":  {models.InstallSystemLinux, autoinstall.TypeKickstart, kickstartAnswer},
-	"rocky":   {models.InstallSystemLinux, autoinstall.TypeKickstart, kickstartAnswer},
-	"alma":    {models.InstallSystemLinux, autoinstall.TypeKickstart, kickstartAnswer},
-	"centos":  {models.InstallSystemLinux, autoinstall.TypeKickstart, kickstartAnswer},
-	"arch":    {models.InstallSystemLinux, autoinstall.TypeScript, archAnswer},
-	"windows": {models.InstallSystemWindows, autoinstall.TypeAutounattend, windowsAnswer},
+	"ubuntu":  {models.InstallSystemLinux, autoinstall.TypeAutoinstall},
+	"debian":  {models.InstallSystemLinux, autoinstall.TypePreseed},
+	"fedora":  {models.InstallSystemLinux, autoinstall.TypeKickstart},
+	"rocky":   {models.InstallSystemLinux, autoinstall.TypeKickstart},
+	"alma":    {models.InstallSystemLinux, autoinstall.TypeKickstart},
+	"centos":  {models.InstallSystemLinux, autoinstall.TypeKickstart},
+	"arch":    {models.InstallSystemLinux, autoinstall.TypeScript},
+	"windows": {models.InstallSystemWindows, autoinstall.TypeAutounattend},
 }
 
 func SystemOf(distro string) string {
@@ -84,7 +84,7 @@ func (m Machine) Document(name string) (string, error) {
 	}
 	m.expand()
 	if name == DocumentAnswer {
-		return g.answer(m)
+		return m.answer(g.answerType)
 	}
 	if g.system == models.InstallSystemWindows {
 		if name == DocumentLogon {
@@ -103,9 +103,27 @@ func (m Machine) Document(name string) (string, error) {
 	return "", ErrNoDocument
 }
 
+func (m Machine) answer(kind string) (string, error) {
+	switch kind {
+	case autoinstall.TypeAutoinstall:
+		return ubuntuAnswer(m)
+	case autoinstall.TypePreseed:
+		return debianAnswer(m)
+	case autoinstall.TypeKickstart:
+		return kickstartAnswer(m)
+	case autoinstall.TypeScript:
+		return archAnswer(m)
+	}
+	return windowsAnswer(m)
+}
+
 func (m *Machine) expand() {
 	setup := *m.Setup
-	setup.Commands, _ = autoinstall.Render(setup.Commands, m.Variables)
+	if m.Standalone {
+		setup.Commands = strings.ReplaceAll(setup.Commands, "{{HOSTNAME}}", m.Hostname)
+	} else {
+		setup.Commands, _ = autoinstall.Render(setup.Commands, m.Variables)
+	}
 	if m.Masked {
 		setup.Accounts = slices.Clone(setup.Accounts)
 		for i := range setup.Accounts {
@@ -162,6 +180,14 @@ func windowsHostname(host, mac string) string {
 		return host
 	}
 	return strings.Trim(host[:maxWindowsHostname-7], "-") + "-" + shortMAC(mac)
+}
+
+func InstallHostname(distro, name, mac string) string {
+	host := Hostname(name, mac)
+	if SystemOf(distro) == models.InstallSystemWindows {
+		return windowsHostname(host, mac)
+	}
+	return host
 }
 
 func shortMAC(mac string) string {

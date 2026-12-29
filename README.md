@@ -8,6 +8,25 @@
 
 **A production-ready, self-contained PXE and HTTP boot server** written in Go with embedded iPXE bootloaders, SQLite/PostgreSQL support, and a full-featured web admin interface. Deploy in seconds with a single binary or Docker container.
 
+## The Road to 1.0
+
+Most of what 1.0 needs is built. What it needs now is testing on more real machines: nearly all automated testing happens in virtual machines, and those can't show how a real network card, server board or storage box behaves.
+
+**[Sponsoring Bootimus](https://github.com/sponsors/garybowers) helps buy test hardware**, such as:
+
+- Servers and business PCs with remote management (IPMI, Redfish and Intel AMT)
+- A range of network cards, and machines with BIOS, UEFI and Secure Boot
+- Disks and network storage for disk imaging and iSCSI
+- ARM boards such as the Raspberry Pi
+
+**Tested so far on real hardware:**
+
+- Lenovo ThinkPad T14s Gen 4 (AMD)
+- Lenovo ThinkPad X1 Carbon Gen 9
+- Star Labs StarBook Mk VI
+
+Can't sponsor? Trying Bootimus on your own hardware and [telling us what worked or didn't](https://github.com/garybowers/bootimus/issues) helps just as much. See the [roadmap](#roadmap) for what's left.
+
 ## Website live
 ### [https://bootimus.com/](https://bootimus.com/)
 
@@ -25,6 +44,7 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Standalone PXE**: Built-in proxyDHCP responder lets Bootimus drive PXE on any LAN without touching the existing DHCP server
 - **50+ distro support**: Automatic kernel/initrd extraction with a generic fallback scanner for unknown ISOs, plus OpenBSD and NetBSD netboot through their own loaders (new, feedback welcome)
 - **Hands-off installs**: Tick machines, click Install, and get Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch or Windows with your accounts, SSH keys, disk and packages. No answer file to write, and it never installs twice by itself
+- **Answer file editor**: Fill in a form and get a complete kickstart, preseed, autoinstall, Arch script or autounattend.xml. Change anything else in the raw file, and your edits stay when you change the form. Or upload your own
 - **Unattended Windows install** (opt-in): PXE-boot Windows 10/11 end-to-end — Bootimus hosts the install media over SMB and auto-launches `setup.exe`. Requires `samba` on the host (bundled in the Docker image)
 - **Built-in diagnostic tools**: GParted, Clonezilla, Memtest86+, SystemRescue, ShredOS, Netboot.xyz - one-click download and enable from the admin UI
 - **Custom tools**: Add your own PXE-bootable tools with configurable boot methods (kernel, chain, memdisk)
@@ -324,6 +344,13 @@ services:
 - The image-properties panel gains a **Patch SMB** / **Re-patch SMB** button for applying (or re-applying) the boot.wim patch without re-extracting.
 
 ## Roadmap
+
+**Before 1.0**
+
+- Test disk imaging, remote consoles, remote power control, iSCSI and BSD booting on real hardware ([sponsoring helps](https://github.com/sponsors/garybowers))
+- Boot Ubuntu 26.04 with the NFS boot method
+
+**Later**
 
 - iPXE colour theming (blocked on iPXE firmware compatibility)
 

@@ -399,7 +399,7 @@ done
 
 ## Next Boot Action
 
-Set a one-time boot image for a client. On the next PXE boot, the selected image will be pre-selected as the default menu item with a timeout. The action auto-clears after use - subsequent boots return to normal.
+Set a one-time boot image for a client. On the next PXE boot, the client starts the selected image without waiting at the menu. The action auto-clears after use - subsequent boots return to normal.
 
 ### Via Web Interface
 
@@ -423,8 +423,8 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/clients
 
 ### Behaviour
 
-- The boot menu is displayed as normal but with the next boot image pre-selected as default
-- If the global menu timeout is disabled (set to 0), a 10-second timeout is applied as an override
+- The client starts the image straight away, without waiting at the menu
+- It also works while the network menu is locked with a password. The rest of the menu stays locked. Images with their own password and SAN targets still wait until someone unlocks the menu
 - If the client doesn't boot before the action is consumed, the next boot clears on the first PXE request
 - Empty groups are hidden from the menu when a client has assigned images
 

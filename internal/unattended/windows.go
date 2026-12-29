@@ -15,7 +15,7 @@ import (
 
 const maskedSecret = "********"
 
-var windowsTemplate = template.Must(template.New("autounattend").Funcs(template.FuncMap{"xml": escapeXML}).Parse(`<?xml version="1.0" encoding="utf-8"?>
+var windowsTemplate = template.Must(template.New("autounattend").Funcs(template.FuncMap{"xml": escapeXML, "cdata": escapeCDATA}).Parse(`<?xml version="1.0" encoding="utf-8"?>
 <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
   <settings pass="windowsPE">
     <component name="Microsoft-Windows-International-Core-WinPE" {{.Component}}>
@@ -140,6 +140,12 @@ var windowsTemplate = template.Must(template.New("autounattend").Funcs(template.
       </FirstLogonCommands>
     </component>
   </settings>
+{{- if .Script}}
+  <Extensions xmlns="https://bootimus.com/answer-file">
+    <Script><![CDATA[{{cdata .Script}}]]></Script>
+    <Commands><![CDATA[{{cdata .Commands}}]]></Commands>
+  </Extensions>
+{{- end}}
 </unattend>
 `))
 
@@ -152,6 +158,10 @@ func escapeXML(value string) string {
 	var out bytes.Buffer
 	xml.EscapeText(&out, []byte(value))
 	return out.String()
+}
+
+func escapeCDATA(value string) string {
+	return strings.ReplaceAll(value, "]]>", "]]]]><![CDATA[>")
 }
 
 func encodeWindowsPassword(password string) string {
@@ -224,6 +234,7 @@ func windowsAnswer(m Machine) (string, error) {
 		Component                                       string
 		MediaLanguage, Language, Keyboard, Timezone     string
 		Hostname, Owner, Disk, ProductKey, LogonCommand string
+		Script, Commands                                string
 		EditionIndex                                    int
 		OnlyDisk, UEFI                                  bool
 		Accounts                                        []windowsAccount
@@ -235,6 +246,12 @@ func windowsAnswer(m Machine) (string, error) {
 		Disk: disk, ProductKey: key, EditionIndex: edition.Index, OnlyDisk: choice == models.InstallDiskOnly, UEFI: m.UEFI,
 		LogonCommand: `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$f = Join-Path $env:TEMP 'bootimus.ps1'; for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing '` +
 			m.DocumentURL + DocumentLogon + `' -OutFile $f; break } catch { Start-Sleep 5 } }; & $f"`,
+	}
+	if m.Standalone {
+		view.Hostname, view.Commands = m.Hostname, m.Setup.Commands
+		view.Script = strings.ReplaceAll(m.logonScript(), "\r\n", "\n")
+		view.LogonCommand = `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$x = New-Object Xml.XmlDocument; $x.Load((Join-Path $env:SystemRoot 'Panther\unattend.xml')); ` +
+			`$f = Join-Path $env:TEMP 'bootimus.ps1'; [IO.File]::WriteAllText($f, $x.GetElementsByTagName('Script')[0].InnerText, (New-Object Text.UTF8Encoding $true)); & $f $x.GetElementsByTagName('Commands')[0].InnerText"`
 	}
 	for _, account := range m.Setup.Accounts {
 		password, err := m.secret(account.SealedPassword, encodeWindowsPassword)
@@ -259,13 +276,15 @@ func windowsAnswer(m Machine) (string, error) {
 }
 
 func (m Machine) logonScript() string {
-	commands := m.Setup.Commands
-	encoded := base64.StdEncoding.EncodeToString([]byte(commands))
-	return strings.ReplaceAll(fmt.Sprintf(`$callback = '%s'
+	header, source := "", "[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+base64.StdEncoding.EncodeToString([]byte(m.Setup.Commands))+"'))"
+	if m.Standalone {
+		header, source = "param([string]$finalCommands)\n", "$finalCommands.Trim()"
+	}
+	return strings.ReplaceAll(header+fmt.Sprintf(`$callback = '%s'
 $status = 'completed'
 $message = ''
 $log = Join-Path $env:SystemRoot 'Temp\bootimus-install.log'
-$commands = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%s'))
+$commands = %s
 if ($commands) {
 	$script = Join-Path $env:TEMP 'bootimus-commands.ps1'
 	[IO.File]::WriteAllText($script, "$([char]36)ErrorActionPreference = 'Stop'`+"`r`n"+`" + $commands, (New-Object Text.UTF8Encoding $true))
@@ -292,5 +311,5 @@ for ($i = 0; $i -lt 10; $i++) {
 }
 Remove-Item -Force $MyInvocation.MyCommand.Path
 shutdown.exe /l
-`, m.CallbackURL, encoded), "\n", "\r\n")
+`, m.CallbackURL, source), "\n", "\r\n")
 }

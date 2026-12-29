@@ -3635,11 +3635,7 @@ func (h *Handler) GetAutoInstallFile(w http.ResponseWriter, r *http.Request) {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
 		return
 	}
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: map[string]string{
-		"distro":   distro,
-		"filename": filename,
-		"content":  content,
-	}})
+	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: h.answerFileView(distro, filename, content)})
 }
 
 func (h *Handler) SaveAutoInstallFile(w http.ResponseWriter, r *http.Request) {
@@ -3656,10 +3652,19 @@ func (h *Handler) SaveAutoInstallFile(w http.ResponseWriter, r *http.Request) {
 		Filename string `json:"filename"`
 		Content  string `json:"content"`
 		Force    bool   `json:"force"`
+		State    string `json:"state"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid body"})
 		return
+	}
+	var settings autoinstall.Settings
+	if req.State != "" {
+		var err error
+		if settings, err = h.answerFileSettings(req.Distro, req.Filename, req.State); err != nil {
+			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
+			return
+		}
 	}
 	if h.profileManager != nil {
 		if _, err := h.storage.GetDistroProfile(req.Distro); err != nil {
@@ -3677,6 +3682,12 @@ func (h *Handler) SaveAutoInstallFile(w http.ResponseWriter, r *http.Request) {
 	if err := h.autoInstallLib.Write(req.Distro, req.Filename, req.Content); err != nil {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
 		return
+	}
+	if settings.State != "" {
+		if err := h.autoInstallLib.WriteSettings(req.Distro, req.Filename, settings); err != nil {
+			h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: "The file was saved, but its settings were not: " + err.Error()})
+			return
+		}
 	}
 	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Saved"})
 }
@@ -3722,6 +3733,10 @@ func (h *Handler) UploadAutoInstallFile(w http.ResponseWriter, r *http.Request) 
 	}
 	if err := h.autoInstallLib.Write(distro, filename, string(buf)); err != nil {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
+		return
+	}
+	if err := h.autoInstallLib.DeleteSettings(distro, filename); err != nil {
+		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
 		return
 	}
 	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Uploaded", Data: map[string]string{
@@ -3825,6 +3840,7 @@ func (h *Handler) RenderAutoInstallFile(w http.ResponseWriter, r *http.Request) 
 		ctx.Image = image
 	}
 	vars := ctx.Variables()
+	unattended.AddHostname(vars, ctx.Image, ctx.Client, ctx.MAC)
 	vars["INSTALL_TOKEN"] = "preview"
 	vars["CALLBACK_URL"] = ctx.ServerURL() + "/install/callback?token=preview"
 	rendered, unresolved := autoinstall.Render(content, vars)

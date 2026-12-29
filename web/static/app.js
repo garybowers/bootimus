@@ -287,6 +287,7 @@ function closeModal(modalId) {
     const modal = document.getElementById(modalId);
     modal.classList.remove('active');
     dialogClosed(modal);
+    if (modalId === 'autoinstall-editor-modal') answerFileClosed();
     if (modalId === 'console-modal') disconnectClientConsole();
 }
 
@@ -7654,7 +7655,8 @@ function renderAutoInstallFilesTable() {
             const filenameAttr = escapeHtml(f.filename);
             body += `<tr class="row-clickable" onclick="showAutoInstallFileEditor({distro:${jsArg(f.distro)},filename:${jsArg(f.filename)}})">`;
             body += `<td><button type="button" class="row-open"><code>${filenameAttr}</code></button></td>`;
-            body += `<td><span class="badge badge-info">${escapeHtml(f.type)}</span></td>`;
+            const secrets = f.secrets ? ` <span class="badge badge-warning">${escapeHtml(t(`answer.badge_${f.secrets}`))}</span>` : '';
+            body += `<td><span class="badge badge-info">${escapeHtml(f.type)}</span>${secrets}</td>`;
             body += `<td>${formatBytes(f.size)}</td>`;
             body += `<td onclick="event.stopPropagation()"><button class="btn btn-sm" onclick="downloadAutoInstallFile(${jsArg(f.distro)},${jsArg(f.filename)})" title="Download"><span aria-hidden="true">⬇</span> Download</button></td>`;
             body += `</tr>`;
@@ -7859,7 +7861,8 @@ async function populateImageAutoInstallFileDropdown(img) {
     }
 }
 
-async function showAutoInstallFileEditor(file) {
+async function showAutoInstallFileEditor(file, source = {}) {
+    let loaded = null;
     const distroSel = document.getElementById('autoinstall-editor-distro');
     distroSel.innerHTML = '<option value="">Select a distro…</option>';
     try {
@@ -7894,7 +7897,8 @@ async function showAutoInstallFileEditor(file) {
             const res = await authFetch(`${API_BASE}/autoinstall-files/get?distro=${encodeURIComponent(file.distro)}&filename=${encodeURIComponent(file.filename)}`);
             const data = await res.json();
             if (!data.success) throw new Error(data.error || 'Load failed');
-            contentArea.value = data.data.content || '';
+            loaded = data.data;
+            contentArea.value = loaded.content || '';
         } catch (err) {
             contentArea.value = '';
             showNotification('Failed to load file: ' + err.message, 'error');
@@ -7911,6 +7915,12 @@ async function showAutoInstallFileEditor(file) {
         previewBtn.style.display = 'none';
     }
 
+    try {
+        await openAnswerFile({ file, data: loaded, ...source });
+    } catch (err) {
+        showNotification(err.message, 'error');
+        return;
+    }
     openModal('autoinstall-editor-modal');
 }
 
@@ -7927,6 +7937,7 @@ function showAutoInstallEditorError(message) {
 }
 
 async function saveAutoInstallFile(force = false) {
+    if (!await applyAnswerSettings()) return;
     const distro = document.getElementById('autoinstall-editor-distro').value.trim();
     const filename = document.getElementById('autoinstall-editor-filename').value.trim();
     const content = document.getElementById('autoinstall-editor-content').value;
@@ -7939,17 +7950,20 @@ async function saveAutoInstallFile(force = false) {
         const res = await authFetch(`${API_BASE}/autoinstall-files/save`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ distro, filename, content, force: !!force }),
+            body: JSON.stringify({ distro, filename, content, force: !!force, state: answerFile.state }),
         });
         const data = await res.json();
         if (!data.success && data.data && data.data.validation_failed) {
+            showAnswerView('raw');
             showAutoInstallEditorError(data.error);
             return;
         }
         if (!data.success) throw new Error(data.error || 'Save failed');
         hideAutoInstallEditorError();
         showNotification('Saved', 'success');
+        const { onSave } = answerFile;
         closeModal('autoinstall-editor-modal');
+        if (onSave) await onSave(`${distro}/${filename}`);
         loadAutoInstallFiles();
     } catch (err) {
         showNotification('Save failed: ' + err.message, 'error');

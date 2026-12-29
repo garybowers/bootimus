@@ -6,6 +6,7 @@
 
 - [概述](#概述)
 - [无需编写文件即可安装](#无需编写文件即可安装)
+- [编辑完整文件](#编辑完整文件)
 - [支持的格式](#支持的格式)
 - [文件库](#文件库)
 - [挂载文件](#挂载文件)
@@ -56,6 +57,25 @@ bootimus install cancel 12
 **密码。** 对于 Linux,Bootimus 只保存哈希。Windows 需要密码本身,因此会用 `data/secrets.key` 中的密钥加密保存。两者都不会再次显示。备份不包含该密钥:在新服务器上恢复后,请重新输入 Windows 密码和产品密钥,或自行复制该文件。机器通过未加密的 HTTP 获取设置,且仅在安装未结束时可以获取:请使用可信的启动网络,并优先使用 SSH 密钥。只有 SSH 密钥而没有密码的管理员可以免密码使用 `sudo`。
 
 **开始之前。** 先提取镜像的启动文件。Debian 还需要 **netboot 文件**,Windows 需要 [SMB 和 Patch SMB](#windows-注意事项)。如果 Windows 镜像包含多个版本,请在配置中指定一个。Arch Linux 不能以这种方式安装到 LVM。Ubuntu 会把整个 ISO 载入内存,因此机器的内存必须大于 ISO 的大小(参见[镜像](images.md))。请在主服务器上下达安装;[副本](multi-site.md)不会执行安装。
+
+## 编辑完整文件
+
+**Auto-Install** → **New File** 有两个标签页。**设置** 与部署配置中的表单相同。**原始文件** 是完整的文件,你可以随意修改。
+
+1. 在 **设置** 中选择此文件对应的镜像并填写表单。对于 Windows,还要选择 UEFI 或 BIOS。
+2. 打开 **原始文件** 查看结果,并添加表单未涵盖的内容。
+3. 保存。将文件挂载到镜像、组、客户端或配置,参见[挂载文件](#挂载文件)。
+
+以后更改设置时,你的修改会保留。如果你和设置更改了相同的行,Bootimus 会同时显示两者并询问保留哪一个。你上传或自己编写的文件只能在 **原始文件** 中打开。在部署配置中,**编辑完整文件** 会把其设置转换为文件,并改用该文件。
+
+```bash
+bootimus install file web-servers --save web.cfg
+bootimus install file desktops --image win11.iso --firmware bios --output autounattend.xml
+```
+
+**密码。** 文件包含安装程序所需的内容:Linux 为密码哈希,Windows 为可读取的密码和产品密钥。Bootimus 会在列表中标记这些文件。只要文件处于挂载状态,机器无需登录即可获取,因此网络中的任何人都能读取。配置中的安装设置只在安装进行期间提供;如果不需要编辑文件,请优先使用它们。
+
+**在另一台服务器上。** 保存的设置由 `data/secrets.key` 保护。没有该密钥时文件仍可使用,但只能在 **原始文件** 中编辑。
 
 ## 支持的格式
 
@@ -175,6 +195,7 @@ Served auto-install script for ubuntu-24.04-live-server-amd64.iso \
 | `{{MAC}}` | 客户端 MAC 地址(小写,冒号分隔);对 Proxmox VE 而言,是安装程序请求中第一个匹配到已知客户端的接口 MAC,若无匹配则为列出的第一个接口 |
 | `{{CLIENT_NAME}}` | Clients 表中的友好名称 |
 | `{{HOSTNAME}}` | 同 `{{CLIENT_NAME}}`(在配置中更清晰的别名) |
+| `{{INSTALL_HOSTNAME}}` | 转换为有效主机名的客户端名称;没有名称时为 `host-` 加 MAC 地址末尾 |
 | `{{CLIENT_GROUP}}` | 客户端所属组的名称,没有组时为空 |
 | `{{IP}}` | 发起请求的客户端 IP |
 | `{{SERVER_ADDR}}` | Bootimus 服务器地址 |

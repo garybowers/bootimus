@@ -67,7 +67,7 @@ export default {
       '06': { title: 'JWT + LDAP + OIDC + 2FA', body: 'Token auth with bcrypt, TOTP two-factor and lockout on repeated failures. Optional LDAP/AD or OpenID Connect sign-in with group-based admin. Scoped API tokens for scripts.' },
       '07': { title: 'REST API + OpenAPI', body: 'Everything the UI does is an API call, described in a generated OpenAPI document. Script boot assignments, scans, WOL triggers. Live log stream over SSE. Every admin change lands in an audit log.' },
       '08': { title: 'Runs anywhere', body: 'Multi-arch Docker (amd64/arm64) or a static binary.' },
-      '09': { title: 'Unattended installs', body: 'Tick machines, pick a profile with your users, SSH keys and packages, click Install. Works for Ubuntu, Debian, Fedora, Rocky, Arch and Windows. Prefer your own autounattend.xml, kickstart, preseed or cloud-init? Use that instead.' },
+      '09': { title: 'Unattended installs', body: 'Tick machines, pick a profile with your users, SSH keys and packages, click Install. Works for Ubuntu, Debian, Fedora, Rocky, Arch and Windows. Edit the complete answer file by hand, or upload your own.' },
       '10': { title: 'Disk imaging', body: 'Capture a client\'s disk with the bundled Clonezilla and deploy it to one machine or a whole group on their next PXE boot. Jobs report back when they finish.' },
       '11': { title: 'Lights-out control', body: 'Power on, off and restart over Redfish or Intel AMT, open an AMT Serial-over-LAN or IPMI console in the browser, and watch every PXE request on the Debug page.' },
       '12': { title: 'Multi-site', body: 'Run a primary where you manage everything and read-only replicas at branch sites that mirror it and boot local clients from local copies.' },

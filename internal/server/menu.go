@@ -134,8 +134,11 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 		} else {
 			autoInstallChoices[images[i].ID] = s.autoInstallChoices(&images[i], client)
 		}
-		if t := s.resolveAutoInstallType(&images[i], client); t != "" {
+		if script, t, _, err := s.resolveAutoInstallScript(&images[i], client); err == nil && t != "" {
 			autoInstallTypes[images[i].ID] = t
+			if t == autoinstall.TypeKickstart && dropsBootParam[images[i].ID] == nil {
+				dropsBootParam[images[i].ID] = s.installOrders().FileDropsBootParam(&images[i], script)
+			}
 		}
 	}
 
@@ -187,6 +190,15 @@ func (mb *MenuBuilder) Build() string {
 		fmt.Fprintf(&sb, "goto iso%d\n", mb.bootAccess.imageID)
 		sb.WriteString(mb.buildImageBootSections())
 		sb.WriteString(":uki_needs_uefi\necho This image needs UEFI.\n:failed\necho Boot failed. Return to the menu and try again.\nsleep 2\n:start\nexit\n")
+		return sb.String()
+	}
+	if mb.bootAccess.diskJob {
+		if mb.diskBoot != nil {
+			sb.WriteString("goto diskimaging\n")
+			sb.WriteString(mb.buildDiskImagingSection())
+			sb.WriteString(":failed\necho Boot failed. Returning to the locked menu.\nsleep 2\n")
+		}
+		sb.WriteString("exit\n")
 		return sb.String()
 	}
 	if mb.bootAccess.session != "" {

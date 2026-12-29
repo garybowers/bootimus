@@ -85,15 +85,19 @@ set -- $found
 }
 
 func (m Machine) finishScript() string {
+	obtain := fmt.Sprintf(`if command -v curl >/dev/null 2>&1; then
+	curl -fsS --retry 5 %[1]s -o "$script"
+else
+	wget -q -O "$script" %[1]s
+fi`, shellQuote(m.DocumentURL+DocumentFinal))
+	if m.Standalone {
+		obtain = "cp /tmp/bootimus-" + DocumentFinal + ` "$script"`
+	}
 	return "#!/bin/sh\n" + m.reporter() + fmt.Sprintf(`target=$1
 shift
 script="$target/root/bootimus-final.sh"
 rm -f "$target/root/bootimus-result"
-if command -v curl >/dev/null 2>&1; then
-	curl -fsS --retry 5 %[1]s -o "$script"
-else
-	wget -q -O "$script" %[1]s
-fi || { report failed "The system was installed, but its accounts could not be set up"; exit 0; }
+%s || { report failed "The system was installed, but its accounts could not be set up"; exit 0; }
 chmod 700 "$script"
 "$@" /bin/sh /root/bootimus-final.sh
 code=$?
@@ -105,7 +109,7 @@ else
 	report failed "${result:-The system was installed, but setting it up afterwards failed}"
 fi
 exit 0
-`, shellQuote(m.DocumentURL+DocumentFinal))
+`, obtain)
 }
 
 func (m Machine) finalScript() string {

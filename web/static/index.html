@@ -890,6 +890,34 @@
                             <input type="text" id="autoinstall-editor-filename" class="form-control" placeholder="e.g. kiosk.xml, server.cfg">
                         </div>
                     </div>
+                    <div class="subtabs" id="answer-tabs" data-i18n-aria-label="answer.views" aria-label="Settings or complete file">
+                        <button type="button" class="subtab active" role="tab" id="answer-settings-tab" data-panel="answer-settings" aria-controls="answer-settings" aria-selected="true" data-i18n="answer.settings">Settings</button>
+                        <button type="button" class="subtab" role="tab" id="answer-raw-tab" data-panel="answer-raw" aria-controls="answer-raw" aria-selected="false" tabindex="-1" data-i18n="answer.raw">Raw</button>
+                    </div>
+                    <div id="answer-settings" role="tabpanel" aria-labelledby="answer-settings-tab">
+                        <p id="answer-no-settings" class="alert alert-info" hidden></p>
+                        <p id="answer-edited" class="alert alert-info" data-i18n="answer.edited" hidden></p>
+                        <div class="form-group" id="answer-image-group">
+                            <label for="answer-image" data-i18n="answer.image"></label>
+                            <select id="answer-image" aria-describedby="answer-image-help"></select>
+                            <small id="answer-image-help" class="setup-help" data-i18n="answer.image_help"></small>
+                        </div>
+                        <div class="form-group" id="answer-firmware-group" hidden>
+                            <label for="answer-firmware" data-i18n="answer.firmware"></label>
+                            <select id="answer-firmware"><option value="uefi">UEFI</option><option value="bios">BIOS</option></select>
+                        </div>
+                        <div id="answer-settings-form"></div>
+                    </div>
+                    <div id="answer-raw" role="tabpanel" aria-labelledby="answer-raw-tab" hidden>
+                        <p id="answer-secrets" class="guide-warning" role="status" hidden></p>
+                        <div id="answer-conflicts" class="alert alert-error answer-conflicts" role="group" aria-labelledby="answer-conflicts-title" tabindex="-1" hidden>
+                            <strong id="answer-conflicts-title" data-i18n="answer.conflict"></strong>
+                            <div id="answer-conflict-list"></div>
+                            <div class="setup-buttons">
+                                <button type="button" class="btn btn-sm" id="answer-keep-edits" data-i18n="answer.keep_edits"></button>
+                                <button type="button" class="btn btn-sm" id="answer-use-settings" data-i18n="answer.use_settings"></button>
+                            </div>
+                        </div>
                     <div class="form-group">
                         <label for="autoinstall-editor-content">Content</label>
                         <textarea aria-describedby="autoinstall-editor-content-help" id="autoinstall-editor-content" rows="22" style="font-family: monospace; width: 100%; padding: 8px; border: 1px solid var(--border-control); border-radius: 4px; background: var(--bg-secondary); color: var(--text-primary);" oninput="hideAutoInstallEditorError()"></textarea>
@@ -902,6 +930,7 @@
                             <code>{{MAC}}</code>
                             <code>{{CLIENT_NAME}}</code>
                             <code>{{HOSTNAME}}</code>
+                            <code>{{INSTALL_HOSTNAME}}</code>
                             <code>{{CLIENT_GROUP}}</code>
                             <code>{{IP}}</code>
                             <code>{{SERVER_ADDR}}</code>
@@ -915,6 +944,7 @@
                             <code>{{VAR.name}}</code>
                             <span data-i18n="autoinstall.placeholders_var_hint">— a client or group variable called name.</span>
                         </small>
+                    </div>
                     </div>
                 </div>
                 <div style="margin: 0 20px 20px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center;">
@@ -2099,7 +2129,7 @@
                 </div>
                 <fieldset id="dp-setup" class="setup-fields" aria-labelledby="dp-method-form-title" hidden disabled>
                     <h3 id="dp-method-form-title" data-i18n="profiles.settings_badge"></h3>
-                    <p class="setup-help" data-i18n="setup.image_any"></p>
+                    <p id="dp-setup-image-any" class="setup-help" data-i18n="setup.image_any"></p>
                     <p id="dp-setup-future" class="alert alert-info" data-i18n="setup.future_only" hidden></p>
                     <div class="form-group">
                         <label for="dp-setup-system" data-i18n="setup.system"></label>
@@ -2162,7 +2192,10 @@
                         <textarea id="dp-setup-commands" rows="4" spellcheck="false" aria-describedby="dp-setup-commands-help"></textarea>
                         <small id="dp-setup-commands-help" class="setup-help" data-i18n="setup.commands_help"></small>
                     </div>
-                    <button type="button" class="btn btn-sm" id="dp-setup-preview-button" data-i18n="setup.preview"></button>
+                    <div id="dp-setup-profile-tools" class="setup-buttons">
+                        <button type="button" class="btn btn-sm" id="dp-setup-preview-button" data-i18n="setup.preview"></button>
+                        <button type="button" class="btn btn-sm" id="dp-setup-edit-file" data-i18n="answer.edit_as_file"></button>
+                    </div>
                     <pre id="dp-setup-preview" class="setup-preview" tabindex="0" role="region" data-i18n-aria-label="setup.preview" aria-label="Preview the answer file" aria-live="polite" hidden></pre>
                 </fieldset>
                 <div class="form-group">
@@ -3644,6 +3677,7 @@
     <script src="drivers.js"></script>
     <script src="mirrors.js"></script>
     <script src="installs.js"></script>
+    <script src="answer-files.js"></script>
     <script src="boot-menu-emulator.js"></script>
     <script src="boot-menu-layout.js"></script>
     <script src="boot-menu.js"></script>

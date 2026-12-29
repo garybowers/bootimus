@@ -348,7 +348,7 @@ done
 
 ## Next Boot Action
 
-Définit une image de boot one-time pour un client. Au prochain boot PXE, l'image sélectionnée sera pré-sélectionnée comme entrée par défaut du menu avec un timeout. L'action s'efface automatiquement après usage — les boots suivants reviennent à la normale.
+Définit une image de boot one-time pour un client. Au prochain boot PXE, le client démarre cette image sans attendre dans le menu. L'action s'efface automatiquement après usage — les boots suivants reviennent à la normale.
 
 ### Via l'interface web
 
@@ -372,8 +372,8 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/clients
 
 ### Comportement
 
-- Le menu de boot s'affiche normalement mais avec l'image next boot pré-sélectionnée par défaut
-- Si le timeout global du menu est désactivé (à 0), un timeout de 10 secondes est appliqué en override
+- Le client démarre l'image directement, sans attendre dans le menu
+- Ça marche aussi quand le menu réseau est verrouillé par un mot de passe. Le reste du menu reste verrouillé. Les images qui ont leur propre mot de passe et les cibles SAN attendent toujours que quelqu'un déverrouille le menu
 - Si le client ne boote pas avant que l'action soit consommée, le next boot s'efface à la première requête PXE
 - Les groupes vides sont masqués du menu quand un client a des images assignées
 
