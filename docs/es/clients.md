@@ -348,7 +348,7 @@ done
 
 ## Next Boot Action
 
-Establece una imagen de arranque de un solo uso para un cliente. En el próximo arranque PXE, la imagen seleccionada estará pre-seleccionada como entrada por defecto del menú con un timeout. La acción se auto-limpia tras usarse — los arranques siguientes vuelven a la normalidad.
+Establece una imagen de arranque de un solo uso para un cliente. En el próximo arranque PXE, el cliente arranca esa imagen sin esperar en el menú. La acción se auto-limpia tras usarse — los arranques siguientes vuelven a la normalidad.
 
 ### Vía interfaz web
 
@@ -372,8 +372,8 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/clients
 
 ### Comportamiento
 
-- El menú de arranque se muestra normalmente pero con la imagen del next boot pre-seleccionada como default
-- Si el timeout global del menú está deshabilitado (puesto a 0), se aplica un timeout de 10 segundos como override
+- El cliente arranca la imagen directamente, sin esperar en el menú
+- También funciona cuando el menú de red está bloqueado con contraseña. El resto del menú sigue bloqueado. Las imágenes con contraseña propia y los destinos SAN siguen esperando a que alguien desbloquee el menú
 - Si el cliente no arranca antes de que se consuma la acción, el next boot se limpia en la primera petición PXE
 - Los grupos vacíos se ocultan del menú cuando un cliente tiene imágenes asignadas
 

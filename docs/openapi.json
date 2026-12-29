@@ -7916,7 +7916,7 @@
         "tags": [
           "Boot"
         ],
-        "summary": "Select an enabled, client-visible image explicitly allowed on the locked menu. Rechecks the exception and returns an image-password form when needed; never unlocks the full menu.",
+        "summary": "Select an enabled, client-visible image explicitly allowed on the locked menu, or start the next-boot image or disk imaging job already set for the client. Rechecks permissions and returns an image-password form when needed; never unlocks the full menu.",
         "operationId": "getBootMenuImage",
         "parameters": [
           {
@@ -7930,8 +7930,15 @@
           {
             "name": "image",
             "in": "query",
-            "description": "Image ID",
-            "required": true,
+            "description": "Image ID. Required unless next is set",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "next",
+            "in": "query",
+            "description": "Set to 1 to start what is already set for this client",
             "schema": {
               "type": "string"
             }

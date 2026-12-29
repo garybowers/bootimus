@@ -29,6 +29,7 @@ type bootMenuAccess struct {
 	global  bool
 	session string
 	imageID uint
+	diskJob bool
 	draft   *menuDraft
 	redact  bool
 }
@@ -209,7 +210,7 @@ func (server *Server) bootPasswordMenu(mac string, theme *models.MenuTheme) stri
 	return fmt.Sprintf(`#!ipxe
 clear bootimus_password
 clear bootimus_session
-:start
+%s:start
 menu Bootimus - Password required
 item unlock Enter network-boot menu
 item local Boot from Local Disk
@@ -236,7 +237,7 @@ sleep 1
 clear bootimus_password
 params --name bootimus --delete ||
 goto start
-%s%s`, items, lockedMenuChoice(theme), mac, endpoint, bootPasswordLocal, sections)
+%s%s`, server.lockedNextBoot(mac), items, lockedMenuChoice(theme), mac, endpoint, bootPasswordLocal, sections)
 }
 
 func (builder *MenuBuilder) buildImagePasswordGate(imageID uint) string {

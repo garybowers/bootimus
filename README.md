@@ -349,8 +349,7 @@ services:
 
 - Test disk imaging, remote consoles, remote power control, iSCSI and BSD booting on real hardware ([sponsoring helps](https://github.com/sponsors/garybowers))
 - Test upgrades from older releases, on SQLite and PostgreSQL
-- Boot Ubuntu 26.04 over NFS
-- Follow next boot when the network menu is locked ([#281](https://github.com/garybowers/bootimus/issues/281))
+- Boot Ubuntu 26.04 with the NFS boot method
 
 **Later**
 

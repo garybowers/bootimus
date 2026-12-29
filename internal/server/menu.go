@@ -192,6 +192,15 @@ func (mb *MenuBuilder) Build() string {
 		sb.WriteString(":uki_needs_uefi\necho This image needs UEFI.\n:failed\necho Boot failed. Return to the menu and try again.\nsleep 2\n:start\nexit\n")
 		return sb.String()
 	}
+	if mb.bootAccess.diskJob {
+		if mb.diskBoot != nil {
+			sb.WriteString("goto diskimaging\n")
+			sb.WriteString(mb.buildDiskImagingSection())
+			sb.WriteString(":failed\necho Boot failed. Returning to the locked menu.\nsleep 2\n")
+		}
+		sb.WriteString("exit\n")
+		return sb.String()
+	}
 	if mb.bootAccess.session != "" {
 		fmt.Fprintf(&sb, "set bootimus_session %s\n", mb.bootAccess.session)
 	}

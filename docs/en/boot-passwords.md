@@ -32,7 +32,7 @@ Passwords are stored as bcrypt hashes and are never returned by ordinary read AP
 
 Image-authentication requests use a five-minute menu token, scoped to the client MAC and source address. Changing the global password or restarting the server invalidates it. MAC addresses are not device identities. Use **Lock network-boot menu** to leave the menu or authenticate again after expiry; expiry does not hide an already displayed menu.
 
-The checks apply to ISO images and the global network-boot menu. There are no separate passwords for tools, SAN targets, disk-imaging jobs or Kubernetes node images; the global password covers entry to those boot paths.
+The checks apply to ISO images and the global network-boot menu. There are no separate passwords for tools, SAN targets, disk-imaging jobs or Kubernetes node images; the global password covers entry to those boot paths, except for a disk-imaging job you have already set for a client.
 
 ## Test a password without a client
 
@@ -42,15 +42,26 @@ The emulator on the **Boot Menu** page runs a client's real menu, including its 
 
 In **Boot Menu**, enable **Default to local disk on the locked menu** to select local boot before authentication. Set **Locked menu timeout** to 1–86400 seconds for automatic local boot, or 0 to wait indefinitely. Any key stops the countdown; returning to the locked menu starts a new countdown. Both settings are independent of the unlocked menu's default and timeout. Existing installations keep the previous behaviour until enabled.
 
-Pending next-boot actions and deployment profiles do not bypass the password or get consumed by local boot. On BIOS, local boot attempts disk `0x80`; on UEFI, it returns to the firmware boot order. Check that the firmware has a local disk entry after PXE to avoid a network-boot loop.
+A [next-boot image or disk imaging job](#next-boot-on-the-locked-menu) that you have set for a client starts before this countdown. Deployment profiles do not bypass the password or get consumed by local boot. On BIOS, local boot attempts disk `0x80`; on UEFI, it returns to the firmware boot order. Check that the firmware has a local disk entry after PXE to avoid a network-boot loop.
 
 `PUT /api/theme` also accepts `locked_menu_local_boot` and `locked_menu_timeout`. Omitted fields preserve their current values. Replicas sync both settings.
+
+## Next boot on the locked menu
+
+When you set a next-boot image or a disk imaging job for a client, it starts even while the menu is locked, so you can work on a machine remotely without someone typing the password. Only that one action runs. The rest of the menu stays locked, and a next-boot image is used up as usual.
+
+These still wait until someone unlocks the menu:
+
+- Images with their own password, because an unattended machine would stop at the prompt
+- SAN targets, because their boot script can contain storage passwords
+
+Bootimus recognises the client by its MAC address, which another machine on the network could copy. If that matters, set an image password.
 
 ## Images on the locked menu
 
 In **Images → Properties**, enable **Show on locked boot menu** for a kiosk or other image that should be selectable before the global password. The option is off by default and bypasses only the global menu password. An image's own password still applies; leave it unset for password-free boot. The image must also be enabled and visible to that client through its existing public, assignment, group or profile rules.
 
-Exceptions appear beside local boot on the locked menu. They never unlock the shell, tools or other images, and do not automatically run pending next-boot or profile actions. Each selection rechecks the current permissions. Cancelling an image-password prompt returns to the locked menu; only a successful selection consumes a matching next-boot action.
+Exceptions appear beside local boot on the locked menu. They never unlock the shell, tools or other images, and do not automatically run profile actions. Each selection rechecks the current permissions. Cancelling an image-password prompt returns to the locked menu; only a successful selection consumes a matching next-boot action.
 
 Replicas copy the exception flag and revoke an observed removal even if password-verifier sync fails. Upgrade replicas before using exceptions. This remains menu protection on a trusted provisioning network, not direct-download access control.
 
