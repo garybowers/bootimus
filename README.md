@@ -25,6 +25,7 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Standalone PXE**: Built-in proxyDHCP responder lets Bootimus drive PXE on any LAN without touching the existing DHCP server
 - **50+ distro support**: Automatic kernel/initrd extraction with a generic fallback scanner for unknown ISOs, plus OpenBSD and NetBSD netboot through their own loaders (new, feedback welcome)
 - **Hands-off installs**: Tick machines, click Install, and get Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch or Windows with your accounts, SSH keys, disk and packages. No answer file to write, and it never installs twice by itself
+- **Answer file editor**: Fill in a form and get a complete kickstart, preseed, autoinstall, Arch script or autounattend.xml. Change anything else in the raw file, and your edits stay when you change the form. Or upload your own
 - **Unattended Windows install** (opt-in): PXE-boot Windows 10/11 end-to-end — Bootimus hosts the install media over SMB and auto-launches `setup.exe`. Requires `samba` on the host (bundled in the Docker image)
 - **Built-in diagnostic tools**: GParted, Clonezilla, Memtest86+, SystemRescue, ShredOS, Netboot.xyz - one-click download and enable from the admin UI
 - **Custom tools**: Add your own PXE-bootable tools with configurable boot methods (kernel, chain, memdisk)
