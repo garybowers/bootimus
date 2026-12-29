@@ -22,7 +22,10 @@ const (
 	hostnameVariable = "INSTALL_HOSTNAME"
 )
 
-var ErrNoSettings = errors.New("this file has no saved settings, so it can only be edited as a file")
+var (
+	ErrNoSettings     = errors.New("this file has no saved settings, so it can only be edited as a file")
+	ErrLockedSettings = errors.New("the settings of this file cannot be read on this server, so it can only be edited as a file")
+)
 
 var answerExtensions = map[string]string{
 	autoinstall.TypeAutoinstall: ".yaml", autoinstall.TypePreseed: ".cfg", autoinstall.TypeKickstart: ".ks",
@@ -73,11 +76,11 @@ func OpenAnswerFile(state string, vault *Vault) (*AnswerFile, error) {
 	}
 	data, err := vault.Open(state)
 	if err != nil {
-		return nil, err
+		return nil, ErrLockedSettings
 	}
 	var file AnswerFile
 	if err := json.Unmarshal([]byte(data), &file); err != nil || file.Setup == nil {
-		return nil, ErrUnreadableSecret
+		return nil, ErrLockedSettings
 	}
 	return &file, nil
 }

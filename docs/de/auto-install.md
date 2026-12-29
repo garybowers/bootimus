@@ -6,6 +6,7 @@ Unbeaufsichtigte Installationen für Windows, Ubuntu, Debian, die Red-Hat-Famili
 
 - [Überblick](#überblick)
 - [Installieren ohne eigene Datei](#installieren-ohne-eigene-datei)
+- [Die ganze Datei bearbeiten](#die-ganze-datei-bearbeiten)
 - [Unterstützte Formate](#unterstützte-formate)
 - [Die Dateibibliothek](#die-dateibibliothek)
 - [Dateien anhängen](#dateien-anhängen)
@@ -56,6 +57,25 @@ bootimus install cancel 12
 **Passwörter.** Für Linux speichert Bootimus nur einen Hash. Windows braucht das Passwort selbst; es wird mit einem Schlüssel in `data/secrets.key` verschlüsselt gespeichert. Beides wird nie wieder angezeigt. Backups enthalten diesen Schlüssel nicht: Gib nach dem Wiederherstellen auf einem neuen Server Windows-Passwörter und Produktschlüssel neu ein oder kopiere die Datei selbst. Rechner holen ihre Einstellungen über unverschlüsseltes HTTP, und nur solange ihre Installation offen ist: Nutze ein Boot-Netzwerk, dem du vertraust, und möglichst SSH-Schlüssel. Ein Administrator mit SSH-Schlüssel und ohne Passwort kann `sudo` ohne Passwort verwenden.
 
 **Vorbereitung.** Extrahiere die Boot-Dateien des Images. Debian braucht außerdem seine **Netboot-Dateien**, Windows braucht [SMB und Patch SMB](#windows-hinweise). Enthält ein Windows-Image mehrere Editionen, nenne eine im Profil. Arch Linux lässt sich so nicht auf LVM installieren. Ubuntu lädt seine ganze ISO in den Arbeitsspeicher; der Rechner braucht also mehr Speicher, als die ISO groß ist (siehe [Images](images.md)). Starte Installationen auf dem Hauptserver; eine [Replik](multi-site.md) führt sie nicht aus.
+
+## Die ganze Datei bearbeiten
+
+**Auto-Install** → **New File** hat zwei Tabs. **Einstellungen** ist dasselbe Formular wie im Bereitstellungsprofil. **Rohdatei** ist die ganze Datei, die du beliebig ändern kannst.
+
+1. Wähle unter **Einstellungen** das Image für die Datei und fülle das Formular aus. Bei Windows wählst du auch UEFI oder BIOS.
+2. Öffne **Rohdatei**, sieh dir das Ergebnis an und ergänze, was das Formular nicht abdeckt.
+3. Speichere. Hänge die Datei an ein Image, eine Gruppe, einen Client oder ein Profil, siehe [Dateien anhängen](#dateien-anhängen).
+
+Deine Änderungen bleiben, wenn du später die Einstellungen änderst. Habt ihr dieselben Zeilen geändert, zeigt Bootimus beides und fragt, was bleiben soll. Hochgeladene oder selbst geschriebene Dateien öffnen sich nur als **Rohdatei**. Im Bereitstellungsprofil macht **Ganze Datei bearbeiten** aus den Einstellungen eine Datei und nutzt dann diese.
+
+```bash
+bootimus install file web-servers --save web.cfg
+bootimus install file desktops --image win11.iso --firmware bios --output autounattend.xml
+```
+
+**Passwörter.** Die Datei enthält, was der Installer braucht: Passwort-Hashes für Linux, lesbare Passwörter und Produktschlüssel für Windows. Bootimus markiert solche Dateien in der Liste. Rechner rufen sie ohne Anmeldung ab, solange sie angehängt sind, also kann sie jeder im Netzwerk lesen. Einstellungen in einem Profil werden nur ausgegeben, solange eine Installation offen ist; nimm sie, wenn du die Datei nicht bearbeiten musst.
+
+**Auf einem anderen Server.** Die gespeicherten Einstellungen sind mit `data/secrets.key` geschützt. Ohne diesen Schlüssel funktioniert die Datei weiter, lässt sich aber nur als **Rohdatei** bearbeiten.
 
 ## Unterstützte Formate
 
@@ -175,6 +195,7 @@ Diese Tokens werden beim Ausliefern pro Client ersetzt:
 | `{{MAC}}` | Client-MAC-Adresse (lowercase, mit Doppelpunkten); bei Proxmox VE die erste Interface-MAC aus dem Request des Installers, die zu einem bekannten Client passt, sonst das erste aufgeführte Interface |
 | `{{CLIENT_NAME}}` | Anzeigename aus der Clients-Tabelle |
 | `{{HOSTNAME}}` | Wie `{{CLIENT_NAME}}` (Alias zur Klarheit in Configs) |
+| `{{INSTALL_HOSTNAME}}` | Client-Name in einer als Hostname gültigen Form, oder `host-` und das Ende der MAC-Adresse, wenn es keinen gibt |
 | `{{CLIENT_GROUP}}` | Name der Client-Gruppe, oder leer, wenn der Client keine hat |
 | `{{IP}}` | Client-IP, die den Request gestellt hat |
 | `{{SERVER_ADDR}}` | Adresse des Bootimus-Servers |

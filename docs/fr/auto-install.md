@@ -6,6 +6,7 @@ Lance des installations sans surveillance sur Windows, Ubuntu, Debian, les distr
 
 - [Vue d'ensemble](#vue-densemble)
 - [Installer sans écrire de fichier](#installer-sans-écrire-de-fichier)
+- [Modifier le fichier complet](#modifier-le-fichier-complet)
 - [Formats supportés](#formats-supportés)
 - [La bibliothèque de fichiers](#la-bibliothèque-de-fichiers)
 - [Attacher des fichiers](#attacher-des-fichiers)
@@ -56,6 +57,25 @@ bootimus install cancel 12
 **Mots de passe.** Pour Linux, Bootimus ne garde qu'un hash. Windows a besoin du mot de passe lui-même : il est chiffré avec une clé placée dans `data/secrets.key`. Aucun n'est réaffiché. Les sauvegardes ne contiennent pas cette clé : après une restauration sur un autre serveur, saisis de nouveau les mots de passe et clés de produit Windows, ou copie le fichier toi-même. Les machines récupèrent leurs réglages en HTTP non chiffré, et seulement tant que leur installation est ouverte : utilise un réseau de démarrage de confiance et préfère les clés SSH. Un administrateur avec une clé SSH et sans mot de passe peut utiliser `sudo` sans mot de passe.
 
 **Avant de commencer.** Extrais les fichiers de boot de l'image. Debian a aussi besoin de ses **fichiers netboot**, et Windows a besoin de [SMB et Patch SMB](#notes-windows). Si une image Windows contient plusieurs éditions, indiques-en une dans le profil. Arch Linux ne peut pas être installé ainsi sur LVM. Ubuntu charge toute son ISO en mémoire : la machine a donc besoin de plus de mémoire que la taille de l'ISO (voir [Images](images.md)). Lance les installations depuis le serveur principal ; une [réplique](multi-site.md) ne les exécute pas.
+
+## Modifier le fichier complet
+
+**Auto-Install** → **New File** a deux onglets. **Réglages** est le même formulaire que dans un profil de déploiement. **Brut** est le fichier complet, que tu peux modifier comme tu veux.
+
+1. Dans **Réglages**, choisis l'image visée par le fichier et remplis le formulaire. Pour Windows, choisis aussi UEFI ou BIOS.
+2. Ouvre **Brut** pour voir le résultat et ajouter ce que le formulaire ne couvre pas.
+3. Enregistre. Attache le fichier à une image, un groupe, un client ou un profil, comme expliqué dans [Attacher des fichiers](#attacher-des-fichiers).
+
+Tes modifications restent quand tu changes les réglages plus tard. Si toi et les réglages avez modifié les mêmes lignes, Bootimus montre les deux et demande lesquelles garder. Les fichiers que tu téléverses ou écris toi-même s'ouvrent uniquement dans **Brut**. Dans un profil de déploiement, **Modifier le fichier complet** transforme ses réglages en fichier et utilise ce fichier à la place.
+
+```bash
+bootimus install file web-servers --save web.cfg
+bootimus install file desktops --image win11.iso --firmware bios --output autounattend.xml
+```
+
+**Mots de passe.** Le fichier contient ce dont l'installateur a besoin : des empreintes de mots de passe pour Linux, des mots de passe et clés de produit lisibles pour Windows. Bootimus signale ces fichiers dans la liste. Les machines les récupèrent sans se connecter tant qu'ils sont attachés : toute personne du réseau peut donc les lire. Les réglages d'un profil ne sont fournis que pendant une installation ouverte ; préfère-les si tu n'as pas besoin de modifier le fichier.
+
+**Sur un autre serveur.** Les réglages enregistrés sont protégés par `data/secrets.key`. Sans cette clé, le fichier fonctionne toujours, mais ne se modifie que dans **Brut**.
 
 ## Formats supportés
 
@@ -175,6 +195,7 @@ Ces tokens sont substitués par client au moment du service :
 | `{{MAC}}` | Adresse MAC du client (minuscules, séparée par des deux-points) ; pour Proxmox VE, la MAC de la première interface de la requête de l'installeur qui correspond à un client connu, sinon la première interface listée |
 | `{{CLIENT_NAME}}` | Nom convivial depuis la table Clients |
 | `{{HOSTNAME}}` | Identique à `{{CLIENT_NAME}}` (alias pour plus de clarté dans les configs) |
+| `{{INSTALL_HOSTNAME}}` | Nom du client adapté pour servir de hostname, ou `host-` et la fin de l'adresse MAC s'il n'y en a pas |
 | `{{CLIENT_GROUP}}` | Nom du groupe du client, ou vide s'il n'en a pas |
 | `{{IP}}` | IP du client qui a émis la requête |
 | `{{SERVER_ADDR}}` | Adresse du serveur Bootimus |

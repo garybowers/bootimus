@@ -6,6 +6,7 @@ Lanza instalaciones desatendidas en Windows, Ubuntu, Debian, las distros de la f
 
 - [Visión general](#visión-general)
 - [Instalar sin escribir un archivo](#instalar-sin-escribir-un-archivo)
+- [Editar el archivo completo](#editar-el-archivo-completo)
 - [Formatos soportados](#formatos-soportados)
 - [La biblioteca de archivos](#la-biblioteca-de-archivos)
 - [Adjuntar archivos](#adjuntar-archivos)
@@ -56,6 +57,25 @@ bootimus install cancel 12
 **Contraseñas.** Para Linux, Bootimus guarda solo un hash. Windows necesita la propia contraseña, así que se guarda cifrada con una clave en `data/secrets.key`. Ninguna se vuelve a mostrar. Las copias de seguridad no incluyen esa clave: tras restaurar en otro servidor, vuelve a escribir las contraseñas y claves de producto de Windows, o copia tú el archivo. Los equipos piden sus ajustes por HTTP sin cifrar, y solo mientras su instalación está abierta: usa una red de arranque de confianza y, mejor, claves SSH. Un administrador con clave SSH y sin contraseña puede usar `sudo` sin ella.
 
 **Antes de empezar.** Extrae los archivos de arranque de la imagen. Debian necesita además sus **archivos netboot**, y Windows necesita [SMB y Patch SMB](#notas-sobre-windows). Si una imagen de Windows contiene varias ediciones, indica una en el perfil. Arch Linux no se puede instalar así sobre LVM. Ubuntu carga toda su ISO en memoria, así que el equipo necesita más memoria que el tamaño de la ISO (consulta [Imágenes](images.md)). Pide las instalaciones en el servidor principal; una [réplica](multi-site.md) no las ejecuta.
+
+## Editar el archivo completo
+
+**Auto-Install** → **New File** tiene dos pestañas. **Ajustes** es el mismo formulario que en un perfil de despliegue. **Texto completo** es el archivo entero, que puedes cambiar como quieras.
+
+1. En **Ajustes**, elige la imagen para el archivo y rellena el formulario. Para Windows, elige también UEFI o BIOS.
+2. Abre **Texto completo** para ver el resultado y añadir lo que el formulario no cubra.
+3. Guarda. Adjunta el archivo a una imagen, un grupo, un cliente o un perfil, como se explica en [Adjuntar archivos](#adjuntar-archivos).
+
+Tus cambios se conservan cuando modificas los ajustes después. Si tú y los ajustes cambiasteis las mismas líneas, Bootimus muestra ambas y pregunta cuáles conservar. Los archivos que subes o escribes tú se abren solo en **Texto completo**. En un perfil de despliegue, **Editar el archivo completo** convierte sus ajustes en un archivo y usa ese archivo.
+
+```bash
+bootimus install file web-servers --save web.cfg
+bootimus install file desktops --image win11.iso --firmware bios --output autounattend.xml
+```
+
+**Contraseñas.** El archivo contiene lo que necesita el instalador: hashes de contraseñas en Linux, y contraseñas y claves de producto legibles en Windows. Bootimus marca estos archivos en la lista. Las máquinas los descargan sin iniciar sesión mientras estén adjuntos, así que cualquiera en la red puede leerlos. Los ajustes de un perfil solo se entregan mientras hay una instalación abierta; úsalos si no necesitas editar el archivo.
+
+**En otro servidor.** Los ajustes guardados están protegidos con `data/secrets.key`. Sin esa clave el archivo sigue funcionando, pero solo se puede editar en **Texto completo**.
 
 ## Formatos soportados
 
@@ -175,6 +195,7 @@ Estos tokens se sustituyen por cliente al servir:
 | `{{MAC}}` | Dirección MAC del cliente (minúsculas, separada por dos puntos); para Proxmox VE, la MAC de la primera interfaz de la petición del instalador que coincidió con un cliente conocido, o en su defecto la primera interfaz listada |
 | `{{CLIENT_NAME}}` | Nombre amigable de la tabla de Clients |
 | `{{HOSTNAME}}` | Igual que `{{CLIENT_NAME}}` (alias por claridad en los configs) |
+| `{{INSTALL_HOSTNAME}}` | Nombre del cliente adaptado para servir como hostname, o `host-` y el final de la dirección MAC si no tiene |
 | `{{CLIENT_GROUP}}` | Nombre del grupo del cliente, o vacío si no tiene ninguno |
 | `{{IP}}` | IP del cliente que emitió la petición |
 | `{{SERVER_ADDR}}` | Dirección del servidor Bootimus |

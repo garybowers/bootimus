@@ -6,6 +6,7 @@ Run unattended installs across Windows, Ubuntu, Debian, Red Hat-family distros, 
 
 - [Overview](#overview)
 - [Install Without Writing a File](#install-without-writing-a-file)
+- [Edit the Complete File](#edit-the-complete-file)
 - [Supported Formats](#supported-formats)
 - [The File Library](#the-file-library)
 - [Attaching Files](#attaching-files)
@@ -57,6 +58,25 @@ bootimus install cancel 12
 **Passwords.** For Linux, Bootimus keeps only a hash. For Windows, which needs the password itself, it is stored encrypted with a key in `data/secrets.key`. Neither is ever shown again. Backups leave that key out, so after restoring on a new server enter Windows passwords and product keys again, or copy the file yourself. Machines fetch their settings over plain HTTP, and only while their install is open: use a boot network you trust, and prefer SSH keys. An administrator with an SSH key and no password can use `sudo` without one.
 
 **Before you start.** Extract the image's boot files. Debian also needs its **netboot files**, and Windows needs [SMB and Patch SMB](#windows-notes). If a Windows image holds several editions, name one in the profile. Arch Linux cannot be installed on LVM this way. Ubuntu loads its whole ISO into memory, so the machine needs more memory than the ISO is large; see [Memory Requirements for Casper Live ISOs](images.md#memory-requirements-for-casper-live-isos). Order installs on the main server; a [replica](multi-site.md) does not run them.
+
+## Edit the Complete File
+
+**Auto-Install** → **New File** has two tabs. **Settings** is the same form as in a deployment profile. **Raw** is the complete file, which you can change as you like.
+
+1. In **Settings**, choose the image the file is for and fill in the form. For Windows, also choose UEFI or BIOS.
+2. Open **Raw** to see the result and add anything the form does not cover.
+3. Save. Attach the file to an image, group, client or profile, as described in [Attaching Files](#attaching-files).
+
+Your edits stay when you change the settings later. If you and the settings changed the same lines, Bootimus shows both and asks which to keep. Files you upload or write yourself open in **Raw** only. In a deployment profile, **Edit the complete file** turns its settings into a file and uses that instead.
+
+```bash
+bootimus install file web-servers --save web.cfg
+bootimus install file desktops --image win11.iso --firmware bios --output autounattend.xml
+```
+
+**Passwords.** The file holds what the installer needs: password hashes for Linux, and passwords and product keys that can be read for Windows. Bootimus marks these files in the list. Machines fetch them without signing in, whenever they are attached, so anyone on the network can read them. Install settings in a profile are only handed out while an install is open; prefer them when you do not need to edit the file.
+
+**On another server.** The saved settings are locked with `data/secrets.key`. Without that key the file still works, but can only be edited in **Raw**.
 
 ## Choosing a Windows answer file at boot
 
@@ -194,6 +214,7 @@ These tokens are substituted per-client at serve time:
 | `{{MAC}}` | Client MAC address (lowercase, colon-separated); for Proxmox VE, the first interface MAC in the installer's request that matched a known client, otherwise the first interface listed |
 | `{{CLIENT_NAME}}` | Friendly name from the Clients table |
 | `{{HOSTNAME}}` | Same as `{{CLIENT_NAME}}` (alias for clarity in configs) |
+| `{{INSTALL_HOSTNAME}}` | Client name made safe to use as a hostname, or `host-` and the end of the MAC address when there is none |
 | `{{CLIENT_GROUP}}` | Name of the client's group, or empty when it has none |
 | `{{IP}}` | Client IP that issued the request |
 | `{{SERVER_ADDR}}` | Bootimus server address |

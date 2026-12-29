@@ -66,7 +66,7 @@ Each command installs a machine once; it does not install again by itself.`,
 	cmd.Flags().StringVar(&flags.hostname, "hostname", "", "Hostname, for one machine (default: the client name)")
 	cmd.Flags().BoolVar(&flags.start, "start", false, "Restart or wake the machines now")
 	cmd.Flags().BoolVarP(&flags.yes, "yes", "y", false, "Do not ask for confirmation")
-	cmd.AddCommand(installListCmd, installCancelCmd)
+	cmd.AddCommand(installListCmd, installCancelCmd, newInstallFileCmd())
 	return cmd
 }
 

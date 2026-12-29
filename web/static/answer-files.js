@@ -9,6 +9,7 @@ function hostSetupForm(inFile) {
     if (inFile) installEl('answer-settings-form').append(setup);
     else installEl('dp-san-select').closest('.form-group').before(setup);
     installEl('dp-setup-profile-tools').hidden = inFile;
+    installEl('dp-setup-image-any').hidden = inFile;
     installEl('dp-setup-preview').hidden = true;
     installEl('dp-setup-future').hidden = inFile || installEl('dp-setup-future').hidden;
     if (answerFile) answerFile.hosting = inFile;
@@ -186,6 +187,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (event.target.matches('#answer-image, #dp-setup-system')) {
             updateSetupForm();
             updateAnswerNotes();
+            if (!answerFile.saved && setupImage()) installEl('autoinstall-editor-distro').value = setupImage().distro;
         }
     };
     installEl('answer-settings').addEventListener('input', changed);
