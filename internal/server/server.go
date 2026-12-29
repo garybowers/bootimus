@@ -1629,6 +1629,7 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	adminHandler := admin.NewHandler(s.config.Storage, s.config.DataDir, s.config.ISODir, s.config.BootDir, Version, s, s.toolsManager, s.config.WOLBroadcastAddr, s.config.ProfileManager, s.config.ProxyDHCPEnabled, s.config.HTTPPort, s.config.ServerAddr, s.config.WindowsSMBPort, s.smbManager, s.config.WindowsSMBEnabled, s.autoInstallLib)
 	adminHandler.AdminTLSStatus = s.AdminTLSStatus
 	adminHandler.BootAuthReady = s.AdminTLSEnabled
+	adminHandler.OpenAccess = s.config.Auth == nil
 	mux.HandleFunc("/boot-auth", s.handleBootAuthentication)
 	if s.scheduler != nil {
 		adminHandler.SchedulerReload = s.scheduler.Reload
@@ -2022,6 +2023,10 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/clients/console", s.handleClientConsole)
 	mux.HandleFunc("/api/san-targets", readWrap(adminHandler.SANTargets))
 	mux.HandleFunc("/api/deployment-profiles", readWrap(adminHandler.DeploymentProfiles))
+	mux.HandleFunc("/api/deployment-profiles/preview", adminWrap(adminHandler.PreviewInstallSetup))
+	mux.HandleFunc("/api/installs/options", adminWrap(adminHandler.InstallOptions))
+	mux.HandleFunc("/api/installs/order", adminWrap(adminHandler.OrderInstalls))
+	mux.HandleFunc("/api/installs/cancel", adminWrap(adminHandler.CancelInstall))
 	mux.HandleFunc("/api/clients/effective", readWrap(s.handleClientEffective))
 	mux.HandleFunc("/api/mirrors", readWrap(adminHandler.PackageMirrors))
 	mux.HandleFunc("/api/mirrors/detail", readWrap(adminHandler.PackageMirrorDetail))
@@ -2433,8 +2438,16 @@ func (s *Server) renderBootMenu(macAddress, remoteAddr string, commit bool) boot
 	return s.renderBootMenuWithAccess(macAddress, remoteAddr, commit, bootMenuAccess{})
 }
 
-func (s *Server) renderBootMenuWithAccess(macAddress, remoteAddr string, commit bool, access bootMenuAccess) bootMenuRender {
-	result := bootMenuRender{MAC: macAddress, Kind: "menu"}
+func (s *Server) renderBootMenuWithAccess(macAddress, remoteAddr string, commit bool, access bootMenuAccess) (result bootMenuRender) {
+	result = bootMenuRender{MAC: macAddress, Kind: "menu"}
+	if order := s.bootOrder(macAddress, commit); order != nil {
+		if order.State != models.InstallStateInstalling {
+			return s.renderInstall(result, order, remoteAddr, commit)
+		}
+		if access == (bootMenuAccess{}) {
+			defer func() { result.Script = runningMenu(order, result.Script) }()
+		}
+	}
 	if s.config.Storage != nil {
 		theme, err := s.menuTheme(access.draft)
 		if err != nil {
@@ -2740,6 +2753,10 @@ func (s *Server) handleAutoInstallScript(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
+	if doc != "meta-data" && doc != "vendor-data" && s.serveSetupDocument(w, r, client, image, doc) {
+		return
+	}
+
 	switch doc {
 	case "meta-data":
 		instanceID := strings.ReplaceAll(mac, ":", "-")
@@ -2826,6 +2843,11 @@ func (s *Server) clientGroupOf(client *models.Client) *models.ClientGroup {
 }
 
 func (s *Server) resolveAutoInstallScript(image *models.Image, client *models.Client) (string, string, string, error) {
+	if order := s.openOrder(client, image); order != nil {
+		if script, scriptType, source, handled, err := s.resolveOrder(order, image); handled {
+			return script, scriptType, source, err
+		}
+	}
 	eff, group := s.effectiveFor(client)
 	return resolveAutoInstallWithProfiles(s.autoInstallLib, image, client, group, eff.AutoInstallCandidates())
 }

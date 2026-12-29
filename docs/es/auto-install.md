@@ -5,6 +5,7 @@ Lanza instalaciones desatendidas en Windows, Ubuntu, Debian, las distros de la f
 ## Tabla de contenidos
 
 - [Visión general](#visión-general)
+- [Instalar sin escribir un archivo](#instalar-sin-escribir-un-archivo)
 - [Formatos soportados](#formatos-soportados)
 - [La biblioteca de archivos](#la-biblioteca-de-archivos)
 - [Adjuntar archivos](#adjuntar-archivos)
@@ -32,6 +33,30 @@ Los configs de auto-instalación se almacenan en una biblioteca por distro bajo 
 
 Bootimus sirve el archivo renderizado por HTTP en el endpoint de auto-instalación. Los instaladores Linux lo obtienen mediante un parámetro del kernel; para Windows, wimboot descarga la misma URL como un `initrd` adicional y lo inyecta en el RAM disk de WinPE como `AutoUnattend.xml`, de modo que `setup.exe /unattend:` lo recoge automáticamente (ver [Notas sobre Windows](#notas-sobre-windows)).
 
+## Instalar sin escribir un archivo
+
+No necesitas un archivo de respuestas para Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux ni Windows. Describe el equipo en un [perfil de despliegue](../en/deployment-profiles.md) y Bootimus escribe el archivo.
+
+1. Abre **Clients** → **Deployment Profiles** → **Add Deployment Profile** y elige **Rellenar los ajustes aquí**.
+2. Añade una o varias cuentas, cada una con contraseña, claves SSH o ambas. Elige el disco, el idioma, el teclado, la zona horaria, paquetes adicionales, una [réplica de paquetes](package-mirrors.md) y los comandos finales. **Duplicar** copia un perfil, con sus contraseñas guardadas, cuando necesitas una variante.
+3. En **Clients**, marca los equipos y pulsa **Instalar**. Elige **Ahora** para reiniciarlos por administración remota o despertarlos, o deja que la instalación empiece en su próximo arranque por red.
+
+```bash
+bootimus install web-01 web-02 --profile web-servers --start
+bootimus install list
+bootimus install cancel 12
+```
+
+**Se instala una sola vez.** Cada clic o comando permite una instalación y borra el disco. Después el equipo vuelve a arrancar desde su disco, aunque nunca informe del resultado. Una instalación que no empieza en 24 horas caduca. Sigue el progreso en **Tareas**: en espera, instalando, terminada, con errores o cancelada.
+
+**Discos.** Si un equipo tiene más de un disco, la instalación se detiene por defecto sin borrar nada. Elige el primer disco o indica uno en el perfil, o indícalo al pulsar **Instalar**.
+
+**Clave de producto de Windows.** Déjala en blanco para usar la clave de instalación que trae la ISO. Instala la edición elegida, pero no activa Windows; hazlo después.
+
+**Contraseñas.** Para Linux, Bootimus guarda solo un hash. Windows necesita la propia contraseña, así que se guarda cifrada con una clave en `data/secrets.key`. Ninguna se vuelve a mostrar. Las copias de seguridad no incluyen esa clave: tras restaurar en otro servidor, vuelve a escribir las contraseñas y claves de producto de Windows, o copia tú el archivo. Los equipos piden sus ajustes por HTTP sin cifrar, y solo mientras su instalación está abierta: usa una red de arranque de confianza y, mejor, claves SSH. Un administrador con clave SSH y sin contraseña puede usar `sudo` sin ella.
+
+**Antes de empezar.** Extrae los archivos de arranque de la imagen. Debian necesita además sus **archivos netboot**, y Windows necesita [SMB y Patch SMB](#notas-sobre-windows). Si una imagen de Windows contiene varias ediciones, indica una en el perfil. Arch Linux no se puede instalar así sobre LVM. Ubuntu carga toda su ISO en memoria, así que el equipo necesita más memoria que el tamaño de la ISO (consulta [Imágenes](images.md)). Pide las instalaciones en el servidor principal; una [réplica](multi-site.md) no las ejecuta.
+
 ## Formatos soportados
 
 | Familia de distro | Formato | Extensión | Detectado como |
@@ -44,6 +69,7 @@ Bootimus sirve el archivo renderizado por HTTP en el endpoint de auto-instalaci�
 | openSUSE Leap 16 / Tumbleweed / SLES 16 | perfil Agama | `.json`, `.jsonnet` bajo `opensuse/` | `agama` |
 | Fedora CoreOS / Flatcar | config Ignition | `.ign` | `ignition` |
 | Proxmox VE | archivo de respuestas | `.toml` bajo `proxmox/` | `proxmox` |
+| Arch Linux | script de shell | `.sh` bajo `arch/` | `script` |
 | Cualquier otro | raw | cualquiera | `generic` |
 
 El tipo se deriva de la extensión del archivo y del directorio de distro en el que vive, así que un archivo `.xml` es un documento autounattend bajo `windows/` pero un perfil AutoYaST bajo `opensuse/`. El tipo determina la etiqueta en la UI, la cabecera `Content-Type` cuando se sirve el archivo y el parámetro de kernel que añade el menú de arranque:
@@ -58,6 +84,7 @@ El tipo se deriva de la extensión del archivo y del directorio de distro en el 
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal` (Fedora CoreOS) o `flatcar.first_boot=1 ignition.config.url=<url>` (Flatcar) | `application/json` |
 | `proxmox` | ninguno (el instalador descarga el archivo de respuestas por sí mismo, mira [Proxmox VE](#proxmox-ve-archivo-de-respuestas)) | `application/toml` |
+| `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | ninguno | `text/plain` |
 
 `<url>` es `http://<server>:8080/autoinstall/<image-filename>?mac=<mac>`. Un archivo `generic` se sirve cuando se pide, pero a ningún instalador se le informa de él; elige uno de los formatos específicos si quieres que el menú de arranque se lo pase al instalador.
@@ -435,7 +462,6 @@ Algunas distribuciones no tienen forma de recoger un archivo de instalación des
 - **Alpine Linux** — `setup-alpine -f <answerfile>` es un comando que ejecutas tras el arranque; el instalador no tiene ningún gancho por parámetro de kernel para descargar uno.
 - **NixOS** — la instalación es `nixos-install` dirigido por una configuración que escribes en el destino; la ISO live no tiene instalador desatendido.
 - **FreeBSD** — los scripts de `bsdinstall` se leen del medio local o de `BSDINSTALL_SCRIPT` en el entorno, no de una URL en la línea de comandos del loader.
-- **Arch Linux** — la ISO live no tiene instalador; `archinstall` puede recibir un archivo de config, pero hay que descargarlo y ejecutarlo a mano o desde un perfil personalizado.
 
 Para estas, arranca la imagen live y ejecuta el instalador desde una sesión SSH o un script personalizado.
 

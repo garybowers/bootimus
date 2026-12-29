@@ -1241,3 +1241,17 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
     .status-dot.on, .timeline-dot:not(.failed), .theme-switch-thumb, [aria-pressed="true"] > .toggle-mark { forced-color-adjust: none; background: CanvasText; }
     :focus-visible { outline-color: Highlight; }
 }
+
+.setup-fields { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; margin: 0 0 16px; min-width: 0; }
+.setup-fields h3 { margin: 0 0 8px; font-size: 15px; }
+.setup-fields[hidden], .setup-fields [hidden], #install-single[hidden] { display: none; }
+.setup-help { display: block; margin: 4px 0 0; color: var(--text-secondary); font-size: 12px; }
+p.setup-help { margin: 0 0 12px; }
+.setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 12px; }
+.setup-account { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 12px 0; margin-bottom: 12px; }
+.setup-account-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.setup-radios { display: flex; flex-direction: column; gap: 6px; }
+.setup-radios label { font-weight: normal; }
+.setup-preview { margin: 12px 0 0; max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-tertiary); font-size: 12px; }
+.setup-buttons { display: flex; gap: 10px; }
+.install-machines { margin: 0; padding-left: 20px; max-height: 160px; overflow: auto; }

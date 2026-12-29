@@ -53,6 +53,9 @@ func hardDeleteClient(db *gorm.DB, client *models.Client) error {
 	if err := db.Model(&models.HardwareInventory{}).Where("client_id = ?", client.ID).Update("client_id", nil).Error; err != nil {
 		return err
 	}
+	if err := cancelInstallOrders(db.Where("mac_address = ?", client.MACAddress), "the client was deleted"); err != nil {
+		return err
+	}
 	return db.Unscoped().Delete(client).Error
 }
 

@@ -66,6 +66,9 @@ func (s *Server) profileInstallImageID(client *models.Client, eff deployment.Eff
 	if client == nil || s.config.Storage == nil || eff.FirstBootAction != models.FirstBootActionInstall || eff.ImageFilename == "" {
 		return 0
 	}
+	if profile := eff.ActiveProfile(); profile != nil && profile.Setup != nil {
+		return 0
+	}
 	var imageID uint
 	for _, img := range images {
 		if img.Filename == eff.ImageFilename && img.Enabled {
@@ -77,7 +80,7 @@ func (s *Server) profileInstallImageID(client *models.Client, eff deployment.Eff
 		return 0
 	}
 	records, err := s.config.Storage.ListInstallRecords(client.MACAddress, 100)
-	if err == nil && deployment.InstallCompletedFor(records, eff.ImageFilename) {
+	if err == nil && deployment.InstallStartedFor(records, eff.ImageFilename) {
 		return 0
 	}
 	return imageID

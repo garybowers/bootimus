@@ -365,7 +365,7 @@ func TestBuildWindowsBootSectionAutoUnattendInitrd(t *testing.T) {
 		BootMethod: "kernel",
 		Distro:     "windows",
 	}
-	unattendLine := "initrd --name AutoUnattend.xml http://10.0.0.1:8080/autoinstall/Win11_25H2.iso?mac=aa:bb:cc:dd:ee:ff AutoUnattend.xml || goto failed\n"
+	unattendLine := "initrd --name AutoUnattend.xml http://10.0.0.1:8080/autoinstall/Win11_25H2.iso?mac=aa:bb:cc:dd:ee:ff&platform=${platform} AutoUnattend.xml || goto failed\n"
 
 	cases := []struct {
 		name  string
@@ -419,6 +419,9 @@ func TestWindowsInitrdNamesWithLongSourcePaths(t *testing.T) {
 				img := &models.Image{ID: 9, Filename: filename, Distro: "windows", WIMPath: wimPath}
 				out := mb.buildKernelBootSection(img, filename, "windows")
 				answerURL := "http://10.0.0.1:8080/autoinstall/" + filename + "?mac=" + mb.macAddress
+				if len(tc.choices) == 0 {
+					answerURL += "&platform=${platform}"
+				}
 				if len(tc.choices) > 0 {
 					answerURL += "&choice=${bootimus_answer}"
 				}

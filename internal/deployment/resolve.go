@@ -194,9 +194,9 @@ func resolveShowPublic(client *models.Client, clientProfile, groupProfile *model
 	return true, SourceDefault
 }
 
-func InstallCompletedFor(records []models.InstallRecord, imageFilename string) bool {
-	for _, rec := range records {
-		if rec.ImageFilename == imageFilename && rec.State == models.InstallStateCompleted {
+func InstallStartedFor(records []models.InstallRecord, imageFilename string) bool {
+	for i := range records {
+		if records[i].ImageFilename == imageFilename && (records[i].Started() || records[i].State == models.InstallStateCompleted) {
 			return true
 		}
 	}

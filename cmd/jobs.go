@@ -13,7 +13,7 @@ import (
 
 var jobsCmd = &cobra.Command{
 	Use:   "jobs",
-	Short: "List downloads, extractions, mirror syncs and disk image jobs",
+	Short: "List downloads, extractions, mirror syncs, unattended installs and disk image jobs",
 	Long: `List the queued, running and recent jobs of the server.
 
 Progress is a few seconds behind the admin interface. Cancel and retry jobs
@@ -27,6 +27,7 @@ there, or through the API.`,
 		manager := jobs.New(store)
 		manager.AddSource("mirror", admin.MirrorJobs{Mirrors: mirror.NewManager(store, resolveMirrorsDir())})
 		manager.AddSource("disk", admin.DiskImageJobs{Imaging: diskimage.New(store, diskimage.Config{}, nil)})
+		manager.AddSource("install", admin.InstallJobs{Orders: installOrders(store)})
 		list, err := manager.List()
 		if err != nil {
 			return err

@@ -1642,6 +1642,7 @@ function clientRowHTML(client, includeGroupCell) {
                             ${!client.static ? '<button class="btn btn-success btn-sm" onclick="promoteClient(' + jsArg(client.mac_address) + ')">Make Static</button>' : ''}
                             <button class="btn btn-success btn-sm" onclick="wakeClient(${jsArg(client.mac_address)})">Wake</button>
                             <button class="btn btn-primary btn-sm" onclick="showNextBoot(${jsArg(client.mac_address)})">Next Boot</button>
+                            <button class="btn btn-sm" onclick="showInstallDialog({ macs: [${jsArg(client.mac_address)}] })">${escapeHtml(t('install.action'))}</button>
                             ${client.ipmi_host ? '<button class="btn btn-sm" onclick="openClientConsole(' + jsArg(client.mac_address) + ')">Console</button>' : ''}
                             <button class="btn btn-sm" onclick="previewBootMenu(${jsArg(client.mac_address)})">Preview Menu</button>
                             <button class="btn btn-sm" onclick="showCaptureDiskModal(${jsArg(client.mac_address)})">Capture Disk</button>
@@ -1908,6 +1909,7 @@ function renderClientDetailActions(client) {
     if (!client.static) buttons.push(`<button class="btn btn-success btn-sm" type="button" onclick="promoteClient(${mac})">Make Static</button>`);
     buttons.push(`<button class="btn btn-success btn-sm" type="button" onclick="wakeClient(${mac})">Wake</button>`);
     buttons.push(`<button class="btn btn-sm" type="button" onclick="showNextBoot(${mac})">Next Boot</button>`);
+    buttons.push(`<button class="btn btn-sm" type="button" onclick="showInstallDialog({ macs: [${mac}] })">${escapeHtml(t('install.action'))}</button>`);
     if (client.ipmi_host) {
         buttons.push(`<button class="btn btn-sm" type="button" onclick="clientDetailPower('On')">Power On</button>`);
         buttons.push(`<button class="btn btn-sm" type="button" onclick="clientDetailPower('GracefulShutdown')">Graceful Off</button>`);
@@ -7561,6 +7563,11 @@ function deleteFromEditClientGroup() {
     })();
 }
 
+function installClientGroup() {
+    const form = document.getElementById('edit-client-group-form');
+    showInstallDialog({ group: { id: Number(form.elements.id.value), name: document.getElementById('cg-props-name').textContent } });
+}
+
 async function bulkWakeClientGroup() {
     const id = parseInt(document.getElementById('edit-client-group-form').elements.id.value, 10);
     if (!id) return;
@@ -8038,6 +8045,8 @@ let kubernetesProviders = [];
 let clusterConfigMode = 'edit';
 
 const INSTALL_STATE_LABELS = {
+    get waiting() { return [t('install.state.waiting'), 'badge-info']; },
+    get cancelled() { return [t('install.state.cancelled'), 'badge-disabled']; },
     booted: ['Booted', 'badge-info'],
     installing: ['Installing', 'badge-warning'],
     completed: ['Installed', 'badge-success'],
@@ -8087,7 +8096,7 @@ async function loadClientInstallHistory(mac, containerId) {
                     <td>${escapeHtml(r.image_name || r.image_filename || '')}</td>
                     <td><span class="badge ${entry[1]}">${escapeHtml(entry[0])}</span></td>
                     <td style="white-space: nowrap;">${r.finished_at ? new Date(r.finished_at).toLocaleString() : '-'}</td>
-                    <td>${escapeHtml(r.message || '')}</td>
+                    <td>${escapeHtml(r.message || '')}${r.ordered && ['waiting', 'booted', 'installing'].includes(r.state) && !isReadOnly() ? `<button type="button" class="btn btn-sm" aria-label="${escapeHtml(t('install.cancel_named', { name: r.image_name }))}" onclick="cancelInstall(${r.id}, ${jsArg(mac)}, ${jsArg(container.id)})">${escapeHtml(t('common.cancel'))}</button>` : ''}</td>
                 </tr>`;
             }).join('')}</tbody></table></div>`;
     } catch (err) {
@@ -9641,7 +9650,7 @@ function renderDeploymentProfilesTable() {
     const container = document.getElementById('deployment-profiles-table');
     container.classList.remove('loading');
     if (deploymentProfiles.length === 0) {
-        container.innerHTML = '<p style="color: var(--text-secondary); padding: 20px;">No deployment profiles yet. Click "Add Deployment Profile" to bundle an image, auto-install file and boot settings.</p>';
+        container.innerHTML = '<p style="color: var(--text-secondary); padding: 20px;">No deployment profiles yet. Click "Add Deployment Profile" to bundle an image, its install settings and boot settings.</p>';
         return;
     }
     const imageName = f => { const img = (images || []).find(i => i.filename === f); return img ? img.name : f; };
@@ -9652,13 +9661,14 @@ function renderDeploymentProfilesTable() {
         <tr>
             <td><strong>${escapeHtml(p.name)}</strong>${p.description ? '<br><span style="color: var(--text-secondary); font-size: 12px;">' + escapeHtml(p.description) + '</span>' : ''}</td>
             <td>${p.image_filename ? escapeHtml(imageName(p.image_filename)) : '<span style="color: var(--text-secondary);">—</span>'}</td>
-            <td>${p.auto_install_file ? '<code>' + escapeHtml(p.auto_install_file) + '</code>' : '<span style="color: var(--text-secondary);">—</span>'}</td>
+            <td>${p.has_setup ? `<span class="badge badge-success">${escapeHtml(t('profiles.settings_badge'))}</span>` : p.auto_install_file ? '<code>' + escapeHtml(p.auto_install_file) + '</code>' : '<span style="color: var(--text-secondary);">—</span>'}</td>
             <td>${p.san_target_id ? escapeHtml(sanName(p.san_target_id)) + (p.boot_from_san ? ' <span class="badge badge-info">default</span>' : '') : '<span style="color: var(--text-secondary);">—</span>'}</td>
             <td>${p.bootloader_set ? escapeHtml(p.bootloader_set) : '<span style="color: var(--text-secondary);">Default</span>'}</td>
             <td>${escapeHtml(firstBootActionLabel(p.first_boot_action))}</td>
             <td>${p.client_count || 0} client${p.client_count === 1 ? '' : 's'}, ${p.group_count || 0} group${p.group_count === 1 ? '' : 's'}</td>
             <td>
                 <button type="button" class="btn btn-sm admin-only" onclick="showDeploymentProfileModal(${p.id})">Edit</button>
+                <button type="button" class="btn btn-sm admin-only" aria-label="${escapeHtml(`${t('profiles.duplicate')}: ${p.name}`)}" onclick="showDeploymentProfileModal(${p.id}, true)">${escapeHtml(t('profiles.duplicate'))}</button>
                 <button type="button" class="btn btn-sm btn-danger admin-only" onclick="deleteDeploymentProfile(${p.id})">Delete</button>
             </td>
         </tr>`).join('');
@@ -9709,14 +9719,14 @@ async function populateDeploymentProfileModalSelects(profile) {
     } catch (_) {}
 }
 
-async function showDeploymentProfileModal(id) {
+async function showDeploymentProfileModal(id, copy = false) {
     const form = document.getElementById('deployment-profile-form');
     form.reset();
     const profile = id ? deploymentProfiles.find(p => p.id === id) : null;
-    form.elements.id.value = profile ? profile.id : '';
-    document.getElementById('deployment-profile-modal-title').textContent = profile ? 'Edit Deployment Profile' : 'Add Deployment Profile';
+    form.elements.id.value = profile && !copy ? profile.id : '';
+    document.getElementById('deployment-profile-modal-title').textContent = copy ? t('profiles.duplicate_title') : profile ? 'Edit Deployment Profile' : 'Add Deployment Profile';
     if (profile) {
-        form.elements.name.value = profile.name || '';
+        form.elements.name.value = copy ? t('profiles.copy_name', { name: profile.name }) : profile.name || '';
         form.elements.description.value = profile.description || '';
         form.elements.boot_from_san.checked = !!profile.boot_from_san;
         const action = form.querySelector(`[name="first_boot_action"][value="${profile.first_boot_action || ''}"]`);
@@ -9724,6 +9734,12 @@ async function showDeploymentProfileModal(id) {
         form.elements.show_public_images.value = profile.show_public_images === undefined || profile.show_public_images === null ? '' : String(profile.show_public_images);
     }
     await populateDeploymentProfileModalSelects(profile);
+    try {
+        await fillSetupForm(profile, copy);
+    } catch (error) {
+        showAlert(error.message, 'error');
+        return;
+    }
     showModal('deployment-profile-modal');
 }
 
@@ -9737,7 +9753,8 @@ async function saveDeploymentProfile(e) {
         name: fd.get('name') || '',
         description: fd.get('description') || '',
         image_filename: fd.get('image_filename') || '',
-        auto_install_file: fd.get('auto_install_file') || '',
+        auto_install_file: setupMethod() === 'file' ? fd.get('auto_install_file') || '' : '',
+        setup: setupMethod() === 'form' ? readSetupForm() : null,
         san_target_id: fd.get('san_target_id') ? parseInt(fd.get('san_target_id'), 10) : null,
         boot_from_san: fd.get('boot_from_san') === 'on',
         bootloader_set: fd.get('bootloader_set') || '',
@@ -9746,7 +9763,7 @@ async function saveDeploymentProfile(e) {
         show_public_images: showPublic === '' ? null : showPublic === 'true',
     };
     try {
-        const res = await authFetch(`${API_BASE}/deployment-profiles${id ? '?id=' + id : ''}`, {
+        const res = await authFetch(`${API_BASE}/deployment-profiles${id ? '?id=' + id : setupCopyFrom ? '?copy_from=' + setupCopyFrom : ''}`, {
             method: id ? 'PUT' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),

@@ -17,10 +17,12 @@ const (
 	TypeAgama        = "agama"
 	TypeIgnition     = "ignition"
 	TypeProxmox      = "proxmox"
+	TypeScript       = "script"
 	TypeGeneric      = "generic"
 )
 
 const (
+	DistroArch     = "arch"
 	DistroOpenSUSE = "opensuse"
 	DistroProxmox  = "proxmox"
 	DistroFlatcar  = "flatcar"
@@ -52,6 +54,11 @@ func FileType(distro, filename string) string {
 			return TypeProxmox
 		}
 		return TypeGeneric
+	case ".sh":
+		if distro == DistroArch {
+			return TypeScript
+		}
+		return TypeGeneric
 	default:
 		return TypeGeneric
 	}
@@ -73,6 +80,8 @@ func ContentType(scriptType string) string {
 		return "text/yaml; charset=utf-8"
 	case TypeAgama, TypeIgnition:
 		return "application/json; charset=utf-8"
+	case TypeScript:
+		return "text/x-shellscript; charset=utf-8"
 	case TypeProxmox:
 		return "application/toml; charset=utf-8"
 	default:

@@ -64,6 +64,7 @@ func (h *Handler) StartJobs() error {
 	if h.DiskImaging != nil {
 		h.Jobs.AddSource("disk", DiskImageJobs{h.DiskImaging})
 	}
+	h.Jobs.AddSource("install", InstallJobs{h.InstallOrders()})
 	if err := h.Jobs.Start(); err != nil {
 		return err
 	}

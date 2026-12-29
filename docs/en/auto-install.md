@@ -5,6 +5,7 @@ Run unattended installs across Windows, Ubuntu, Debian, Red Hat-family distros, 
 ## Table of Contents
 
 - [Overview](#overview)
+- [Install Without Writing a File](#install-without-writing-a-file)
 - [Supported Formats](#supported-formats)
 - [The File Library](#the-file-library)
 - [Attaching Files](#attaching-files)
@@ -32,6 +33,30 @@ Auto-install configs are stored in a per-distro library under `data/autoinstall/
 - **Preview** the rendered result for any client and image, and have YAML, XML and JSON files checked for well-formedness when you save them.
 
 Bootimus serves the rendered file over HTTP on the auto-install endpoint. Linux installers fetch it through a kernel parameter; for Windows, wimboot fetches the same URL as an extra `initrd` and injects it into the WinPE RAM disk as `AutoUnattend.xml`, so `setup.exe /unattend:` picks it up automatically (see [Windows Notes](#windows-notes)).
+
+## Install Without Writing a File
+
+You do not need an answer file for Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux or Windows. Describe the machine in a [deployment profile](deployment-profiles.md) and Bootimus writes the file.
+
+1. Open **Clients** → **Deployment Profiles** → **Add Deployment Profile** and choose **Fill in the settings here**.
+2. Add one or more accounts, each with a password, SSH keys or both. Choose the disk, language, keyboard, time zone, extra packages, a [package mirror](package-mirrors.md) and any commands to run at the end. **Duplicate** copies a profile, including its saved passwords, when you need a variant.
+3. In **Clients**, tick the machines and click **Install**. Choose **Now** to restart them through remote management or wake them, or let the install start at their next network boot.
+
+```bash
+bootimus install web-01 web-02 --profile web-servers --start
+bootimus install list
+bootimus install cancel 12
+```
+
+**It installs once.** Each click or command allows one install and erases the disk. The machine then boots from its own disk again, even if it never reports back. An install that has not started within 24 hours expires. Follow progress under **Jobs**; the states are waiting, installing, finished, failed and cancelled.
+
+**Disks.** By default the install stops, without erasing anything, when a machine has more than one disk. Choose the first disk or name one in the profile, or name the disk when you click **Install**.
+
+**Windows product key.** Leave it blank to use the setup key that comes with the ISO. It installs the edition you chose but does not activate Windows; do that afterwards.
+
+**Passwords.** For Linux, Bootimus keeps only a hash. For Windows, which needs the password itself, it is stored encrypted with a key in `data/secrets.key`. Neither is ever shown again. Backups leave that key out, so after restoring on a new server enter Windows passwords and product keys again, or copy the file yourself. Machines fetch their settings over plain HTTP, and only while their install is open: use a boot network you trust, and prefer SSH keys. An administrator with an SSH key and no password can use `sudo` without one.
+
+**Before you start.** Extract the image's boot files. Debian also needs its **netboot files**, and Windows needs [SMB and Patch SMB](#windows-notes). If a Windows image holds several editions, name one in the profile. Arch Linux cannot be installed on LVM this way. Ubuntu loads its whole ISO into memory, so the machine needs more memory than the ISO is large; see [Memory Requirements for Casper Live ISOs](images.md#memory-requirements-for-casper-live-isos). Order installs on the main server; a [replica](multi-site.md) does not run them.
 
 ## Choosing a Windows answer file at boot
 
@@ -63,6 +88,7 @@ The image, client and client-group APIs accept `auto_install_choices`, an array 
 | openSUSE Leap 16 / Tumbleweed / SLES 16 | Agama profile | `.json`, `.jsonnet` under `opensuse/` | `agama` |
 | Fedora CoreOS / Flatcar | Ignition config | `.ign` | `ignition` |
 | Proxmox VE | answer file | `.toml` under `proxmox/` | `proxmox` |
+| Arch Linux | shell script | `.sh` under `arch/` | `script` |
 | Anything else | raw | any | `generic` |
 
 The type is derived from the file's extension and the distro directory it lives in, so a `.xml` file is an autounattend document under `windows/` but an AutoYaST profile under `opensuse/`. The type drives the in-UI label, the `Content-Type` header when the file is served, and the kernel parameter the boot menu adds:
@@ -77,6 +103,7 @@ The type is derived from the file's extension and the distro directory it lives 
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal` (Fedora CoreOS) or `flatcar.first_boot=1 ignition.config.url=<url>` (Flatcar) | `application/json` |
 | `proxmox` | none (the installer fetches the answer file itself, see [Proxmox VE](#proxmox-ve-answer-file)) | `application/toml` |
+| `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | none | `text/plain` |
 
 `<url>` is `http://<server>:8080/autoinstall/<image-filename>?mac=<mac>`. A `generic` file is served on request but no installer is told about it; pick one of the specific formats if you want the boot menu to pass it to the installer.
@@ -454,7 +481,6 @@ Some distributions have no way to pick up an unattended-install file from the ke
 - **Alpine Linux** — `setup-alpine -f <answerfile>` is a command you run after boot; the installer has no kernel-parameter hook to fetch one.
 - **NixOS** — installation is `nixos-install` driven by a configuration you write to the target; the live ISO has no unattended installer.
 - **FreeBSD** — `bsdinstall` scripts are read from the local media or `BSDINSTALL_SCRIPT` in the environment, not from a URL on the loader command line.
-- **Arch Linux** — the live ISO has no installer; `archinstall` can take a config file, but it has to be fetched and run by hand or from a custom profile.
 
 For these, boot the live image and run the installer from an SSH session or a custom script instead.
 

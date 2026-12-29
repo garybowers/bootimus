@@ -229,6 +229,8 @@ type DeploymentProfile struct {
 	DiskImageID      *uint     `gorm:"index" json:"disk_image_id,omitempty"`
 	FirstBootAction  string    `json:"first_boot_action,omitempty"`
 	ShowPublicImages *bool     `json:"show_public_images,omitempty"`
+
+	Setup *InstallSetup `gorm:"serializer:json;type:text" json:"-"`
 }
 
 type EnrolmentRule struct {
@@ -292,10 +294,12 @@ type WebhookConfig struct {
 }
 
 const (
+	InstallStateWaiting    = "waiting"
 	InstallStateBooted     = "booted"
 	InstallStateInstalling = "installing"
 	InstallStateCompleted  = "completed"
 	InstallStateFailed     = "failed"
+	InstallStateCancelled  = "cancelled"
 )
 
 type InstallRecord struct {
@@ -311,10 +315,21 @@ type InstallRecord struct {
 	FinishedAt    *time.Time `json:"finished_at,omitempty"`
 	Message       string     `json:"message,omitempty"`
 	ReporterIP    string     `json:"reporter_ip,omitempty"`
+
+	Ordered     bool   `gorm:"default:false;index" json:"ordered"`
+	ProfileID   *uint  `gorm:"index" json:"profile_id,omitempty"`
+	ProfileName string `json:"profile_name,omitempty"`
+	Hostname    string `json:"hostname,omitempty"`
+	Disk        string `json:"disk,omitempty"`
+	RequestedBy string `json:"requested_by,omitempty"`
 }
 
 func (r *InstallRecord) Open() bool {
-	return r.State == InstallStateBooted || r.State == InstallStateInstalling
+	return r.State == InstallStateWaiting || r.State == InstallStateBooted || r.State == InstallStateInstalling
+}
+
+func (r *InstallRecord) Started() bool {
+	return r.InstallingAt != nil
 }
 
 type APIToken struct {

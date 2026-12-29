@@ -294,6 +294,7 @@
                             </svg>
                             Disable
                         </button>
+                        <button class="btn" type="button" onclick="showInstallDialog({ macs: [...selectedClientMacs] })" data-i18n="install.action"></button>
                         <button class="btn" type="button" onclick="bulkWakeClients()" title="Send Wake-on-LAN to selected clients">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>
@@ -363,7 +364,7 @@
                 <div id="deployment-profiles-subtab" style="display: none;">
                     <h2>Deployment Profiles</h2>
                     <p style="color: var(--text-secondary); margin: 0 12px 8px; font-size: 13px;">
-                        A profile bundles an image, an auto-install file, a SAN target, a bootloader set and a first-boot action. Assign it to clients or client groups and it is applied every time they boot; a client's own settings always win over its profile, and a client's profile wins over its group's.
+                        A profile bundles an image, how to install it (accounts, disk, language, packages), a SAN target, a bootloader set and a first-boot action. Assign it to clients or client groups and it is applied every time they boot; a client's own settings always win over its profile, and a client's profile wins over its group's.
                     </p>
                     <div class="toolbar">
                         <button class="btn admin-only" type="button" onclick="showDeploymentProfileModal()">
@@ -2083,11 +2084,87 @@
                     <select aria-describedby="dp-image-select-help" name="image_filename" id="dp-image-select"></select>
                     <small id="dp-image-select-help" style="color: var(--text-secondary);">Always offered in the menu of every client using this profile, even when it is private.</small>
                 </div>
-                <div class="form-group">
+                <div class="form-group" role="radiogroup" aria-labelledby="dp-install-method-label">
+                    <div class="form-label" id="dp-install-method-label" data-i18n="setup.method"></div>
+                    <div class="setup-radios">
+                        <div class="checkbox-group"><input type="radio" id="dp-method-none" name="install_method" value="none" checked><label for="dp-method-none" data-i18n="setup.method.none"></label></div>
+                        <div class="checkbox-group"><input type="radio" id="dp-method-form" name="install_method" value="form"><label for="dp-method-form" data-i18n="setup.method.form"></label></div>
+                        <div class="checkbox-group"><input type="radio" id="dp-method-file" name="install_method" value="file"><label for="dp-method-file" data-i18n="setup.method.file"></label></div>
+                    </div>
+                </div>
+                <div class="form-group" id="dp-autoinstall-group" hidden>
                     <label for="dp-autoinstall-select">Auto-install file</label>
                     <select aria-describedby="dp-autoinstall-select-help" name="auto_install_file" id="dp-autoinstall-select"></select>
-                    <small id="dp-autoinstall-select-help" style="color: var(--text-secondary);">Used for images that have an unattended install unless the client sets its own file.</small>
+                    <small id="dp-autoinstall-select-help" class="setup-help">Used for images that have an unattended install unless the client sets its own file.</small>
                 </div>
+                <fieldset id="dp-setup" class="setup-fields" aria-labelledby="dp-method-form-title" hidden disabled>
+                    <h3 id="dp-method-form-title" data-i18n="profiles.settings_badge"></h3>
+                    <p class="setup-help" data-i18n="setup.image_any"></p>
+                    <p id="dp-setup-future" class="alert alert-info" data-i18n="setup.future_only" hidden></p>
+                    <div class="form-group">
+                        <label for="dp-setup-system" data-i18n="setup.system"></label>
+                        <select id="dp-setup-system"><option value="linux">Linux</option><option value="windows">Windows</option></select>
+                    </div>
+                    <div class="form-label" data-i18n="setup.accounts"></div>
+                    <div id="dp-setup-accounts"></div>
+                    <div class="form-group"><button type="button" class="btn btn-sm" id="dp-setup-add-account" data-i18n="setup.account_add"></button></div>
+                    <div class="form-group">
+                        <label for="dp-setup-disk-choice" data-i18n="setup.disk_choice"></label>
+                        <select id="dp-setup-disk-choice"><option value="only" data-i18n="setup.disk.only"></option><option value="first" data-i18n="setup.disk.first"></option><option value="named" data-i18n="setup.disk.named"></option></select>
+                    </div>
+                    <div class="form-group" id="dp-setup-disk-group" hidden>
+                        <label for="dp-setup-disk" data-i18n="setup.disk_name"></label>
+                        <input type="text" id="dp-setup-disk" autocomplete="off" spellcheck="false">
+                    </div>
+                    <div class="form-group" data-setup-system="linux">
+                        <label for="dp-setup-layout" data-i18n="setup.layout"></label>
+                        <select id="dp-setup-layout"><option value="plain" data-i18n="setup.layout.plain"></option><option value="lvm">LVM</option></select>
+                    </div>
+                    <div class="setup-grid">
+                    <div class="form-group">
+                        <label for="dp-setup-language" data-i18n="setup.language"></label>
+                        <select id="dp-setup-language"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="dp-setup-keyboard" data-i18n="setup.keyboard"></label>
+                        <select id="dp-setup-keyboard"></select>
+                    </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="dp-setup-timezone" data-i18n="setup.timezone"></label>
+                        <input type="text" id="dp-setup-timezone" list="dp-setup-timezones" autocomplete="off" required>
+                        <datalist id="dp-setup-timezones"></datalist>
+                    </div>
+                    <div class="form-group" data-setup-system="linux">
+                        <label for="dp-setup-packages" data-i18n="setup.packages"></label>
+                        <textarea id="dp-setup-packages" rows="3" spellcheck="false"></textarea>
+                    </div>
+                    <div class="form-group" data-setup-system="linux">
+                        <label for="dp-setup-mirror" data-i18n="setup.mirror"></label>
+                        <select id="dp-setup-mirror"></select>
+                    </div>
+                    <div class="form-group" data-setup-system="windows">
+                        <label for="dp-setup-edition" data-i18n="setup.edition"></label>
+                        <input type="text" id="dp-setup-edition" list="dp-setup-editions" autocomplete="off" aria-describedby="dp-setup-edition-help">
+                        <datalist id="dp-setup-editions"></datalist>
+                        <small id="dp-setup-edition-help" class="setup-help" data-i18n="setup.edition_help"></small>
+                    </div>
+                    <div class="form-group" data-setup-system="windows">
+                        <label for="dp-setup-key" data-i18n="setup.product_key"></label>
+                        <input type="text" id="dp-setup-key" autocomplete="off" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX">
+                        <div id="dp-setup-key-saved" hidden>
+                            <small class="setup-help" data-i18n="setup.password_saved"></small>
+                            <div class="checkbox-group"><input type="checkbox" id="dp-setup-key-forget"><label for="dp-setup-key-forget" data-i18n="setup.product_key_remove"></label></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="dp-setup-commands" data-i18n="setup.commands"></label>
+                        <textarea id="dp-setup-commands" rows="4" spellcheck="false" aria-describedby="dp-setup-commands-help"></textarea>
+                        <small id="dp-setup-commands-help" class="setup-help" data-i18n="setup.commands_help"></small>
+                    </div>
+                    <button type="button" class="btn btn-sm" id="dp-setup-preview-button" data-i18n="setup.preview"></button>
+                    <pre id="dp-setup-preview" class="setup-preview" tabindex="0" role="region" data-i18n-aria-label="setup.preview" aria-label="Preview the answer file" aria-live="polite" hidden></pre>
+                </fieldset>
                 <div class="form-group">
                     <label for="dp-san-select">SAN Target</label>
                     <select name="san_target_id" id="dp-san-select"></select>
@@ -2109,7 +2186,7 @@
                     <div class="form-label" id="dp-first-boot-label">First-boot action</div>
                     <div style="display: flex; flex-direction: column; gap: 6px;">
                         <label style="font-weight: normal;"><input type="radio" name="first_boot_action" value="" checked> None, just offer the profile's image</label>
-                        <label style="font-weight: normal;"><input type="radio" name="first_boot_action" value="install"> Install the image unattended: it becomes the default menu entry until an install completes</label>
+                        <label style="font-weight: normal;"><input type="radio" name="first_boot_action" value="install"> Install the image unattended, once: a machine that has started an install is not erased again by itself</label>
                         <label style="font-weight: normal;"><input type="radio" name="first_boot_action" value="deploy"> Deploy the disk image with Clonezilla on the first boot</label>
                     </div>
                 </div>
@@ -2124,6 +2201,51 @@
                 <div style="display: flex; gap: 10px;">
                     <button type="submit" class="btn btn-primary">Save</button>
                     <button type="button" class="btn" onclick="closeModal('deployment-profile-modal')">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="install-modal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header"><h2 data-i18n="install.title">Install an operating system</h2></div>
+            <form id="install-form">
+                <div class="form-group">
+                    <div class="form-label" data-i18n="install.machines"></div>
+                    <ul id="install-machines" class="install-machines"></ul>
+                </div>
+                <div class="form-group">
+                    <label for="install-profile" data-i18n="install.profile"></label>
+                    <select id="install-profile"></select>
+                </div>
+                <div class="form-group">
+                    <label for="install-image" data-i18n="install.image"></label>
+                    <select id="install-image"></select>
+                </div>
+                <div id="install-single">
+                    <div class="form-group">
+                        <label for="install-hostname" data-i18n="install.hostname"></label>
+                        <input type="text" id="install-hostname" autocomplete="off" spellcheck="false" aria-describedby="install-hostname-help">
+                        <small id="install-hostname-help" class="setup-help" data-i18n="install.hostname_help"></small>
+                    </div>
+                    <div class="form-group">
+                        <label for="install-disk" data-i18n="install.disk"></label>
+                        <input type="text" id="install-disk" autocomplete="off" spellcheck="false" aria-describedby="install-disk-help">
+                        <small id="install-disk-help" class="setup-help" data-i18n="install.disk_help"></small>
+                    </div>
+                </div>
+                <div class="form-group" role="radiogroup" aria-labelledby="install-start-label">
+                    <div class="form-label" id="install-start-label" data-i18n="install.start"></div>
+                    <div class="setup-radios">
+                        <div class="checkbox-group"><input type="radio" id="install-start-now" name="start" value="now" checked><label for="install-start-now" data-i18n="install.start_now"></label></div>
+                        <div class="checkbox-group"><input type="radio" id="install-start-wait" name="start" value="wait"><label for="install-start-wait" data-i18n="install.start_wait"></label></div>
+                    </div>
+                </div>
+                <p id="install-warning" class="alert alert-error" data-i18n="install.warning"></p>
+                <div id="install-result"></div>
+                <div class="setup-buttons">
+                    <button type="submit" class="btn btn-danger" aria-describedby="install-warning" data-i18n="install.confirm"></button>
+                    <button type="button" class="btn" onclick="closeModal('install-modal')" data-i18n="common.cancel">Cancel</button>
                 </div>
             </form>
         </div>
@@ -3281,6 +3403,7 @@
                         <button type="button" class="btn btn-success btn-sm" onclick="bulkWakeClientGroup()">Wake All (WOL)</button>
                         <button type="button" class="btn btn-primary btn-sm" onclick="bulkClearNextBootClientGroup()">Clear Next Boot on All</button>
                         <button type="button" class="btn btn-sm" onclick="bulkDeployDiskImageClientGroup()">Deploy Disk Image to All…</button>
+                        <button type="button" class="btn btn-sm" onclick="installClientGroup()" data-i18n="install.action_all"></button>
                     </div>
                     <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 10px;">
                         <select id="cg-bulk-nextboot-image" data-i18n-aria-label="groups.next_boot_image" aria-label="Image for the next boot of all members" style="flex: 1;"></select>
@@ -3512,6 +3635,7 @@
     <script src="i18n.js"></script>
     <script src="mirrors-i18n.js"></script>
     <script src="jobs-i18n.js"></script>
+    <script src="installs-i18n.js"></script>
     <script src="accessibility.js"></script>
     <script src="about.js"></script>
     <script src="app.js"></script>
@@ -3519,6 +3643,7 @@
     <script src="image-downloads.js"></script>
     <script src="drivers.js"></script>
     <script src="mirrors.js"></script>
+    <script src="installs.js"></script>
     <script src="boot-menu-emulator.js"></script>
     <script src="boot-menu-layout.js"></script>
     <script src="boot-menu.js"></script>

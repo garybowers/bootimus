@@ -159,17 +159,21 @@ func TestAutoInstallCandidatesOrder(t *testing.T) {
 	}
 }
 
-func TestInstallCompletedForAndDeployJobExists(t *testing.T) {
+func TestInstallStartedForAndDeployJobExists(t *testing.T) {
 	now := time.Now()
 	records := []models.InstallRecord{
 		{ImageFilename: "a.iso", State: models.InstallStateFailed, BootedAt: now},
+		{ImageFilename: "c.iso", State: models.InstallStateFailed, BootedAt: now, InstallingAt: &now},
+		{ImageFilename: "d.iso", State: models.InstallStateInstalling, BootedAt: now, InstallingAt: &now},
 		{ImageFilename: "b.iso", State: models.InstallStateCompleted, BootedAt: now},
 	}
-	if InstallCompletedFor(records, "a.iso") {
-		t.Error("a failed install must not count as completed")
+	if InstallStartedFor(records, "a.iso") {
+		t.Error("an install that never reached the installer must not count as started")
 	}
-	if !InstallCompletedFor(records, "b.iso") {
-		t.Error("expected b.iso to be completed")
+	for _, image := range []string{"b.iso", "c.iso", "d.iso"} {
+		if !InstallStartedFor(records, image) {
+			t.Errorf("the disk may have been erased by %s, so it must not install again by itself", image)
+		}
 	}
 	seven, eight := uint(7), uint(8)
 	jobs := []*models.DiskJob{{Kind: models.DiskJobKindCapture, DiskImageID: &seven}, {Kind: models.DiskJobKindDeploy, DiskImageID: &eight}}

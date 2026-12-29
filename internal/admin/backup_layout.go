@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"bootimus/internal/storage"
+	"bootimus/internal/unattended"
 )
 
 var backupSkipDirs = map[string]bool{
@@ -27,6 +28,7 @@ var backupSkipFiles = map[string]bool{
 	"bootimus.db-wal":     true,
 	"bootimus.db-shm":     true,
 	"bootimus.db-journal": true,
+	unattended.KeyFile:    true,
 }
 
 func sameDir(a, b string) bool {

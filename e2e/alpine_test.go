@@ -200,7 +200,10 @@ func (h *harness) alpineStage(b *bootimus) {
 	})
 
 	b.mustAPI(http.MethodPost, "/api/clients", map[string]any{"mac_address": macAlpine, "name": "e2e-alpine"})
-	b.mustAPI(http.MethodPost, "/api/clients/next-boot", map[string]string{"mac_address": macAlpine, "image_filename": alpineISO})
+	setNextBoot := func() {
+		b.mustAPI(http.MethodPost, "/api/clients/next-boot", map[string]string{"mac_address": macAlpine, "image_filename": alpineISO})
+	}
+	setNextBoot()
 	preview := b.mustAPI(http.MethodGet, "/api/clients/menu-preview?mac="+macAlpine, nil)["data"].(map[string]any)
 	if fmt.Sprint(preview["next_boot_image"]) == "" {
 		t.Fatalf("menu preview does not show the next-boot image: %v", preview)
@@ -211,7 +214,16 @@ func (h *harness) alpineStage(b *bootimus) {
 	}
 
 	bootRequestsBefore := b.metric("bootimus_http_boot_requests_total")
-	v := h.startVM(vmOptions{name: "alpine", mac: macAlpine, bootfile: loaderBIOS, tftpDir: h.stagingDir(b)})
+	options := vmOptions{name: "alpine", mac: macAlpine, bootfile: loaderBIOS, tftpDir: h.stagingDir(b)}
+	v := h.startVM(options)
+	if h.kernelStayedSilent(v, func() bool { return b.metric("bootimus_http_boot_requests_total") >= bootRequestsBefore+2 }) {
+		t.Logf("RETRIED: the kernel and initrd were fetched, but Linux printed nothing; restarting the VM once. Serial tail:\n%s", v.serialTail())
+		v.stop()
+		setNextBoot()
+		bootRequestsBefore = b.metric("bootimus_http_boot_requests_total")
+		options.name = "alpine-retry"
+		v = h.startVM(options)
+	}
 
 	h.waitFor(h.scale(2*time.Minute), "Alpine kernel booting on the serial console", func() (bool, string) {
 		return v.serialContains(serialLinuxBanner) && v.serialContains(serialAlpineInit), v.serialTail()
@@ -248,4 +260,22 @@ func (h *harness) alpineStage(b *bootimus) {
 	if len(logs) == 0 {
 		t.Errorf("the boot left no entry in the client's boot history")
 	}
+}
+
+func (h *harness) kernelStayedSilent(v *vm, fetched func() bool) bool {
+	var silentSince time.Time
+	deadline := time.Now().Add(h.scale(2 * time.Minute))
+	for time.Now().Before(deadline) {
+		if v.serialContains(serialLinuxBanner) || v.exited() {
+			return false
+		}
+		if silentSince.IsZero() && fetched() {
+			silentSince = time.Now()
+		}
+		if !silentSince.IsZero() && time.Since(silentSince) > h.scale(45*time.Second) {
+			return true
+		}
+		time.Sleep(time.Second)
+	}
+	return false
 }

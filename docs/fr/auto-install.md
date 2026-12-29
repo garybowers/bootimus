@@ -5,6 +5,7 @@ Lance des installations sans surveillance sur Windows, Ubuntu, Debian, les distr
 ## Table des matières
 
 - [Vue d'ensemble](#vue-densemble)
+- [Installer sans écrire de fichier](#installer-sans-écrire-de-fichier)
 - [Formats supportés](#formats-supportés)
 - [La bibliothèque de fichiers](#la-bibliothèque-de-fichiers)
 - [Attacher des fichiers](#attacher-des-fichiers)
@@ -32,6 +33,30 @@ Les configs d'auto-installation sont stockées dans une bibliothèque par distro
 
 Bootimus sert le fichier rendu en HTTP sur l'endpoint auto-install. Les installeurs Linux le récupèrent via un paramètre kernel ; pour Windows, wimboot télécharge la même URL comme `initrd` supplémentaire et l'injecte dans le RAM disk WinPE sous le nom `AutoUnattend.xml`, pour que `setup.exe /unattend:` le récupère automatiquement (voir [Notes Windows](#notes-windows)).
 
+## Installer sans écrire de fichier
+
+Tu n'as pas besoin de fichier de réponses pour Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux ou Windows. Décris la machine dans un [profil de déploiement](../en/deployment-profiles.md) et Bootimus écrit le fichier.
+
+1. Ouvre **Clients** → **Deployment Profiles** → **Add Deployment Profile** et choisis **Remplir les réglages ici**.
+2. Ajoute un ou plusieurs comptes, chacun avec un mot de passe, des clés SSH ou les deux. Choisis le disque, la langue, le clavier, le fuseau horaire, des paquets supplémentaires, un [miroir de paquets](package-mirrors.md) et les commandes finales. **Dupliquer** copie un profil, avec ses mots de passe enregistrés, quand il te faut une variante.
+3. Dans **Clients**, coche les machines et clique sur **Installer**. Choisis **Maintenant** pour les redémarrer par la gestion à distance ou les réveiller, ou laisse l'installation commencer à leur prochain démarrage réseau.
+
+```bash
+bootimus install web-01 web-02 --profile web-servers --start
+bootimus install list
+bootimus install cancel 12
+```
+
+**L'installation n'a lieu qu'une fois.** Chaque clic ou commande autorise une installation et efface le disque. Ensuite, la machine redémarre sur son disque, même si elle ne donne jamais de nouvelles. Une installation qui n'a pas commencé sous 24 heures expire. Suis la progression dans **Tâches** : en attente, installation en cours, terminée, échec ou annulée.
+
+**Disques.** Si une machine a plusieurs disques, l'installation s'arrête par défaut sans rien effacer. Choisis le premier disque ou indique-en un dans le profil, ou indique-le en cliquant sur **Installer**.
+
+**Clé de produit Windows.** Laisse-la vide pour utiliser la clé d'installation fournie avec l'ISO. Elle installe l'édition choisie, mais n'active pas Windows ; fais-le ensuite.
+
+**Mots de passe.** Pour Linux, Bootimus ne garde qu'un hash. Windows a besoin du mot de passe lui-même : il est chiffré avec une clé placée dans `data/secrets.key`. Aucun n'est réaffiché. Les sauvegardes ne contiennent pas cette clé : après une restauration sur un autre serveur, saisis de nouveau les mots de passe et clés de produit Windows, ou copie le fichier toi-même. Les machines récupèrent leurs réglages en HTTP non chiffré, et seulement tant que leur installation est ouverte : utilise un réseau de démarrage de confiance et préfère les clés SSH. Un administrateur avec une clé SSH et sans mot de passe peut utiliser `sudo` sans mot de passe.
+
+**Avant de commencer.** Extrais les fichiers de boot de l'image. Debian a aussi besoin de ses **fichiers netboot**, et Windows a besoin de [SMB et Patch SMB](#notes-windows). Si une image Windows contient plusieurs éditions, indiques-en une dans le profil. Arch Linux ne peut pas être installé ainsi sur LVM. Ubuntu charge toute son ISO en mémoire : la machine a donc besoin de plus de mémoire que la taille de l'ISO (voir [Images](images.md)). Lance les installations depuis le serveur principal ; une [réplique](multi-site.md) ne les exécute pas.
+
 ## Formats supportés
 
 | Famille de distro | Format | Extension de fichier | Détecté comme |
@@ -44,6 +69,7 @@ Bootimus sert le fichier rendu en HTTP sur l'endpoint auto-install. Les installe
 | openSUSE Leap 16 / Tumbleweed / SLES 16 | profil Agama | `.json`, `.jsonnet` sous `opensuse/` | `agama` |
 | Fedora CoreOS / Flatcar | config Ignition | `.ign` | `ignition` |
 | Proxmox VE | fichier de réponse | `.toml` sous `proxmox/` | `proxmox` |
+| Arch Linux | script shell | `.sh` sous `arch/` | `script` |
 | Tout le reste | brut | n'importe quelle | `generic` |
 
 Le type est dérivé de l'extension du fichier et du répertoire de distro dans lequel il vit : un fichier `.xml` est donc un document autounattend sous `windows/` mais un profil AutoYaST sous `opensuse/`. Le type détermine le label affiché dans l'UI, l'en-tête `Content-Type` quand le fichier est servi, et le paramètre kernel que le menu de boot ajoute :
@@ -58,6 +84,7 @@ Le type est dérivé de l'extension du fichier et du répertoire de distro dans 
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal` (Fedora CoreOS) ou `flatcar.first_boot=1 ignition.config.url=<url>` (Flatcar) | `application/json` |
 | `proxmox` | aucun (l'installeur récupère lui-même le fichier de réponse, voir [Proxmox VE](#proxmox-ve-fichier-de-réponse)) | `application/toml` |
+| `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | aucun | `text/plain` |
 
 `<url>` vaut `http://<server>:8080/autoinstall/<image-filename>?mac=<mac>`. Un fichier `generic` est servi sur demande mais aucun installeur n'en est informé ; choisis l'un des formats spécifiques si tu veux que le menu de boot le passe à l'installeur.
@@ -435,7 +462,6 @@ Certaines distributions n'ont aucun moyen de récupérer un fichier d'installati
 - **Alpine Linux** — `setup-alpine -f <answerfile>` est une commande que tu lances après le boot ; l'installeur n'a aucun hook en paramètre kernel pour en récupérer un.
 - **NixOS** — l'installation est un `nixos-install` piloté par une configuration que tu écris sur la cible ; l'ISO live n'a pas d'installeur sans surveillance.
 - **FreeBSD** — les scripts `bsdinstall` sont lus depuis le média local ou `BSDINSTALL_SCRIPT` dans l'environnement, pas depuis une URL sur la ligne de commande du loader.
-- **Arch Linux** — l'ISO live n'a pas d'installeur ; `archinstall` peut prendre un fichier de config, mais il faut le récupérer et le lancer à la main ou depuis un profil custom.
 
 Pour celles-ci, boote l'image live et lance l'installeur depuis une session SSH ou un script custom à la place.
 

@@ -87,7 +87,7 @@ func TestWindowsAnswerSurvivesSMBRepatch(t *testing.T) {
 		for _, current := range []*models.Client{client, second} {
 			menu := srv.generateIPXEMenuWithAccess([]models.Image{*saved}, current.MACAddress, 0, 0, bootMenuAccess{})
 			answerURL := "http://10.0.0.1:8080/autoinstall/win11.iso?mac=" + current.MACAddress
-			if !strings.Contains(menu, "initrd --name AutoUnattend.xml "+answerURL+" AutoUnattend.xml || goto failed") {
+			if !strings.Contains(menu, "initrd --name AutoUnattend.xml "+answerURL+"&platform=${platform} AutoUnattend.xml || goto failed") {
 				t.Fatalf("rendered answer disappeared after %s re-patch:\n%s", revision, menu)
 			}
 			response := httptest.NewRecorder()
