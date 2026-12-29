@@ -348,7 +348,6 @@ services:
 **Before 1.0**
 
 - Test disk imaging, remote consoles, remote power control, iSCSI and BSD booting on real hardware ([sponsoring helps](https://github.com/sponsors/garybowers))
-- Test upgrades from older releases, on SQLite and PostgreSQL
 - Boot Ubuntu 26.04 with the NFS boot method
 
 **Later**
