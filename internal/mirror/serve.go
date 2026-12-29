@@ -187,6 +187,10 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		storageUnavailable(w)
 		return
 	}
+	if errors.Is(err, ErrEmpty) {
+		http.Error(w, "Nothing to serve yet: "+err.Error(), http.StatusNotFound)
+		return
+	}
 	if err != nil {
 		http.NotFound(w, r)
 		return

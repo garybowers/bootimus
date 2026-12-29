@@ -115,6 +115,39 @@ function mirrorProgress(sync) {
     return `<div class="mirror-progress"><div class="progress-bar progress-bar-lg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="${mirrorText(`mirrors.state.${sync.state}`)}"><div class="progress-fill" style="width: ${percent}%"></div></div><div class="progress-text">${escapeHtml(label)}</div></div>`;
 }
 
+function mirrorAlert(title, text, { kind = 'warning', buttons = [] } = {}) {
+    const actions = buttons.length ? `<div class="mirror-buttons admin-only">${buttons.join('')}</div>` : '';
+    return `<div class="alert alert-${kind}"><strong>${title}</strong><p>${text}</p>${actions}</div>`;
+}
+
+function mirrorGuide(mirror) {
+    if (mirror.storage_error || mirror.sync.state === 'moving') return '';
+    if (!mirror.enabled) return mirrorAlert(mirrorText('mirrors.guide.off'), mirrorText('mirrors.guide.off_help'));
+    const latest = mirror.snapshots[0]?.id;
+    if (!latest && mirrorBusy(mirror)) {
+        const channels = mirror.channels.filter(c => !c.follow).map(c => c.name).join(', ');
+        const after = channels ? ` ${mirrorText('mirrors.guide.promote_later', { channels })}` : '';
+        return mirrorAlert(mirrorText('mirrors.guide.syncing'), mirrorText('mirrors.guide.syncing_help') + after, { kind: 'info' });
+    }
+    if (!latest) {
+        return mirrorAlert(mirrorText('mirrors.guide.sync'), mirrorText('mirrors.guide.sync_help'), { buttons: [mirrorButton('sync', 'mirrors.sync', { name: mirror.name }, 'btn-primary')] });
+    }
+    const empty = mirror.channels.filter(c => !c.snapshot_id).map(c => c.name);
+    if (!empty.length) return '';
+    const buttons = empty.map(channel => `<button type="button" class="btn btn-sm btn-primary" data-mirror-action="release" data-release="${escapeHtml(channel)}" data-snapshot="${latest}">${mirrorText('mirrors.guide.promote_button', { channel, id: latest })}</button>`);
+    return mirrorAlert(mirrorText('mirrors.guide.promote'), mirrorText('mirrors.guide.promote_help', { channels: empty.join(', ') }), { buttons });
+}
+
+function renderMirrorGuide() {
+    const target = mirrorEl('mirror-guide');
+    const html = mirrorGuide(mirrorDetail);
+    if (target.dataset.shown === html) return;
+    target.dataset.shown = html;
+    const focused = target.contains(document.activeElement);
+    target.innerHTML = html;
+    if (focused) (target.querySelector('button') || mirrorEl('mirror-detail-title')).focus();
+}
+
 function mirrorSchedule(value) {
     if (!value) return t('mirrors.schedule.manual');
     if (value === MIRROR_SCHEDULES.daily) return t('mirrors.schedule.daily');
@@ -150,7 +183,7 @@ function renderMirrorList() {
         <tr>
             <td><button type="button" class="mirror-link" data-mirror-action="open" data-name="${escapeHtml(mirror.name)}">${escapeHtml(mirror.name)}</button><div class="mirror-sub">${escapeHtml(mirror.format)}</div></td>
             <td>${mirrorStateBadge(mirror)}${mirrorProgress(mirror.sync)}${mirror.sync.state === 'failed' ? `<div class="mirror-sub mirror-message">${escapeHtml(mirror.sync.message)}</div>` : ''}${mirror.storage_error ? `<div class="mirror-sub mirror-message">${escapeHtml(mirror.storage_error)}</div>` : ''}</td>
-            <td>${mirror.channels.map(c => `<div>${escapeHtml(c.name)} <span class="mirror-sub">${c.snapshot_id ? `#${c.snapshot_id}` : mirrorText('mirrors.channel_empty')}</span></div>`).join('')}</td>
+            <td>${mirror.channels.map(c => `<div>${escapeHtml(c.name)} ${c.snapshot_id ? `<span class="mirror-sub">#${c.snapshot_id}</span>` : mirror.sync.success_at ? `<span class="badge badge-warning">${mirrorText('mirrors.needs_promote')}</span>` : `<span class="mirror-sub">${mirrorText('mirrors.channel_empty')}</span>`}</div>`).join('')}</td>
             <td>${escapeHtml(mirrorDate(mirror.sync.success_at))}</td>
             <td>${escapeHtml(mirrorSchedule(mirror.schedule))}</td>
             <td>${mirrorDiskUse(mirror)}<div class="mirror-sub">${escapeHtml(mirrorLocationName(mirror.location))}</div></td>
@@ -277,6 +310,7 @@ function renderMirrorDetail() {
         + (['failed', 'interrupted', 'cancelled'].includes(mirror.sync.state) ? `<p class="alert alert-error mirror-message">${escapeHtml(mirror.sync.message)}</p>` : '')
         + (mirror.storage_error ? `<p class="alert alert-error mirror-message">${escapeHtml(mirror.storage_error)}</p>` : '')
         + mirror.warnings.map(warning => `<p class="alert alert-info">${escapeHtml(warning)}</p>`).join('');
+    renderMirrorGuide();
     renderMirrorChannels(chosen);
     renderMirrorSnapshots();
 }
@@ -379,6 +413,7 @@ const mirrorActions = {
         delete select.dataset.chosen;
         return runMirrorAction(() => mirrorAPI('/promote', { method: 'POST', query: { name: mirrorDetail.name }, body: { channel, snapshot: select.value } }));
     },
+    release: button => runMirrorAction(() => mirrorAPI('/promote', { method: 'POST', query: { name: mirrorDetail.name }, body: { channel: button.dataset.release, snapshot: button.dataset.snapshot } })),
     rollback: button => runMirrorAction(() => mirrorAPI('/rollback', { method: 'POST', query: { name: mirrorDetail.name }, body: { channel: button.dataset.channel } })),
     setup: button => showMirrorSetup(button.dataset.channel),
     compare: button => compareMirror(button.dataset.from, button.dataset.to),
@@ -437,6 +472,8 @@ async function showMirrorSetup(channel) {
     try {
         const files = (await mirrorAPI('/client-config', { query: { name: mirrorDetail.name, channel } })).data;
         mirrorEl('mirror-setup-title').textContent = t('mirrors.setup_title', { name: mirrorDetail.name, channel });
+        const empty = mirrorDetail.channels.some(c => c.name === channel && !c.snapshot_id);
+        mirrorEl('mirror-setup-warning').innerHTML = empty ? mirrorAlert(mirrorText('mirrors.guide.empty', { channel }), mirrorText(mirrorDetail.snapshots.length ? 'mirrors.guide.empty_promote' : 'mirrors.guide.empty_sync')) : '';
         mirrorEl('mirror-setup-files').innerHTML = files.map((file, i) => `
             <section class="mirror-setup-file">
                 <div class="mirror-setup-head"><code>${escapeHtml(file.path)}</code><button type="button" class="btn btn-sm read-ok" data-mirror-copy="${i}">${mirrorText('mirrors.copy')}</button></div>

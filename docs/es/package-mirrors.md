@@ -27,7 +27,7 @@ Los paquetes que comparten varias instantáneas se guardan una sola vez, así qu
 2. Elige una distribución. Todos los ajustes se pueden cambiar.
 3. Haz clic en **Check Size** para ver cuánto se descargaría y luego en **Save**.
 4. Haz clic en **Sync Now**. Puedes detener una sincronización en cualquier momento; la siguiente continúa donde se quedó.
-5. Haz clic en **Promote** junto a `stable`.
+5. Haz clic en **Promote** junto a `stable`. Es fácil pasar por alto este paso: hasta entonces `stable` está vacío y los equipos que lo usan reciben un error «no encontrado» (404). La página te indica qué canales siguen vacíos.
 6. Haz clic en **Machine Setup** en un canal y copia los ajustes a tus equipos.
 
 Lo mismo desde la línea de comandos:

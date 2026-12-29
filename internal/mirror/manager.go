@@ -38,6 +38,7 @@ const (
 var (
 	ErrBusy     = errors.New("this mirror is already syncing or being changed")
 	ErrNotFound = errors.New("not found")
+	ErrEmpty    = errors.New("no snapshot yet")
 	ErrInUse    = errors.New("in use")
 )
 
@@ -375,7 +376,7 @@ func (m *Manager) FindSnapshot(name, ref string) (*models.PackageSnapshot, error
 		return nil, err
 	}
 	if len(snapshots) == 0 {
-		return nil, fmt.Errorf("mirror %q has no snapshots yet; sync it first", name)
+		return nil, fmt.Errorf("mirror %q has %w; sync it first", name, ErrEmpty)
 	}
 	if ref == "" || ref == "latest" {
 		return snapshots[0], nil
@@ -389,7 +390,7 @@ func (m *Manager) FindSnapshot(name, ref string) (*models.PackageSnapshot, error
 			return nil, fmt.Errorf("snapshot %q: %w", ref, ErrNotFound)
 		}
 		if channel.SnapshotID == nil {
-			return nil, fmt.Errorf("channel %q has no snapshot yet", ref)
+			return nil, fmt.Errorf("channel %q has %w; promote one to it first", ref, ErrEmpty)
 		}
 		id = *channel.SnapshotID
 	}
@@ -424,7 +425,7 @@ func (m *Manager) SaveChannel(name, channel string, follow bool) (*models.Packag
 		return c, nil
 	}
 	latest, err := m.Promote(name, channel, "latest")
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, ErrEmpty) {
 		return c, nil
 	}
 	return latest, err

@@ -195,7 +195,7 @@ func (o *Orders) Machine(record *models.InstallRecord, profile *models.Deploymen
 	if !mirror.Enabled || !slices.ContainsFunc(channels, func(c *models.PackageChannel) bool {
 		return c.Name == profile.Setup.MirrorChannel && c.SnapshotID != nil
 	}) {
-		return machine, fmt.Errorf("the package mirror %s has nothing in its %s channel yet; sync it first", mirror.Name, profile.Setup.MirrorChannel)
+		return machine, fmt.Errorf("the package mirror %s has nothing in its %s channel yet; sync the mirror and promote a snapshot to the channel", mirror.Name, profile.Setup.MirrorChannel)
 	}
 	machine.Mirror = mirror
 	return machine, nil

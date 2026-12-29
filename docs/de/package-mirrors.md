@@ -27,7 +27,7 @@ Pakete, die in mehreren Snapshots vorkommen, werden nur einmal gespeichert. Zus�
 2. Wähle eine Distribution. Jede Einstellung lässt sich ändern.
 3. Klicke auf **Check Size**, um die Download-Größe zu sehen, und dann auf **Save**.
 4. Klicke auf **Sync Now**. Du kannst eine Synchronisierung jederzeit anhalten; die nächste macht dort weiter.
-5. Klicke neben `stable` auf **Promote**.
+5. Klicke neben `stable` auf **Promote**. Dieser Schritt wird leicht übersehen: Bis dahin ist `stable` leer, und Rechner, die den Kanal verwenden, erhalten den Fehler „Nicht gefunden“ (404). Die Seite zeigt dir, welche Kanäle noch leer sind.
 6. Klicke bei einem Kanal auf **Machine Setup** und kopiere die Einstellungen auf deine Rechner.
 
 Dasselbe auf der Kommandozeile:

@@ -719,3 +719,24 @@ func TestKeyURLsArePinnedByFingerprint(t *testing.T) {
 		})
 	}
 }
+
+func TestChannelCanFollowBeforeTheFirstSync(t *testing.T) {
+	e, u := newEnv(t), newUpstream(t)
+	e.pacman(u)
+	u.pacmanRepo("core", "x86_64", bashPackage("1"))
+	if channel, err := e.m.SaveChannel("arch", "stable", true); err != nil || !channel.Follow {
+		t.Fatalf("follow before the first sync = %+v, %v", channel, err)
+	}
+	e.sync("arch")
+	e.want("arch/stable/"+coreDir+"bash-1-x86_64.pkg.tar.zst", http.StatusOK, "bash 1")
+}
+
+func TestEmptyChannelSaysWhyNothingIsServed(t *testing.T) {
+	e, u := newEnv(t), newUpstream(t)
+	e.pacman(u)
+	u.pacmanRepo("core", "x86_64", bashPackage("1"))
+	e.want("arch/stable/"+coreDir+"core.db", http.StatusNotFound, "Nothing to serve yet: mirror \"arch\" has no snapshot yet; sync it first\n")
+	e.sync("arch")
+	e.want("arch/stable/"+coreDir+"core.db", http.StatusNotFound, "Nothing to serve yet: channel \"stable\" has no snapshot yet; promote one to it first\n")
+	e.want("arch/other/"+coreDir+"core.db", http.StatusNotFound, "404 page not found\n")
+}

@@ -38,6 +38,7 @@
     --alert-success-bg: #ecfdf5;
     --alert-error-bg: #fef2f2;
     --alert-info-bg: #f5f5f5;
+    --alert-warning-bg: #fffbeb;
     --modal-overlay: rgba(0, 0, 0, 0.3);
 }
 
@@ -71,6 +72,7 @@
     --alert-success-bg: #052e16;
     --alert-error-bg: #450a0a;
     --alert-info-bg: #1e1e1e;
+    --alert-warning-bg: #2d1f05;
     --modal-overlay: rgba(0, 0, 0, 0.7);
 }
 
@@ -598,6 +600,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; flex: n
 .alert-success { background: var(--alert-success-bg); }
 .alert-error { background: var(--alert-error-bg); }
 .alert-info { background: var(--alert-info-bg); }
+.alert-warning { background: var(--alert-warning-bg); border-left: 4px solid var(--warning); }
 
 /* Key/value editors for client and group variables */
 .kv-editor:not(:empty) { margin-bottom: 8px; }
@@ -942,13 +945,14 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
 .mirror-empty { color: var(--text-secondary); padding: 20px; }
 .mirror-message { overflow-wrap: anywhere; white-space: normal; max-width: 480px; }
 .alert.mirror-message { max-width: none; }
+#mirror-guide .alert { margin: 12px 12px 0; }
 .mirror-link { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 .mirror-link:hover { text-decoration: underline; }
 .mirror-actions { white-space: nowrap; }
 .mirror-progress { min-width: 220px; margin-top: 6px; }
 .mirror-heading { display: flex; align-items: center; gap: 12px; padding: 12px 12px 0; }
 .mirror-heading h2 { padding: 0; margin: 0; }
-.card > .mirror-heading + .mirror-body + .toolbar { padding-top: 12px; }
+#mirror-guide + .toolbar { padding-top: 12px; }
 .mirror-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 0 12px 12px; margin: 0; font-size: 13px; }
 .mirror-facts dt { color: var(--text-secondary); font-size: 12px; margin-bottom: 2px; }
 .mirror-facts dd { margin: 0; overflow-wrap: anywhere; }

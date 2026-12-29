@@ -27,7 +27,7 @@ Packages shared by several snapshots are stored once, so extra snapshots only ta
 2. Choose a distribution. Every setting can be changed.
 3. Click **Check Size** to see how much would be downloaded, then **Save**.
 4. Click **Sync Now**. You can stop a sync at any time; the next one carries on from where it stopped.
-5. Click **Promote** next to `stable`.
+5. Click **Promote** next to `stable`. This step is easy to miss: until you do it, `stable` is empty and machines that use it get a "not found" (404) error. The page tells you which channels are still empty.
 6. Click **Machine Setup** on a channel and copy the settings to your machines.
 
 The same from the command line:

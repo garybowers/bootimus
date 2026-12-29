@@ -27,7 +27,7 @@ Les paquets communs à plusieurs instantanés ne sont stockés qu'une fois ; un 
 2. Choisis une distribution. Tous les réglages sont modifiables.
 3. Clique sur **Check Size** pour voir la taille du téléchargement, puis sur **Save**.
 4. Clique sur **Sync Now**. Tu peux arrêter une synchronisation à tout moment ; la suivante reprend là où elle s'est arrêtée.
-5. Clique sur **Promote** à côté de `stable`.
+5. Clique sur **Promote** à côté de `stable`. Cette étape s'oublie facilement : d'ici là, `stable` est vide et les machines qui l'utilisent reçoivent une erreur « introuvable » (404). La page t'indique quels canaux sont encore vides.
 6. Clique sur **Machine Setup** pour un canal et copie les réglages sur tes machines.
 
 La même chose en ligne de commande :

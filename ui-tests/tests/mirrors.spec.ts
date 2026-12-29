@@ -73,12 +73,31 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
     await expect(page.locator('#mirror-detail-title')).toBeFocused();
     await expect(page.locator('#mirror-facts')).toContainText('Never synced');
     await expect(page.locator('#mirror-facts')).toContainText('Manual only');
+    const guide = page.locator('#mirror-guide');
+    await expect(guide).toContainText('Next step: download the packages');
+    await expect(guide.getByRole('button', { name: 'Sync Now' })).toBeVisible();
+    await channel('stable').getByRole('button', { name: 'Machine Setup' }).click();
+    await expect(page.locator('#mirror-setup-warning')).toContainText('until the first sync finishes');
+    await page.locator('#mirror-setup-modal .modal-close').click();
 
     await sync(1);
+    await expect(guide).toContainText('Channels that are still empty: stable.');
+    await expect(guide.getByRole('button')).toHaveCount(1);
+    await expectAccessible(page);
+    await channel('stable').getByRole('button', { name: 'Machine Setup' }).click();
+    await expect(page.locator('#mirror-setup-warning')).toContainText('until you promote a snapshot to this channel');
+    await expectAccessible(page);
+    await page.locator('#mirror-setup-modal .modal-close').click();
+    await page.getByRole('button', { name: 'All mirrors' }).click();
+    const listed = page.locator('#mirrors-table tbody tr').filter({ hasText: name });
+    await expect(listed).toContainText('Needs promoting');
+    await expectAccessible(page);
+    await listed.getByRole('button', { name: 'Manage' }).click();
     await expect(channel('testing').locator('td').nth(1)).toHaveText(/^#\d+$/);
     await expect(channel('stable')).toContainText('empty');
-    await channel('stable').getByRole('button', { name: 'Promote' }).click();
+    await guide.getByRole('button', { name: /^Promote #\d+ to stable$/ }).click();
     await expect(channel('stable')).not.toContainText('empty');
+    await expect(guide).toBeEmpty();
 
     upstream.publish({ alpha: '2.0', gamma: '1.0' });
     await sync(2);
@@ -100,6 +119,7 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
 
     await channel('stable').getByRole('button', { name: 'Machine Setup' }).click();
     await expect(page.locator('#mirror-setup-files')).toContainText(`/mirror/${name}/stable`);
+    await expect(page.locator('#mirror-setup-warning')).toBeEmpty();
     await expectAccessible(page);
     await page.locator('#mirror-setup-modal .modal-close').click();
 
@@ -248,6 +268,42 @@ test('a custom distro profile can publish mirror presets', async ({ page }) => {
   await page.getByRole('button', { name: 'Add Mirror' }).click();
   await page.selectOption('#mirror-preset', `${id}-repo`);
   await expect(page.locator('#mirror-upstreams')).toHaveValue('https://packages.example.org');
+});
+
+test('a channel can follow new snapshots before the first sync, and a mirror that is off says so', async ({ page }) => {
+  const upstream = await startUpstream();
+  const name = `early-${uniqueSuffix()}`;
+  const guide = page.locator('#mirror-guide');
+  const stable = page.locator('#mirror-channels tbody tr').filter({ has: page.locator('strong', { hasText: 'stable' }) });
+  const turn = async (on: boolean) => {
+    await page.locator('#mirror-detail-buttons').getByRole('button', { name: 'Edit' }).click();
+    await page.locator('#mirror-enabled').setChecked(on);
+    await page.locator('#mirror-form button[type="submit"]').click();
+  };
+  try {
+    upstream.publish({ alpha: '1.0' });
+    await loginAsAdmin(page);
+    await page.evaluate(
+      ([name, url]) => (window as any).mirrorAPI('', { method: 'POST', body: { name, format: 'apt', enabled: true, upstreams: [url], repositories: ['./'], architectures: ['amd64'], parallel: 2, keep_snapshots: 4, min_free_gb: 0 } }),
+      [name, upstream.url],
+    );
+    await openTab(page, 'mirrors');
+    await page.locator('#mirrors-table').getByRole('button', { name, exact: true }).click();
+    const saved = page.waitForResponse((response) => response.url().includes('/api/mirrors/channels'));
+    await stable.locator('.mirror-follow').click();
+    expect((await saved).status()).toBe(200);
+    await expect(stable.locator('.mirror-follow')).toBeChecked();
+    await guide.getByRole('button', { name: 'Sync Now' }).click();
+    await expect(stable.locator('td').nth(1)).toHaveText(/^#\d+$/);
+    await expect(guide).toBeEmpty();
+    await turn(false);
+    await expect(guide).toContainText('This mirror is turned off');
+    await turn(true);
+    await expect(guide).toBeEmpty();
+    await page.evaluate((name) => (window as any).mirrorAPI('', { method: 'DELETE', query: { name } }), name);
+  } finally {
+    await upstream.close();
+  }
 });
 
 test('a read-only user can look at mirrors but not change them', async ({ page }) => {

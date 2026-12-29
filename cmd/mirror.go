@@ -646,6 +646,9 @@ var mirrorClientConfigCmd = &cobra.Command{
 			}
 			address = fmt.Sprintf("http://%s:%d", host, viper.GetInt("http_port"))
 		}
+		if _, err := m.FindSnapshot(item.Name, channel); errors.Is(err, mirror.ErrEmpty) {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %v. Until then, machines get a \"not found\" (404) error.\n", err)
+		}
 		out := cmd.OutOrStdout()
 		for i, file := range mirror.ClientConfig(item, channel, address) {
 			if i > 0 {
