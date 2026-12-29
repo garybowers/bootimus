@@ -114,7 +114,7 @@ func TestPackageMirrorsAPI(t *testing.T) {
 		t.Fatalf("plan for unsaved settings = %+v", plan)
 	}
 	var created mirrorState
-	env.call(t, http.MethodPost, "/api/mirrors", settings, http.StatusCreated, &created)
+	env.call(t, http.MethodPost, "/api/mirrors?approval=manual", settings, http.StatusCreated, &created)
 	if created.Schedule != "" || created.KeepSnapshots != 4 || !created.Enabled {
 		t.Errorf("defaults for a new mirror: %+v", created.PackageMirror)
 	}
@@ -178,6 +178,37 @@ func TestPackageMirrorsAPI(t *testing.T) {
 	if len(files) == 0 || !strings.Contains(files[0].Content, "http://10.0.0.1:8080/mirror/own/stable") {
 		t.Errorf("client configuration = %+v", files)
 	}
+
+	hold := map[string]interface{}{"channels": []string{"stable"}, "packages": []map[string]string{{"name": "alpha", "version": "1.0"}}, "note": "still testing 2.0"}
+	env.call(t, http.MethodPost, "/api/mirrors/pins?name=own", map[string]interface{}{"channels": []string{"stable"}, "packages": []map[string]string{{"name": "nope"}}}, http.StatusNotFound, nil)
+	env.call(t, http.MethodPost, "/api/mirrors/pins?name=own", hold, http.StatusOK, nil)
+	var held struct {
+		Pins []models.PackagePin `json:"pins"`
+	}
+	env.call(t, http.MethodGet, "/api/mirrors/detail?name=own", nil, http.StatusOK, &held)
+	if len(held.Pins) != 1 || held.Pins[0].Version != "1.0" || held.Pins[0].Newest != "2.0" || held.Pins[0].Kind != "hold" || held.Pins[0].CreatedBy == "" {
+		t.Errorf("held packages = %+v", held.Pins)
+	}
+	env.call(t, http.MethodGet, "/api/mirrors/client-config?name=own&channel=stable", nil, http.StatusOK, &files)
+	if len(files) != 2 || !strings.Contains(files[1].Content, "Pin: version 1.0\n") {
+		t.Errorf("client configuration with a hold = %+v", files)
+	}
+	var versions struct {
+		Versions []struct{ Version string } `json:"versions"`
+		Channels map[string]string          `json:"channels"`
+	}
+	env.call(t, http.MethodGet, "/api/mirrors/versions?name=own&package=alpha", nil, http.StatusOK, &versions)
+	if len(versions.Versions) != 2 || versions.Channels["stable"] != "1.0" || versions.Channels["testing"] != "2.0" {
+		t.Errorf("versions = %+v", versions)
+	}
+	var found []struct{ Name string }
+	env.call(t, http.MethodGet, "/api/mirrors/packages?name=own&q=ALP", nil, http.StatusOK, &found)
+	if len(found) != 1 || found[0].Name != "alpha" {
+		t.Errorf("packages = %+v", found)
+	}
+	env.call(t, http.MethodDelete, "/api/mirrors/pins?name=own&channel=stable&package=alpha", nil, http.StatusOK, nil)
+	env.call(t, http.MethodDelete, "/api/mirrors/pins?name=own&channel=stable&package=alpha", nil, http.StatusNotFound, nil)
+
 	env.call(t, http.MethodPost, "/api/mirrors/sync/cancel?name=own", nil, http.StatusConflict, nil)
 	env.call(t, http.MethodDelete, "/api/mirrors?name=own", nil, http.StatusOK, nil)
 	env.call(t, http.MethodGet, "/api/mirrors/detail?name=own", nil, http.StatusNotFound, nil)

@@ -226,12 +226,17 @@ func (m Machine) packageScript() string {
 }
 
 func (m Machine) repositoryScript() string {
-	if m.Mirror == nil || m.Mirror.Format != mirror.FormatRPM {
+	if m.Mirror == nil || m.Mirror.Format == mirror.FormatPacman {
 		return ""
 	}
+	files := mirror.ClientConfig(m.Mirror, m.Setup.MirrorChannel, m.ServerURL, m.Held...)
 	var out strings.Builder
-	out.WriteString("for file in /etc/yum.repos.d/*.repo; do sed -i 's/^enabled=1/enabled=0/' \"$file\"; done\n")
-	for _, file := range mirror.ClientConfig(m.Mirror, m.Setup.MirrorChannel, m.ServerURL) {
+	if m.Mirror.Format == mirror.FormatAPT {
+		files = files[1:]
+	} else {
+		out.WriteString("for file in /etc/yum.repos.d/*.repo; do sed -i 's/^enabled=1/enabled=0/' \"$file\"; done\n")
+	}
+	for _, file := range files {
 		fmt.Fprintf(&out, "printf '%%s' %s >%s\nchmod 644 %s\n", shellQuote(file.Content), shellQuote(file.Path), shellQuote(file.Path))
 	}
 	return out.String()

@@ -333,11 +333,22 @@ func (m *Manager) runSync(ctx context.Context, mirror *models.PackageMirror, p *
 		return nil, fmt.Errorf("list channels: %w", err)
 	}
 	for _, c := range channels {
-		if c.Follow {
-			if err := m.moveChannel(mirror.Name, c, result.Snapshot.ID); err != nil {
-				return nil, err
-			}
+		if !c.Follow || (c.SnapshotID != nil && *c.SnapshotID == result.Snapshot.ID) {
+			continue
 		}
+		err := m.settle(ctx, mirror, store, c, result.Snapshot, false)
+		var blocked *BlockedError
+		if errors.As(err, &blocked) {
+			c.Blocked = err.Error()
+			result.Notices = append(result.Notices, err.Error()+". The channel stays where it is")
+			err = m.store.SavePackageChannel(c)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := m.refreshPins(mirror, store); err != nil {
+		return nil, err
 	}
 	if err := m.applyRetention(mirror); err != nil {
 		return nil, err

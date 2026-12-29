@@ -15,7 +15,7 @@ Neue Spiegel haben zwei Kanäle:
 | Kanal | Verhalten |
 |-------|-----------|
 | `testing` | Wechselt nach jeder Synchronisierung zum neuen Snapshot |
-| `stable` | Bleibt leer, bis du einen Snapshot freigibst, und wechselt nur bei erneuter Freigabe |
+| `stable` | Ebenso, außer du willst Updates erst freigeben: Dann wechselt er nur, wenn du einen Snapshot freigibst |
 
 Du kannst dieses Schema anpassen: Kanäle hinzufügen und löschen und für jeden festlegen, ob er neuen Snapshots folgt.
 
@@ -24,10 +24,10 @@ Pakete, die in mehreren Snapshots vorkommen, werden nur einmal gespeichert. Zus�
 ## Schnellstart
 
 1. Öffne **Package Mirrors** und klicke auf **Add Mirror**.
-2. Wähle eine Distribution. Jede Einstellung lässt sich ändern.
+2. Wähle eine Distribution. Jede Einstellung lässt sich ändern. Unter **New updates** legst du fest, ob sie deine Rechner automatisch erreichen (Standard) oder erst nach deiner Freigabe.
 3. Klicke auf **Check Size**, um die Download-Größe zu sehen, und dann auf **Save**.
 4. Klicke auf **Sync Now**. Du kannst eine Synchronisierung jederzeit anhalten; die nächste macht dort weiter.
-5. Klicke neben `stable` auf **Promote**.
+5. Wenn du Updates selbst freigeben willst, klicke neben `stable` auf **Promote**. Bis dahin ist `stable` leer, und Rechner, die den Kanal verwenden, erhalten den Fehler „Nicht gefunden“ (404). Die Seite zeigt dir, welche Kanäle noch leer sind.
 6. Klicke bei einem Kanal auf **Machine Setup** und kopiere die Einstellungen auf deine Rechner.
 
 Dasselbe auf der Kommandozeile:
@@ -37,13 +37,14 @@ bootimus mirror presets
 bootimus mirror add arch --preset arch
 bootimus mirror plan arch
 bootimus mirror sync arch
-bootimus mirror promote arch stable
 bootimus mirror client-config arch stable
 ```
 
 Die Befehle verwenden dieselbe Konfiguration wie der Server (`--data-dir`, `--config` oder Umgebungsvariablen) und können laufen, während er läuft.
 
 ## Updates zurückhalten
+
+Standardmäßig gibt jede Synchronisierung ihre Updates für alle Kanäle frei. Um sie erst zu testen, wähle beim Hinzufügen eines Spiegels **Only release them to stable after I approve them** (`--manual` auf der Kommandozeile) oder entferne später neben `stable` das Häkchen bei **Releases updates automatically**. Dann bekommt `testing` jedes Update, und `stable` wartet auf dich:
 
 ```bash
 bootimus mirror sync arch                      # testing bekommt die neuen Pakete, stable nicht
@@ -55,6 +56,43 @@ bootimus mirror rollback arch stable           # zurück zum vorherigen Snapshot
 Ein Zurücksetzen ändert, was der Kanal anbietet. Rechner, die die neueren Pakete schon installiert haben, behalten sie, bis sie ein Downgrade ausführen, zum Beispiel mit `pacman -Syuu` oder `dnf distro-sync`; bei apt müssen die älteren Versionen angegeben oder gepinnt werden.
 
 Die Webseite markiert einen Kanal mit **Behind**, wenn es einen neueren Snapshot gibt, und **Compare with Latest** listet die Pakete auf, die sich ändern würden.
+
+## Einzelne Pakete halten
+
+Macht ein Paket Probleme, kannst du es auf einer älteren Version halten, während alles andere weiterläuft. Klicke unter **Held and approved packages** auf **Hold Packages**, suche das Paket und wähle Version, Kanäle und eine Notiz. Das Paket bleibt über spätere Synchronisierungen und Freigaben hinweg gehalten, bis du auf **Stop Holding** klickst.
+
+```bash
+bootimus mirror versions arch linux-firmware-atheros
+bootimus mirror hold arch linux-firmware-atheros=20261124-1 --note "WLAN bricht ab"
+bootimus mirror holds arch
+bootimus mirror unhold arch linux-firmware-atheros
+```
+
+- Ohne Versionsangabe bleibt das Paket bei der Version, die der Kanal gerade hat.
+- Ältere Versionen kommen aus früheren Snapshots oder aus dem Archiv der Distribution. Die Vorlagen für Arch und Fedora enthalten dessen Adresse; bei anderen Spiegeln trägst du sie unter **Archive of older packages** (`--archive`) ein. Signaturen werden wie bei einer Synchronisierung geprüft.
+- Rechner, die die neuere Version schon installiert haben, kehren mit `pacman -Syuu` oder `dnf distro-sync` zurück.
+
+### Prüfung der Abhängigkeiten
+
+Bevor sich etwas ändert, prüft Bootimus, ob ein anderes Paket im Kanal die neuere Version braucht, bei Arch auch anhand der Bibliotheken in den Paketen. Falls ja, listet es die Probleme auf und ändert nichts. **Add What They Need** (`--with-needed`) nimmt die zusammengehörigen Pakete dazu, **Go Ahead Anyway** (`--force`) nimmt die Probleme in Kauf. `--dry-run` prüft nur.
+
+Dieselbe Prüfung läuft bei jedem Wechsel des Kanals. Passt ein neuer Snapshot nicht mehr zu einem gehaltenen Paket, bleibt der Kanal, wo er ist, und die Seite nennt den Grund.
+
+### Debian und Ubuntu
+
+apt akzeptiert nur Paketlisten, die von der Distribution signiert sind, daher kann Bootimus sie nicht ändern. Stattdessen wird das Halten zu einer Einstellungsdatei in **Machine Setup**: Kopiere sie nach jeder Änderung erneut auf deine Rechner. Unbeaufsichtigte Installationen enthalten sie. Die Abhängigkeitsprüfung gilt nicht für apt-Spiegel, also halte zusammengehörige Pakete gemeinsam.
+
+## Einzelne Pakete freigeben
+
+Wenn `stable` auf deine Freigabe wartet, musst du nicht alles auf einmal freigeben. Klicke auf **Compare with Latest**, hake die getesteten Pakete an und klicke auf **Approve Selected**. Nur diese kommen nach `stable`; alles andere bleibt, wie es ist.
+
+```bash
+bootimus mirror compare arch stable testing
+bootimus mirror approve arch firefox --note "Von der QA getestet"
+bootimus mirror approve arch curl --with-needed
+```
+
+Die Liste zeigt, wer was wann und warum freigegeben hat. Eine Freigabe endet von selbst, sobald der Kanal über einen Snapshot hinausgeht, der sie enthält. Das funktioniert mit pacman- und rpm-Spiegeln; bei apt gibst du einen Snapshot frei.
 
 ## Enthaltene Vorlagen
 
@@ -114,16 +152,20 @@ Bei den Vorlagen für Arch, Debian und Ubuntu ist das eingeschaltet. **Fedora si
 
 Schlägt eine Prüfung fehl, schlägt die Synchronisierung fehl, und jeder Kanal bleibt auf seinem aktuellen Snapshot.
 
+Hat ein Spiegel gehaltene oder einzeln freigegebene Pakete, schreibt Bootimus die Paketliste dieses Kanals selbst. Arch und Fedora signieren ihre Listen nicht, für deren Rechner ändert sich also nichts. Signiert eine Distribution sie doch, fehlt diese Signatur in der geänderten Liste, und Bootimus weist dich darauf hin. Die Pakete behalten ihre ursprünglichen Signaturen.
+
 ## Einstellungen
 
 | Einstellung | CLI-Flag | Standard | Bedeutung |
 |-------------|----------|----------|-----------|
 | Storage location | `--location` | `default` | Wo die Dateien liegen, siehe [Speicherorte](#speicherorte). Später mit **Move** oder `bootimus mirror move` änderbar |
+| New updates | `--manual` | Automatisch | Ob `stable` Updates automatisch bekommt oder auf deine Freigabe wartet; nur beim Hinzufügen. Später für jeden Kanal änderbar |
 | Automatic sync | `--schedule` | Aus | Cron-Zeitplan, z. B. `0 3 * * 1`; leer heißt nur manuell |
 | Snapshots to keep | `--keep` | 4 | Ältere Snapshots werden nach einer Synchronisierung gelöscht, außer ein Kanal verwendet sie; `0` behält alle |
 | Disk space to leave free | `--min-free` | 20 GB | Eine Synchronisierung, die diesen Platz brauchen würde, startet nicht |
 | Parallel downloads | `--parallel` | 6 | Gleichzeitige Downloads |
 | Download limit | `--bandwidth` | Keines | In Megabit pro Sekunde |
+| Archive of older packages | `--archive` | Aus der Vorlage | Wo gehaltene Pakete ältere Versionen finden; `{name}`, `{initial}` und `{arch}` werden ersetzt, `none` schaltet es ab |
 | Accept an expired index | `--allow-expired` | Aus | Für apt-Suites, die nicht mehr aktualisiert werden |
 | Serve this mirror | `--enabled` | An | Wenn aus, wird der Spiegel nicht bereitgestellt und sein Zeitplan nicht ausgeführt |
 
@@ -224,6 +266,7 @@ Um Rechnergruppen verschiedene Kanäle zu geben, setze in jeder Client-Gruppe ei
 
 ## Einschränkungen
 
-- Kanäle wechseln immer ganze Snapshots. Ein einzelnes Paket zurückzuhalten oder nach einigen Tagen automatisch freizugeben, wird nicht unterstützt.
+- Bei apt-Spiegeln lassen sich einzelne Pakete nicht freigeben, und die Abhängigkeitsprüfung gilt dort nicht.
+- Eine automatische Freigabe nach einigen Tagen wird nicht unterstützt.
 - [Replikate](multi-site.md) kopieren keine Spiegel.
 - `Contents`-Indizes von apt (für `apt-file`) werden nicht gespiegelt.

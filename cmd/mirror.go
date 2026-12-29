@@ -37,7 +37,8 @@ give it a schedule with "bootimus mirror set <name> --schedule".`,
 type mirrorFlags struct {
 	preset, file, location, format, layout, keyFile, keyringPackage, clientKey, schedule string
 	upstreams, repos, components, archs, keyURLs, trustedKeys                            []string
-	verify, allowExpired, enabled                                                        bool
+	archive                                                                              string
+	verify, allowExpired, enabled, manual                                                bool
 	parallel, bandwidth, keep, minFree                                                   int
 }
 
@@ -56,6 +57,7 @@ func (f *mirrorFlags) register(cmd *cobra.Command) {
 	flags.StringVar(&f.keyringPackage, "keyring-package", "", "pacman only: package holding the distribution's keyring; the trusted keys are its master keys")
 	flags.BoolVar(&f.allowExpired, "allow-expired", false, "Accept an apt index whose expiry date has passed")
 	flags.StringVar(&f.clientKey, "client-key", "", "Key path or URL to put in the client configuration")
+	flags.StringVar(&f.archive, "archive", "", "Where to find older packages; {name}, {initial} and {arch} stand for the package (\"none\" switches it off)")
 	flags.StringVar(&f.schedule, "schedule", "", "Cron schedule for automatic syncs, such as \"0 3 * * *\" (empty means never)")
 	flags.IntVar(&f.parallel, "parallel", mirror.DefaultParallel, "Files to download at the same time")
 	flags.IntVar(&f.bandwidth, "bandwidth", 0, "Download limit in megabits per second (0 means no limit)")
@@ -71,7 +73,7 @@ func (f *mirrorFlags) apply(cmd *cobra.Command, m *models.PackageMirror) error {
 		value  string
 	}{
 		"format": {&m.Format, f.format}, "layout": {&m.Layout, f.layout}, "keyring-package": {&m.KeyringPackage, f.keyringPackage},
-		"client-key": {&m.ClientKey, f.clientKey}, "schedule": {&m.Schedule, f.schedule},
+		"client-key": {&m.ClientKey, f.clientKey}, "archive": {&m.Archive, f.archive}, "schedule": {&m.Schedule, f.schedule},
 	}
 	for name, field := range text {
 		if changed(name) {
@@ -139,6 +141,7 @@ func withMirrors(run func(m *mirror.Manager, cmd *cobra.Command, args []string) 
 		defer store.Close()
 		manager := mirror.NewManager(store, root)
 		manager.Reserve(mirror.Folders(dataDir(), resolveISODir(), resolveBootloadersDir())...)
+		manager.SetPresets(profiles.NewManager(store).PackageMirrorPresets)
 		return run(manager, cmd, args)
 	}
 }
@@ -190,13 +193,18 @@ how big it is and "bootimus mirror sync" to fetch it.`,
 			if err := flags.apply(cmd, created); err != nil {
 				return err
 			}
-			if err := m.Create(created); err != nil {
+			if err := m.Create(created, flags.manual); err != nil {
 				return err
 			}
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Added mirror %s. Nothing has been downloaded yet.\n", created.Name)
 			for _, warning := range mirror.Warnings(created) {
 				fmt.Fprintf(out, "Warning: %s\n", warning)
+			}
+			if flags.manual {
+				fmt.Fprintf(out, "The testing channel gets every update; stable only gets what you promote or approve.\n")
+			} else {
+				fmt.Fprintf(out, "Every sync releases its updates to all channels. To approve them first, use --manual or \"bootimus mirror channel set\".\n")
 			}
 			fmt.Fprintf(out, "Next: bootimus mirror plan %s\n", created.Name)
 			return nil
@@ -206,6 +214,7 @@ how big it is and "bootimus mirror sync" to fetch it.`,
 	cmd.Flags().StringVar(&flags.preset, "preset", "", "Start from a preset (see \"bootimus mirror presets\")")
 	cmd.Flags().StringVar(&flags.file, "file", "", "Start from a preset file written by \"bootimus mirror export\"")
 	cmd.Flags().StringVar(&flags.location, "location", mirror.DefaultLocation, "Where to store it (see \"bootimus mirror location list\")")
+	cmd.Flags().BoolVar(&flags.manual, "manual", false, "Only release updates to the stable channel after you approve them")
 	cmd.MarkFlagsMutuallyExclusive("preset", "file")
 	return cmd
 }
@@ -539,9 +548,10 @@ var mirrorPromoteCmd = &cobra.Command{
 		if len(args) == 3 {
 			ref = args[2]
 		}
-		channel, err := m.Promote(args[0], args[1], ref)
+		force, _ := cmd.Flags().GetBool("force")
+		channel, err := m.PromoteWith(cmd.Context(), args[0], args[1], ref, force)
 		if err != nil {
-			return err
+			return explainBlocked(cmd.OutOrStdout(), err)
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "Channel %s now uses snapshot %d.\n", channel.Name, *channel.SnapshotID)
 		return nil
@@ -553,9 +563,10 @@ var mirrorRollbackCmd = &cobra.Command{
 	Short: "Point a channel back at the snapshot it used before",
 	Args:  cobra.ExactArgs(2),
 	RunE: withMirrors(func(m *mirror.Manager, cmd *cobra.Command, args []string) error {
-		channel, err := m.Rollback(args[0], args[1])
+		force, _ := cmd.Flags().GetBool("force")
+		channel, err := m.RollbackWith(cmd.Context(), args[0], args[1], force)
 		if err != nil {
-			return err
+			return explainBlocked(cmd.OutOrStdout(), err)
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "Channel %s is back on snapshot %d.\n", channel.Name, *channel.SnapshotID)
 		return nil
@@ -646,8 +657,15 @@ var mirrorClientConfigCmd = &cobra.Command{
 			}
 			address = fmt.Sprintf("http://%s:%d", host, viper.GetInt("http_port"))
 		}
+		if _, err := m.FindSnapshot(item.Name, channel); errors.Is(err, mirror.ErrEmpty) {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %v. Until then, machines get a \"not found\" (404) error.\n", err)
+		}
+		pins, err := m.Pins(item.Name)
+		if err != nil {
+			return err
+		}
 		out := cmd.OutOrStdout()
-		for i, file := range mirror.ClientConfig(item, channel, address) {
+		for i, file := range mirror.ClientConfig(item, channel, address, pins...) {
 			if i > 0 {
 				fmt.Fprintln(out)
 			}
@@ -742,7 +760,15 @@ func printChannels(out io.Writer, channels []*models.PackageChannel) error {
 		}
 		t.row(c.Name, snapshot, when(c.MovedAt), yesNo(c.Follow))
 	}
-	return t.Flush()
+	if err := t.Flush(); err != nil {
+		return err
+	}
+	for _, c := range channels {
+		if c.Blocked != "" {
+			fmt.Fprintf(out, "%s did not move: %s\n", c.Name, c.Blocked)
+		}
+	}
+	return nil
 }
 
 func printJSON(out io.Writer, value interface{}) error {

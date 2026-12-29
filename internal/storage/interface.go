@@ -122,6 +122,8 @@ type Storage interface {
 	ListPackageChannels(mirrorID uint) ([]*models.PackageChannel, error)
 	SavePackageChannel(channel *models.PackageChannel) error
 	DeletePackageChannel(id uint) error
+	ListPackagePins(mirrorID uint) ([]*models.PackagePin, error)
+	SavePackagePins(channel *models.PackageChannel, save []*models.PackagePin, remove []uint) error
 	SetPackageMirrorLocation(id uint, location, leftover string) error
 	ListPackageLocations() ([]*models.PackageLocation, error)
 	SavePackageLocation(location *models.PackageLocation) error

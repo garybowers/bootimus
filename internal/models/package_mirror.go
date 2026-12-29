@@ -21,6 +21,7 @@ type PackageMirrorConfig struct {
 	KeyringPackage   string      `json:"keyring_package,omitempty"`
 	AllowExpired     bool        `json:"allow_expired,omitempty"`
 	ClientKey        string      `json:"client_key,omitempty"`
+	Archive          string      `json:"archive,omitempty"`
 }
 
 type PackageMirrorPreset struct {
@@ -132,4 +133,23 @@ type PackageChannel struct {
 	PreviousID *uint      `json:"previous_id"`
 	MovedAt    *time.Time `json:"moved_at"`
 	Follow     bool       `json:"follow"`
+	Blocked    string     `gorm:"type:text" json:"blocked,omitempty"`
+	Digest     string     `json:"-"`
+}
+
+type PackagePin struct {
+	ID         uint        `gorm:"primarykey" json:"id"`
+	CreatedAt  time.Time   `json:"created_at"`
+	UpdatedAt  time.Time   `json:"updated_at"`
+	MirrorID   uint        `gorm:"uniqueIndex:idx_package_pin;not null" json:"mirror_id"`
+	Channel    string      `gorm:"uniqueIndex:idx_package_pin;not null" json:"channel"`
+	Name       string      `gorm:"uniqueIndex:idx_package_pin;not null" json:"name"`
+	Version    string      `gorm:"not null" json:"version"`
+	Kind       string      `gorm:"not null" json:"kind"`
+	Note       string      `gorm:"type:text" json:"note,omitempty"`
+	CreatedBy  string      `json:"created_by,omitempty"`
+	Newest     string      `json:"newest,omitempty"`
+	Superseded bool        `json:"superseded"`
+	Digest     string      `json:"-"`
+	Accepted   StringSlice `gorm:"type:text" json:"-"`
 }

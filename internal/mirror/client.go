@@ -13,13 +13,17 @@ type ClientFile struct {
 	Note    string `json:"note,omitempty"`
 }
 
-func ClientConfig(m *models.PackageMirror, channel, serverURL string) []ClientFile {
+func ClientConfig(m *models.PackageMirror, channel, serverURL string, pins ...*models.PackagePin) []ClientFile {
 	base := strings.TrimRight(serverURL, "/") + URLPrefix + m.Name + "/" + channel
 	switch m.Format {
 	case FormatPacman:
 		return pacmanClient(m, base)
 	case FormatAPT:
-		return aptClient(m, base)
+		files := aptClient(m, base)
+		if held := aptPreferences(m, pinsOf(pins, channel)); held != nil {
+			files = append(files, *held)
+		}
+		return files
 	case FormatRPM:
 		return rpmClient(m, base)
 	}

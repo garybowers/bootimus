@@ -102,7 +102,7 @@ func (c *routeCache) find(name, channel string) (route, error) {
 	if err != nil {
 		return route{}, err
 	}
-	moved := snapshot.CreatedAt
+	moved, digest := snapshot.CreatedAt, snapshot.Digest
 	if !strings.HasPrefix(channel, snapshotPrefix) {
 		current, err := m.channel(name, channel)
 		if err != nil {
@@ -111,8 +111,11 @@ func (c *routeCache) find(name, channel string) (route, error) {
 		if current.MovedAt != nil {
 			moved = *current.MovedAt
 		}
+		if current.Digest != "" {
+			digest = current.Digest
+		}
 	}
-	return route{store: store, digest: snapshot.Digest, moved: moved}, nil
+	return route{store: store, digest: digest, moved: moved}, nil
 }
 
 func (c *routeCache) load(store *blobStore, digest string) (*Manifest, error) {
@@ -185,6 +188,10 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	found, err := m.routes.lookup(name, channel)
 	if errors.Is(err, ErrUnavailable) {
 		storageUnavailable(w)
+		return
+	}
+	if errors.Is(err, ErrEmpty) {
+		http.Error(w, "Nothing to serve yet: "+err.Error(), http.StatusNotFound)
 		return
 	}
 	if err != nil {

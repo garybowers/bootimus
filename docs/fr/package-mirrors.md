@@ -15,7 +15,7 @@ Un nouveau miroir a deux canaux :
 | Canal | Comportement |
 |-------|--------------|
 | `testing` | Passe à chaque nouvel instantané après une synchronisation |
-| `stable` | Reste vide jusqu'à ce que tu publies un instantané, et ne change qu'à la publication suivante |
+| `stable` | De même, sauf si tu choisis d'approuver d'abord les mises à jour : il ne change alors que lorsque tu publies un instantané |
 
 Tu peux adapter ce schéma : ajouter et supprimer des canaux, et choisir pour chacun s'il suit les nouveaux instantanés.
 
@@ -24,10 +24,10 @@ Les paquets communs à plusieurs instantanés ne sont stockés qu'une fois ; un 
 ## Démarrage rapide
 
 1. Ouvre **Package Mirrors** et clique sur **Add Mirror**.
-2. Choisis une distribution. Tous les réglages sont modifiables.
+2. Choisis une distribution. Tous les réglages sont modifiables. Sous **New updates**, choisis si elles arrivent automatiquement sur tes machines (par défaut) ou seulement après ton approbation.
 3. Clique sur **Check Size** pour voir la taille du téléchargement, puis sur **Save**.
 4. Clique sur **Sync Now**. Tu peux arrêter une synchronisation à tout moment ; la suivante reprend là où elle s'est arrêtée.
-5. Clique sur **Promote** à côté de `stable`.
+5. Si tu as choisi d'approuver toi-même les mises à jour, clique sur **Promote** à côté de `stable`. D'ici là, `stable` est vide et les machines qui l'utilisent reçoivent une erreur « introuvable » (404). La page t'indique quels canaux sont encore vides.
 6. Clique sur **Machine Setup** pour un canal et copie les réglages sur tes machines.
 
 La même chose en ligne de commande :
@@ -37,13 +37,14 @@ bootimus mirror presets
 bootimus mirror add arch --preset arch
 bootimus mirror plan arch
 bootimus mirror sync arch
-bootimus mirror promote arch stable
 bootimus mirror client-config arch stable
 ```
 
 Les commandes utilisent la même configuration que le serveur (`--data-dir`, `--config` ou variables d'environnement) et peuvent s'exécuter pendant qu'il tourne.
 
 ## Retenir les mises à jour
+
+Par défaut, chaque synchronisation publie ses mises à jour sur tous les canaux. Pour les tester d'abord, choisis **Only release them to stable after I approve them** en ajoutant un miroir (`--manual` en ligne de commande), ou décoche plus tard **Releases updates automatically** à côté de `stable`. `testing` reçoit alors chaque mise à jour, et `stable` attend ta décision :
 
 ```bash
 bootimus mirror sync arch                      # testing reçoit les nouveaux paquets, pas stable
@@ -55,6 +56,43 @@ bootimus mirror rollback arch stable           # revenir à l'instantané préc�
 Un retour en arrière change ce que propose le canal. Les machines qui ont déjà installé les paquets plus récents les gardent jusqu'à ce qu'on leur demande de rétrograder, par exemple avec `pacman -Syuu` ou `dnf distro-sync` ; avec apt, il faut nommer ou épingler les anciennes versions.
 
 La page web marque un canal **Behind** quand un instantané plus récent existe, et **Compare with Latest** liste les paquets qui changeraient.
+
+## Retenir un seul paquet
+
+Si un paquet pose problème, tu peux le garder à une version plus ancienne et laisser tout le reste avancer. Sous **Held and approved packages**, clique sur **Hold Packages**, cherche le paquet et choisis une version, les canaux et une note. Le paquet reste retenu malgré les synchronisations et publications suivantes, jusqu'à ce que tu cliques sur **Stop Holding**.
+
+```bash
+bootimus mirror versions arch linux-firmware-atheros
+bootimus mirror hold arch linux-firmware-atheros=20261124-1 --note "Coupures Wi-Fi"
+bootimus mirror holds arch
+bootimus mirror unhold arch linux-firmware-atheros
+```
+
+- Sans version, le paquet reste à celle que le canal propose actuellement.
+- Les anciennes versions viennent des instantanés précédents ou de l'archive de la distribution. Les préréglages Arch et Fedora contiennent son adresse ; pour les autres miroirs, remplis **Archive of older packages** (`--archive`). Les signatures sont vérifiées comme lors d'une synchronisation.
+- Les machines qui ont déjà installé la version plus récente reviennent en arrière avec `pacman -Syuu` ou `dnf distro-sync`.
+
+### Vérification des dépendances
+
+Avant tout changement, Bootimus vérifie si un autre paquet du canal a besoin de la version plus récente, y compris les bibliothèques contenues dans les paquets Arch. Si c'est le cas, il liste les problèmes et ne change rien. **Add What They Need** (`--with-needed`) ajoute les paquets qui vont ensemble, et **Go Ahead Anyway** (`--force`) accepte les problèmes. `--dry-run` se contente de vérifier.
+
+La même vérification a lieu à chaque changement du canal. Si un nouvel instantané ne fonctionne plus avec un paquet retenu, le canal reste où il est et la page explique pourquoi.
+
+### Debian et Ubuntu
+
+apt n'accepte que les listes de paquets signées par la distribution ; Bootimus ne peut donc pas les modifier. À la place, le paquet retenu devient un fichier de préférences dans **Machine Setup** : copie-le de nouveau sur tes machines après chaque changement. Les installations automatisées l'incluent. La vérification des dépendances ne couvre pas les miroirs apt : retiens ensemble les paquets qui vont ensemble.
+
+## Approuver un seul paquet
+
+Quand `stable` attend ton approbation, tu n'es pas obligé de tout publier d'un coup. Clique sur **Compare with Latest**, coche les paquets testés et clique sur **Approve Selected**. Seuls ceux-ci passent dans `stable` ; tout le reste demeure inchangé.
+
+```bash
+bootimus mirror compare arch stable testing
+bootimus mirror approve arch firefox --note "Testé par la QA"
+bootimus mirror approve arch curl --with-needed
+```
+
+La liste montre qui a approuvé quoi, quand et pourquoi. Une approbation prend fin toute seule dès que le canal dépasse un instantané qui la contient. Cela fonctionne avec les miroirs pacman et rpm ; pour apt, publie un instantané.
 
 ## Préréglages fournis
 
@@ -114,16 +152,20 @@ C'est activé dans les préréglages Arch, Debian et Ubuntu. **Fedora ne signe p
 
 Si une vérification échoue, la synchronisation échoue et chaque canal reste sur son instantané actuel.
 
+Si un miroir a des paquets retenus ou approuvés, Bootimus écrit lui-même la liste de paquets de ce canal. Arch et Fedora ne signent pas leurs listes, donc rien ne change pour leurs machines. Si une distribution les signe, cette signature manque dans la liste modifiée, et Bootimus te le signale. Les paquets gardent leurs signatures d'origine.
+
 ## Réglages
 
 | Réglage | Option CLI | Défaut | Signification |
 |---------|------------|--------|---------------|
 | Storage location | `--location` | `default` | Où les fichiers sont conservés ; voir [Stockage](#stockage). Se change ensuite avec **Move** ou `bootimus mirror move` |
+| New updates | `--manual` | Automatique | Si `stable` reçoit les mises à jour automatiquement ou attend ton approbation ; uniquement à l'ajout. Se change ensuite pour chaque canal |
 | Automatic sync | `--schedule` | Désactivé | Planification cron, comme `0 3 * * 1` ; vide signifie manuel uniquement |
 | Snapshots to keep | `--keep` | 4 | Les instantanés plus anciens sont supprimés après une synchronisation, sauf ceux qu'un canal utilise ; `0` les garde tous |
 | Disk space to leave free | `--min-free` | 20 Go | Une synchronisation qui entamerait cet espace ne démarre pas |
 | Parallel downloads | `--parallel` | 6 | Téléchargements simultanés |
 | Download limit | `--bandwidth` | Aucune | En mégabits par seconde |
+| Archive of older packages | `--archive` | Selon le préréglage | Où les paquets retenus trouvent les anciennes versions ; `{name}`, `{initial}` et `{arch}` sont remplacés, et `none` la désactive |
 | Accept an expired index | `--allow-expired` | Désactivé | Pour les suites apt qui ne sont plus mises à jour |
 | Serve this mirror | `--enabled` | Activé | Désactivé, le miroir n'est pas servi et sa planification ne s'exécute pas |
 
@@ -224,6 +266,7 @@ Pour donner des canaux différents à des groupes de machines, définis une [var
 
 ## Limites
 
-- Les canaux changent d'instantané en bloc. Retenir un seul paquet, ou publier automatiquement après quelques jours, n'est pas pris en charge.
+- Avec les miroirs apt, il n'est pas possible d'approuver un seul paquet, et les dépendances ne sont pas vérifiées.
+- La publication automatique après quelques jours n'est pas prise en charge.
 - Les [réplicas](multi-site.md) ne copient pas les miroirs.
 - Les index `Contents` d'apt (utilisés par `apt-file`) ne sont pas copiés.

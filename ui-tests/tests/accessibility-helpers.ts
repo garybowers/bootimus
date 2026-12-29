@@ -59,6 +59,7 @@ export const dialogs: Array<[string, string]> = [
   ['mirror-form-modal', 'showMirrorForm()'],
   ['mirror-setup-modal', "document.getElementById('mirror-setup-title').textContent = 'Client setup'; showModal('mirror-setup-modal')"],
   ['mirror-compare-modal', "document.getElementById('mirror-compare-title').textContent = 'Changes'; showModal('mirror-compare-modal')"],
+  ['mirror-pin-modal', `mirrorDetail = { name: 'a', format: 'pacman', channels: [{ name: 'testing' }, { name: 'stable' }], snapshots: [] }; openMirrorPinForm('hold', { packages: [{ name: 'curl', version: '8.1-1' }] }); mirrorDetail = null`],
   ['mirror-location-modal', 'showMirrorLocationForm()'],
   ['mirror-move-modal', "document.getElementById('mirror-move-title').textContent = 'Move example'; showModal('mirror-move-modal')"],
   ['about-modal', 'showAbout()'],

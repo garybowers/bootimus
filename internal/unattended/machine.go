@@ -33,6 +33,7 @@ type Machine struct {
 	DocumentURL string
 	CallbackURL string
 	Mirror      *models.PackageMirror
+	Held        []*models.PackagePin
 	Media       Media
 	UEFI        bool
 	Variables   map[string]string

@@ -15,7 +15,7 @@ New mirrors have two channels:
 | Channel | Behaviour |
 |---------|-----------|
 | `testing` | Moves to every new snapshot after a sync |
-| `stable` | Empty until you promote a snapshot, and only moves when you promote again |
+| `stable` | The same, unless you choose to approve updates first: then it only moves when you promote a snapshot |
 
 You can rename this scheme to suit you: add and delete channels, and choose for each one whether it follows new snapshots.
 
@@ -24,10 +24,10 @@ Packages shared by several snapshots are stored once, so extra snapshots only ta
 ## Quick Start
 
 1. Open **Package Mirrors** and click **Add Mirror**.
-2. Choose a distribution. Every setting can be changed.
+2. Choose a distribution. Every setting can be changed. Under **New updates**, choose whether they reach your machines automatically (the default) or only after you approve them.
 3. Click **Check Size** to see how much would be downloaded, then **Save**.
 4. Click **Sync Now**. You can stop a sync at any time; the next one carries on from where it stopped.
-5. Click **Promote** next to `stable`.
+5. If you chose to approve updates yourself, click **Promote** next to `stable`. Until you do, `stable` is empty and machines that use it get a "not found" (404) error. The page tells you which channels are still empty.
 6. Click **Machine Setup** on a channel and copy the settings to your machines.
 
 The same from the command line:
@@ -37,13 +37,14 @@ bootimus mirror presets
 bootimus mirror add arch --preset arch
 bootimus mirror plan arch
 bootimus mirror sync arch
-bootimus mirror promote arch stable
 bootimus mirror client-config arch stable
 ```
 
 The commands use the same configuration as the server (`--data-dir`, `--config` or environment variables) and can run while it is running.
 
 ## Holding Updates Back
+
+By default, every sync releases its updates to all channels. To test them first, choose **Only release them to stable after I approve them** when you add a mirror (`--manual` on the command line), or untick **Releases updates automatically** next to `stable` later. `testing` then gets every update, and `stable` waits for you:
 
 ```bash
 bootimus mirror sync arch                      # testing gets the new packages, stable does not
@@ -55,6 +56,43 @@ bootimus mirror rollback arch stable           # go back to the previous snapsho
 A rollback changes what the channel offers. Machines that already installed the newer packages keep them until they are told to downgrade, for example with `pacman -Syuu` or `dnf distro-sync`; apt needs the older versions to be named or pinned.
 
 The web page marks a channel **Behind** when a newer snapshot exists, and **Compare with Latest** lists the packages that would change.
+
+## Holding Single Packages
+
+If one package causes trouble, you can keep it at an older version and let everything else carry on. Under **Held and approved packages**, click **Hold Packages**, find the package and choose a version, the channels and a note. The hold stays in place through later syncs and promotions until you click **Stop Holding**.
+
+```bash
+bootimus mirror versions arch linux-firmware-atheros
+bootimus mirror hold arch linux-firmware-atheros=20261124-1 --note "Wi-Fi drops"
+bootimus mirror holds arch
+bootimus mirror unhold arch linux-firmware-atheros
+```
+
+- Without a version, the package stays at the one the channel has now.
+- Older versions come from earlier snapshots, or from the distribution's own archive. The Arch and Fedora presets include its address; for other mirrors, set **Archive of older packages** (`--archive`). Signatures are checked as they are during a sync.
+- Machines that already installed the newer version go back with `pacman -Syuu` or `dnf distro-sync`.
+
+### Dependency Checks
+
+Before anything changes, Bootimus checks whether another package in the channel needs the newer version, including the libraries inside Arch packages. If so, it lists the problems and changes nothing. **Add What They Need** (`--with-needed`) adds the packages that belong together, and **Go Ahead Anyway** (`--force`) accepts the problems. `--dry-run` only checks.
+
+The same check runs whenever the channel moves. If a new snapshot no longer works with a held package, the channel stays where it is and the page tells you why.
+
+### Debian and Ubuntu
+
+apt only accepts package lists signed by the distribution, so Bootimus cannot change them. A hold becomes a preferences file in **Machine Setup** instead: copy it to your machines again after every change. Unattended installs include it. The dependency checks do not cover apt mirrors, so hold packages that belong together at the same time.
+
+## Approving Single Packages
+
+When `stable` waits for your approval, you do not have to promote everything at once. Click **Compare with Latest**, tick the packages you have tested and click **Approve Selected**. Only those move to `stable`; everything else stays as it is.
+
+```bash
+bootimus mirror compare arch stable testing
+bootimus mirror approve arch firefox --note "Tested by QA"
+bootimus mirror approve arch curl --with-needed
+```
+
+The list shows who approved what, when and why. An approval ends by itself once the channel moves on from a snapshot that includes it. This works for pacman and rpm mirrors; for apt, promote a snapshot.
 
 ## Included Presets
 
@@ -114,16 +152,20 @@ The Arch, Debian and Ubuntu presets have this switched on. **Fedora does not sig
 
 If a check fails, the sync fails and every channel stays on its current snapshot.
 
+If a mirror has held or approved packages, Bootimus writes the package list of that channel itself. Arch and Fedora do not sign their lists, so nothing changes for their machines. If a distribution does sign them, that signature is missing from the changed list, and Bootimus tells you so. The packages keep their original signatures.
+
 ## Settings
 
 | Setting | CLI flag | Default | Meaning |
 |---------|----------|---------|---------|
 | Storage location | `--location` | `default` | Where the files are kept; see [Storage](#storage). Change it later with **Move** or `bootimus mirror move` |
+| New updates | `--manual` | Automatic | Whether `stable` gets updates automatically or waits for your approval; only when adding a mirror. Change it later for each channel |
 | Automatic sync | `--schedule` | Off | Cron schedule, such as `0 3 * * 1`; empty means manual only |
 | Snapshots to keep | `--keep` | 4 | Older snapshots are deleted after a sync, except those a channel uses; `0` keeps them all |
 | Disk space to leave free | `--min-free` | 20 GB | A sync that would use this space does not start |
 | Parallel downloads | `--parallel` | 6 | |
 | Download limit | `--bandwidth` | None | In megabits per second |
+| Archive of older packages | `--archive` | From the preset | Where held packages find older versions; `{name}`, `{initial}` and `{arch}` are filled in, and `none` switches it off |
 | Accept an expired index | `--allow-expired` | Off | For apt suites that are no longer updated |
 | Serve this mirror | `--enabled` | On | When off, the mirror is not served and its schedule does not run |
 
@@ -224,6 +266,7 @@ To give groups of machines different channels, set a [variable](auto-install.md#
 
 ## Limits
 
-- Channels move whole snapshots. Holding back a single package, or promoting automatically after some days, is not supported.
+- Single packages cannot be approved on apt mirrors, and dependency checks do not cover them.
+- Promoting automatically after some days is not supported.
 - [Replicas](multi-site.md) do not copy mirrors.
 - apt `Contents` indexes (used by `apt-file`) are not mirrored.

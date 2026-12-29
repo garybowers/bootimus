@@ -55,7 +55,7 @@ func TestMirrorSyncsAndMovesAreJobs(t *testing.T) {
 	settings.Upstreams = []string{origin.URL}
 	settings.Repositories = []string{"./"}
 	settings.Architectures = []string{"amd64"}
-	if err := h.Mirrors.Create(settings); err != nil {
+	if err := h.Mirrors.Create(settings, true); err != nil {
 		t.Fatal(err)
 	}
 	if list, err := h.Jobs.List(); err != nil || len(list) != 0 {

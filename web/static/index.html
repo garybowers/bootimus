@@ -1287,6 +1287,7 @@
                         <h2 id="mirror-detail-title"></h2>
                     </div>
                     <div id="mirror-detail-error" class="mirror-body"></div>
+                    <div id="mirror-guide" aria-live="polite"></div>
                     <div id="mirror-detail-buttons" class="toolbar"></div>
                     <div id="mirror-status" class="mirror-body"></div>
                     <dl id="mirror-facts" class="mirror-facts"></dl>
@@ -1299,6 +1300,14 @@
                         <input type="text" name="channel" required maxlength="63" class="toolbar-filter" data-i18n-placeholder="mirrors.new_channel" data-i18n-aria-label="mirrors.new_channel">
                         <button class="btn" type="submit" data-i18n="mirrors.add_channel">Add Channel</button>
                     </form>
+                </div>
+                <div class="card">
+                    <h2 data-i18n="mirrors.pins.title">Held and approved packages</h2>
+                    <p class="mirror-help" id="mirror-pins-help"></p>
+                    <div class="toolbar admin-only">
+                        <button class="btn" type="button" id="mirror-pins-add" data-mirror-action="hold" data-i18n="mirrors.pins.add">Hold Packages</button>
+                    </div>
+                    <div id="mirror-pins" class="mirror-body"></div>
                 </div>
                 <div class="card">
                     <h2 data-i18n="mirrors.snapshots">Snapshots</h2>
@@ -1571,6 +1580,14 @@
                     <textarea aria-describedby="mirror-architectures-help" id="mirror-architectures" name="architectures" rows="2" spellcheck="false"></textarea>
                     <small id="mirror-architectures-help" class="mirror-sub" data-i18n="mirrors.form.architectures_help"></small>
                 </div>
+                <div class="form-group" id="mirror-approval-group">
+                    <label for="mirror-approval" data-i18n="mirrors.form.approval"></label>
+                    <select id="mirror-approval" name="approval" aria-describedby="mirror-approval-help">
+                        <option value="automatic" data-i18n="mirrors.form.approval_automatic"></option>
+                        <option value="manual" data-i18n="mirrors.form.approval_manual"></option>
+                    </select>
+                    <small id="mirror-approval-help" class="mirror-sub" data-i18n="mirrors.form.approval_help"></small>
+                </div>
                 <div class="form-group">
                     <label for="mirror-schedule-kind" data-i18n="mirrors.form.schedule"></label>
                     <select id="mirror-schedule-kind" name="schedule_kind">
@@ -1642,6 +1659,13 @@
                     <div class="checkbox-group"><input type="checkbox" id="mirror-allow_expired" name="allow_expired"><label for="mirror-allow_expired" data-i18n="mirrors.form.allow_expired"></label></div>
                 </div>
                 </div>
+                <div data-mirror-format="pacman rpm">
+                <div class="form-group">
+                    <label for="mirror-archive" data-i18n="mirrors.form.archive"></label>
+                    <input type="text" id="mirror-archive" name="archive" autocomplete="off" spellcheck="false" aria-describedby="mirror-archive-help">
+                    <small id="mirror-archive-help" class="mirror-sub" data-i18n="mirrors.form.archive_help"></small>
+                </div>
+                </div>
                 <div class="form-group">
                     <label for="mirror-client_key" data-i18n="mirrors.form.client_key"></label>
                     <input type="text" id="mirror-client_key" name="client_key">
@@ -1704,9 +1728,44 @@
         </div>
     </div>
 
+    <div id="mirror-pin-modal" class="modal slide-panel">
+        <div class="modal-content">
+            <div class="modal-header"><h2 id="mirror-pin-title"></h2></div>
+            <form id="mirror-pin-form">
+                <div class="form-group" id="mirror-pin-search-group">
+                    <label for="mirror-pin-search" data-i18n="mirrors.pins.search"></label>
+                    <input type="search" id="mirror-pin-search" name="search" autocomplete="off" spellcheck="false" aria-describedby="mirror-pin-search-help">
+                    <small class="mirror-sub" id="mirror-pin-search-help" data-i18n="mirrors.pins.search_help"></small>
+                    <div id="mirror-pin-found" class="mirror-buttons"></div>
+                </div>
+                <div class="form-group" id="mirror-pin-chosen">
+                    <h3 class="mirror-pin-heading" data-i18n="mirrors.pins.chosen"></h3>
+                    <ul id="mirror-pin-packages" class="mirror-pin-packages"></ul>
+                </div>
+                <fieldset class="form-group mirror-pin-channels" id="mirror-pin-channels-group">
+                    <legend data-i18n="mirrors.channels"></legend>
+                    <div id="mirror-pin-channels"></div>
+                </fieldset>
+                <div class="form-group">
+                    <label for="mirror-pin-note" data-i18n="mirrors.pins.note"></label>
+                    <input type="text" id="mirror-pin-note" name="note" maxlength="1000" autocomplete="off" aria-describedby="mirror-pin-note-help">
+                    <small class="mirror-sub" id="mirror-pin-note-help" data-i18n="mirrors.pins.note_help"></small>
+                </div>
+                <div id="mirror-pin-result" aria-live="polite"></div>
+                <div class="mirror-buttons">
+                    <button type="submit" class="btn btn-primary" id="mirror-pin-submit"></button>
+                    <button type="submit" class="btn" id="mirror-pin-complete" data-pin-mode="complete" data-i18n="mirrors.pins.complete" hidden></button>
+                    <button type="submit" class="btn btn-danger" id="mirror-pin-force" data-pin-mode="force" data-i18n="mirrors.pins.force" hidden></button>
+                    <button type="button" class="btn" onclick="closeModal('mirror-pin-modal')" data-i18n="common.cancel">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="mirror-setup-modal" class="modal slide-panel">
         <div class="modal-content slide-panel-content" style="max-width: 760px;">
             <div class="modal-header"><h2 id="mirror-setup-title"></h2></div>
+            <div id="mirror-setup-warning"></div>
             <div id="mirror-setup-files"></div>
         </div>
     </div>
@@ -1716,6 +1775,10 @@
             <div class="modal-header"><h2 id="mirror-compare-title"></h2></div>
             <p id="mirror-compare-summary" class="mirror-help"></p>
             <div class="toolbar"><input type="search" id="mirror-compare-filter" class="toolbar-filter" data-i18n-placeholder="mirrors.compare.filter" data-i18n-aria-label="mirrors.compare.filter"></div>
+            <div id="mirror-compare-pick" class="mirror-pick" hidden>
+                <p id="mirror-compare-hint" class="mirror-sub"></p>
+                <button type="button" class="btn btn-primary" id="mirror-compare-approve"></button>
+            </div>
             <div id="mirror-compare-table"></div>
         </div>
     </div>
@@ -3676,6 +3739,7 @@
     <script src="image-downloads.js"></script>
     <script src="drivers.js"></script>
     <script src="mirrors.js"></script>
+    <script src="mirror-pins.js"></script>
     <script src="installs.js"></script>
     <script src="answer-files.js"></script>
     <script src="boot-menu-emulator.js"></script>

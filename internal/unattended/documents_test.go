@@ -166,6 +166,19 @@ func TestNetworkMediaGetsAPackageSource(t *testing.T) {
 	}
 }
 
+func TestHeldDebianPackagesReachTheInstalledSystem(t *testing.T) {
+	m := testMachine(t, "debian")
+	m.Mirror = &models.PackageMirror{Name: "debian", PackageMirrorConfig: models.PackageMirrorConfig{Format: "apt", Repositories: []string{"trixie"}, Components: []string{"main"}}}
+	m.Setup.Mirror, m.Setup.MirrorChannel = "debian", "stable"
+	if strings.Contains(m.repositoryScript(), "/etc/apt") {
+		t.Error("package settings were written without a held package")
+	}
+	m.Held = []*models.PackagePin{{Channel: "stable", Name: "curl", Version: "8.1-2"}, {Channel: "testing", Name: "wget", Version: "1"}}
+	if script := m.repositoryScript(); !strings.Contains(script, ">'/etc/apt/preferences.d/debian-holds'") || !strings.Contains(script, "Pin: version 8.1-2") || strings.Contains(script, "wget") {
+		t.Errorf("script = %s", script)
+	}
+}
+
 func TestWindowsAnswer(t *testing.T) {
 	m := testMachine(t, "windows")
 	answer := document(t, m, DocumentAnswer)

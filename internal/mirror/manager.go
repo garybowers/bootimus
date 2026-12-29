@@ -38,6 +38,7 @@ const (
 var (
 	ErrBusy     = errors.New("this mirror is already syncing or being changed")
 	ErrNotFound = errors.New("not found")
+	ErrEmpty    = errors.New("no snapshot yet")
 	ErrInUse    = errors.New("in use")
 )
 
@@ -54,6 +55,8 @@ type Store interface {
 	ListPackageChannels(mirrorID uint) ([]*models.PackageChannel, error)
 	SavePackageChannel(channel *models.PackageChannel) error
 	DeletePackageChannel(id uint) error
+	ListPackagePins(mirrorID uint) ([]*models.PackagePin, error)
+	SavePackagePins(channel *models.PackageChannel, save []*models.PackagePin, remove []uint) error
 	SetPackageMirrorLocation(id uint, location, leftover string) error
 	ListPackageLocations() ([]*models.PackageLocation, error)
 	SavePackageLocation(location *models.PackageLocation) error
@@ -76,7 +79,10 @@ type Manager struct {
 
 	usage map[string]measuredUsage
 
-	routes *routeCache
+	routes    *routeCache
+	libraries *libraryCache
+	archives  map[string]archivedIndex
+	presets   func() ([]Preset, error)
 }
 
 type measuredUsage struct {
@@ -96,6 +102,8 @@ func NewManager(store Store, root string) *Manager {
 		usage:     map[string]measuredUsage{},
 		ctx:       ctx,
 		stop:      stop,
+		libraries: newLibraryCache(),
+		archives:  map[string]archivedIndex{},
 	}
 	m.routes = newRouteCache(m)
 	return m
@@ -243,7 +251,7 @@ func (m *Manager) correctState(mirror *models.PackageMirror) {
 	mirror.Sync.State, mirror.Sync.Message = StateInterrupted, message
 }
 
-func (m *Manager) Create(mirror *models.PackageMirror) error {
+func (m *Manager) Create(mirror *models.PackageMirror, manual bool) error {
 	Normalise(mirror)
 	if err := Validate(mirror); err != nil {
 		return err
@@ -258,7 +266,7 @@ func (m *Manager) Create(mirror *models.PackageMirror) error {
 	}
 	channels := make([]*models.PackageChannel, len(DefaultChannels))
 	for i, name := range DefaultChannels {
-		channels[i] = &models.PackageChannel{Name: name, Follow: i == 0}
+		channels[i] = &models.PackageChannel{Name: name, Follow: i == 0 || !manual}
 	}
 	if err := m.store.CreatePackageMirror(mirror, channels); err != nil {
 		return fmt.Errorf("create mirror: %w", err)
@@ -375,7 +383,7 @@ func (m *Manager) FindSnapshot(name, ref string) (*models.PackageSnapshot, error
 		return nil, err
 	}
 	if len(snapshots) == 0 {
-		return nil, fmt.Errorf("mirror %q has no snapshots yet; sync it first", name)
+		return nil, fmt.Errorf("mirror %q has %w; sync it first", name, ErrEmpty)
 	}
 	if ref == "" || ref == "latest" {
 		return snapshots[0], nil
@@ -389,7 +397,7 @@ func (m *Manager) FindSnapshot(name, ref string) (*models.PackageSnapshot, error
 			return nil, fmt.Errorf("snapshot %q: %w", ref, ErrNotFound)
 		}
 		if channel.SnapshotID == nil {
-			return nil, fmt.Errorf("channel %q has no snapshot yet", ref)
+			return nil, fmt.Errorf("channel %q has %w; promote one to it first", ref, ErrEmpty)
 		}
 		id = *channel.SnapshotID
 	}
@@ -424,7 +432,7 @@ func (m *Manager) SaveChannel(name, channel string, follow bool) (*models.Packag
 		return c, nil
 	}
 	latest, err := m.Promote(name, channel, "latest")
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, ErrEmpty) || errors.Is(err, ErrBusy) {
 		return c, nil
 	}
 	return latest, err
@@ -448,6 +456,25 @@ func (m *Manager) DeleteChannel(name, channel string) error {
 }
 
 func (m *Manager) Promote(name, channel, ref string) (*models.PackageChannel, error) {
+	return m.PromoteWith(m.ctx, name, channel, ref, false)
+}
+
+func (m *Manager) PromoteWith(ctx context.Context, name, channel, ref string, force bool) (*models.PackageChannel, error) {
+	mirror, err := m.Get(name)
+	if err != nil {
+		return nil, err
+	}
+	pins, err := m.store.ListPackagePins(mirror.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list held packages: %w", err)
+	}
+	if len(pinsOf(pins, channel)) > 0 && mirror.Format != FormatAPT {
+		unlock, err := m.lock(name)
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
+	}
 	c, err := m.channel(name, channel)
 	if err != nil {
 		return nil, err
@@ -463,10 +490,17 @@ func (m *Manager) Promote(name, channel, ref string) (*models.PackageChannel, er
 	if _, err := store.readManifest(snapshot.Digest); err != nil {
 		return nil, fmt.Errorf("snapshot %d cannot be used: %w", snapshot.ID, err)
 	}
-	return c, m.moveChannel(name, c, snapshot.ID)
+	if err := m.settle(ctx, mirror, store, c, snapshot, force); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 func (m *Manager) Rollback(name, channel string) (*models.PackageChannel, error) {
+	return m.RollbackWith(m.ctx, name, channel, false)
+}
+
+func (m *Manager) RollbackWith(ctx context.Context, name, channel string, force bool) (*models.PackageChannel, error) {
 	c, err := m.channel(name, channel)
 	if err != nil {
 		return nil, err
@@ -474,20 +508,7 @@ func (m *Manager) Rollback(name, channel string) (*models.PackageChannel, error)
 	if c.PreviousID == nil {
 		return nil, fmt.Errorf("channel %q has no earlier snapshot to go back to", channel)
 	}
-	return m.Promote(name, channel, strconv.FormatUint(uint64(*c.PreviousID), 10))
-}
-
-func (m *Manager) moveChannel(name string, c *models.PackageChannel, snapshotID uint) error {
-	if c.SnapshotID != nil && *c.SnapshotID == snapshotID {
-		return nil
-	}
-	now := m.now().UTC().Truncate(time.Second)
-	c.PreviousID, c.SnapshotID, c.MovedAt = c.SnapshotID, &snapshotID, &now
-	if err := m.store.SavePackageChannel(c); err != nil {
-		return fmt.Errorf("move channel: %w", err)
-	}
-	m.routes.forget(name)
-	return nil
+	return m.PromoteWith(ctx, name, channel, strconv.FormatUint(uint64(*c.PreviousID), 10), force)
 }
 
 func (m *Manager) DeleteSnapshot(name string, id uint) (int64, error) {
@@ -590,6 +611,24 @@ func (m *Manager) prune(mirror *models.PackageMirror) (int64, error) {
 	digests := make([]string, len(snapshots))
 	for i, snapshot := range snapshots {
 		digests[i] = snapshot.Digest
+	}
+	channels, err := m.store.ListPackageChannels(mirror.ID)
+	if err != nil {
+		return 0, fmt.Errorf("list channels: %w", err)
+	}
+	pins, err := m.store.ListPackagePins(mirror.ID)
+	if err != nil {
+		return 0, fmt.Errorf("list held packages: %w", err)
+	}
+	for _, c := range channels {
+		if c.Digest != "" {
+			digests = append(digests, c.Digest)
+		}
+	}
+	for _, pin := range pins {
+		if pin.Digest != "" {
+			digests = append(digests, pin.Digest)
+		}
 	}
 	store, err := m.open(mirror.Name)
 	if err != nil {

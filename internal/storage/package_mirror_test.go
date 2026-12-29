@@ -171,3 +171,60 @@ func TestPackageLocations(t *testing.T) {
 		t.Error("the location is still there")
 	}
 }
+
+func TestPackagePins(t *testing.T) {
+	store := newTestStore(t)
+	first, second := addPackageMirror(t, store, "first"), addPackageMirror(t, store, "second")
+	channels, err := store.ListPackageChannels(first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := func(mirror *models.PackageMirror, channel, name string) *models.PackagePin {
+		return &models.PackagePin{MirrorID: mirror.ID, Channel: channel, Name: name, Version: "1:2.0~rc1-1", Kind: "hold", Note: "breaks Wi-Fi", CreatedBy: "alice", Digest: "abc", Accepted: models.StringSlice{"breaks b c"}}
+	}
+	stable := channels[slices.IndexFunc(channels, func(c *models.PackageChannel) bool { return c.Name == "stable" })]
+	stable.Digest, stable.Blocked = "effective", "why"
+	if err := store.SavePackagePins(stable, []*models.PackagePin{pin(first, "stable", "b"), pin(first, "stable", "a"), pin(first, "testing", "a")}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SavePackagePins(nil, []*models.PackagePin{pin(second, "stable", "a")}, nil); err != nil {
+		t.Fatal(err)
+	}
+	list := func(mirror *models.PackageMirror, want int) []*models.PackagePin {
+		t.Helper()
+		pins, err := store.ListPackagePins(mirror.ID)
+		if err != nil || len(pins) != want {
+			t.Fatalf("%s has %d held packages (%v), want %d", mirror.Name, len(pins), err, want)
+		}
+		return pins
+	}
+	pins := list(first, 3)
+	if p := pins[0]; p.Name != "a" || p.Channel != "stable" || p.Version != "1:2.0~rc1-1" || p.Digest != "abc" || p.CreatedBy != "alice" || len(p.Accepted) != 1 || p.CreatedAt.IsZero() {
+		t.Errorf("held package = %+v", p)
+	}
+	channels, _ = store.ListPackageChannels(first.ID)
+	if i := slices.IndexFunc(channels, func(c *models.PackageChannel) bool { return c.Digest == "effective" && c.Blocked == "why" }); i < 0 || channels[i].Name != "stable" {
+		t.Errorf("the channel was not saved with its held packages: %+v", channels)
+	}
+	stable.Digest = "other"
+	if err := store.SavePackagePins(stable, []*models.PackagePin{pin(first, "stable", "a")}, []uint{pins[2].ID}); err == nil {
+		t.Error("the same package was held twice")
+	}
+	list(first, 3)
+	pins[0].Version = "3"
+	if err := store.SavePackagePins(stable, pins[:1], []uint{pins[2].ID}); err != nil {
+		t.Fatal(err)
+	}
+	if pins := list(first, 2); pins[0].Version != "3" {
+		t.Errorf("version = %q", pins[0].Version)
+	}
+	if err := store.DeletePackageChannel(stable.ID); err != nil {
+		t.Fatal(err)
+	}
+	list(first, 1)
+	if err := store.DeletePackageMirror(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	list(first, 0)
+	list(second, 1)
+}

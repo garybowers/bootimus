@@ -256,7 +256,7 @@ func newEnv(t *testing.T) *env {
 func (e *env) add(mirror *models.PackageMirror) *models.PackageMirror {
 	e.t.Helper()
 	mirror.Enabled = true
-	if err := e.m.Create(mirror); err != nil {
+	if err := e.m.Create(mirror, true); err != nil {
 		e.t.Fatalf("create mirror: %v", err)
 	}
 	return mirror
