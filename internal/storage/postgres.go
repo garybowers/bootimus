@@ -152,6 +152,7 @@ func (s *PostgresStore) AutoMigrate() error {
 		&models.PackageLocation{},
 		&models.PackageSnapshot{},
 		&models.PackageChannel{},
+		&models.PackagePin{},
 		&models.Job{},
 		&models.JobDismissal{},
 	); err != nil {

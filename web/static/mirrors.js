@@ -47,7 +47,7 @@ async function mirrorAPI(path, { method = 'GET', query = {}, body } = {}) {
     }
     const response = await authFetch(`${API_BASE}/mirrors${path}${params.size ? `?${params}` : ''}`, options);
     const result = await response.json();
-    if (!result.success) throw new Error(result.error || t('mirrors.request_failed'));
+    if (!result.success) throw Object.assign(new Error(result.error || t('mirrors.request_failed')), { data: result.data });
     return result;
 }
 
@@ -132,10 +132,14 @@ function mirrorGuide(mirror) {
     if (!latest) {
         return mirrorAlert(mirrorText('mirrors.guide.sync'), mirrorText('mirrors.guide.sync_help'), { buttons: [mirrorButton('sync', 'mirrors.sync', { name: mirror.name }, 'btn-primary')] });
     }
-    const empty = mirror.channels.filter(c => !c.snapshot_id).map(c => c.name);
-    if (!empty.length) return '';
+    const blocked = mirror.channels.filter(c => c.blocked).map(c => mirrorAlert(mirrorText('mirrors.pins.blocked', { channel: c.name }), escapeHtml(`${c.blocked}.`), {
+        buttons: [`<button type="button" class="btn btn-sm" data-mirror-action="promote-anyway" data-channel="${escapeHtml(c.name)}">${mirrorText('mirrors.pins.promote_anyway', { channel: c.name })}</button>`],
+    })).join('');
+    const empty = mirror.channels.filter(c => !c.snapshot_id && !c.blocked).map(c => c.name);
+    if (!empty.length) return blocked;
     const buttons = empty.map(channel => `<button type="button" class="btn btn-sm btn-primary" data-mirror-action="release" data-release="${escapeHtml(channel)}" data-snapshot="${latest}">${mirrorText('mirrors.guide.promote_button', { channel, id: latest })}</button>`);
-    return mirrorAlert(mirrorText('mirrors.guide.promote'), mirrorText('mirrors.guide.promote_help', { channels: empty.join(', ') }), { buttons });
+    buttons.push(mirrorButton('follow', 'mirrors.guide.follow_button', { channels: empty.join(' ') }));
+    return blocked + mirrorAlert(mirrorText('mirrors.guide.promote'), mirrorText('mirrors.guide.promote_help', { channels: empty.join(', ') }), { buttons });
 }
 
 function renderMirrorGuide() {
@@ -312,6 +316,7 @@ function renderMirrorDetail() {
         + mirror.warnings.map(warning => `<p class="alert alert-info">${escapeHtml(warning)}</p>`).join('');
     renderMirrorGuide();
     renderMirrorChannels(chosen);
+    renderMirrorPins();
     renderMirrorSnapshots();
 }
 
@@ -411,10 +416,10 @@ const mirrorActions = {
         const channel = button.dataset.channel;
         const select = [...document.querySelectorAll('#mirror-channels select[data-channel]')].find(s => s.dataset.channel === channel);
         delete select.dataset.chosen;
-        return runMirrorAction(() => mirrorAPI('/promote', { method: 'POST', query: { name: mirrorDetail.name }, body: { channel, snapshot: select.value } }));
+        return runMirrorAction(() => mirrorForced(force => mirrorAPI('/promote', { method: 'POST', query: { name: mirrorDetail.name }, body: { channel, snapshot: select.value, force } })));
     },
-    release: button => runMirrorAction(() => mirrorAPI('/promote', { method: 'POST', query: { name: mirrorDetail.name }, body: { channel: button.dataset.release, snapshot: button.dataset.snapshot } })),
-    rollback: button => runMirrorAction(() => mirrorAPI('/rollback', { method: 'POST', query: { name: mirrorDetail.name }, body: { channel: button.dataset.channel } })),
+    release: button => runMirrorAction(() => mirrorForced(force => mirrorAPI('/promote', { method: 'POST', query: { name: mirrorDetail.name }, body: { channel: button.dataset.release, snapshot: button.dataset.snapshot, force } }))),
+    rollback: button => runMirrorAction(() => mirrorForced(force => mirrorAPI('/rollback', { method: 'POST', query: { name: mirrorDetail.name }, body: { channel: button.dataset.channel, force } }))),
     setup: button => showMirrorSetup(button.dataset.channel),
     compare: button => compareMirror(button.dataset.from, button.dataset.to),
     'delete-channel': async button => {
@@ -502,6 +507,7 @@ async function compareMirror(from, to) {
         const label = ref => /^\d+$/.test(ref) ? `#${ref}` : ref === 'latest' ? `#${mirrorDetail.snapshots[0].id}` : ref;
         mirrorEl('mirror-compare-title').textContent = t('mirrors.compare.title', { from: label(from), to: label(to) });
         mirrorEl('mirror-compare-filter').value = '';
+        resetMirrorApprovals(mirrorCanApprove() && to === 'latest' && mirrorDetail.channels.some(c => c.name === from) ? from : '');
         renderMirrorComparison();
         openModal('mirror-compare-modal');
     } catch (error) {
@@ -514,10 +520,12 @@ function renderMirrorComparison() {
     if (!changes) return;
     const filter = mirrorEl('mirror-compare-filter').value.trim().toLowerCase();
     const limit = 500;
+    const pick = !mirrorEl('mirror-compare-pick').hidden;
     const all = [['changed', 'badge-info'], ['added', 'badge-success'], ['removed', 'badge-danger']]
         .flatMap(([kind, badge]) => changes[kind].map(change => ({ ...change, kind, badge })))
         .filter(change => !filter || change.name.toLowerCase().includes(filter));
     const rows = all.slice(0, limit).map(change => `<tr>
+        ${pick ? `<td>${mirrorApprovalBox(change)}</td>` : ''}
         <td><span class="badge ${change.badge}">${mirrorText(`mirrors.compare.${change.kind}`)}</span></td>
         <td><strong>${escapeHtml(change.name)}</strong> <span class="mirror-sub">${escapeHtml(change.arch)}</span></td>
         <td>${escapeHtml(change.repo)}</td>
@@ -526,7 +534,7 @@ function renderMirrorComparison() {
     </tr>`);
     mirrorEl('mirror-compare-summary').textContent = t('mirrors.compare.summary', { changed: mirrorNumber(changes.changed.length), added: mirrorNumber(changes.added.length), removed: mirrorNumber(changes.removed.length) });
     mirrorEl('mirror-compare-table').innerHTML = rows.length
-        ? mirrorTable(['mirrors.compare.change', 'mirrors.compare.package', 'mirrors.compare.repository', 'mirrors.compare.before', 'mirrors.compare.after'], rows)
+        ? mirrorTable([...(pick ? ['mirrors.pins.selected'] : []), 'mirrors.compare.change', 'mirrors.compare.package', 'mirrors.compare.repository', 'mirrors.compare.before', 'mirrors.compare.after'], rows)
             + (all.length > limit ? `<p class="mirror-sub">${mirrorText('mirrors.compare.limited', { shown: mirrorNumber(limit), total: mirrorNumber(all.length) })}</p>` : '')
         : `<p class="mirror-empty">${mirrorText('mirrors.compare.none')}</p>`;
 }
@@ -543,7 +551,7 @@ function fillMirrorForm(config) {
     const form = mirrorForm();
     form.format.value = config.format || 'apt';
     ['upstreams', 'repositories', 'components', 'architectures', 'key_urls', 'trusted_keys'].forEach(name => { form[name].value = (config[name] || []).join('\n'); });
-    ['layout', 'keyring', 'keyring_package', 'client_key'].forEach(name => { form[name].value = config[name] || ''; });
+    ['layout', 'keyring', 'keyring_package', 'client_key', 'archive'].forEach(name => { form[name].value = config[name] || ''; });
     form.verify_signatures.checked = !!config.verify_signatures;
     form.allow_expired.checked = !!config.allow_expired;
     updateMirrorFormat();
@@ -562,14 +570,15 @@ function readMirrorForm() {
     };
     if (!mirrorEditing) config.location = form.location.value;
     ['upstreams', 'repositories', 'components', 'architectures', 'key_urls', 'trusted_keys'].forEach(name => { config[name] = mirrorLines(form[name].value); });
-    ['layout', 'keyring', 'keyring_package', 'client_key'].forEach(name => { config[name] = form[name].value.trim(); });
+    ['layout', 'keyring', 'keyring_package', 'client_key', 'archive'].forEach(name => { config[name] = form[name].value.trim(); });
+    if (config.format === 'apt') config.archive = '';
     ['parallel', 'bandwidth_mbps', 'keep_snapshots', 'min_free_gb'].forEach(name => { config[name] = Number(form[name].value) || 0; });
     return config;
 }
 
 function updateMirrorFormat() {
     const format = mirrorForm().format.value;
-    document.querySelectorAll('#mirror-form [data-mirror-format]').forEach(el => { el.hidden = el.dataset.mirrorFormat !== format; });
+    document.querySelectorAll('#mirror-form [data-mirror-format]').forEach(el => { el.hidden = !el.dataset.mirrorFormat.split(' ').includes(format); });
     mirrorEl('mirror-repositories-label').textContent = t(MIRROR_FORMATS[format].repositories);
     mirrorForm().repositories.placeholder = MIRROR_FORMATS[format].placeholder;
 }
@@ -594,6 +603,7 @@ async function showMirrorForm(mirror) {
     mirrorEl('mirror-form-result').innerHTML = '';
     mirrorEl('mirror-form-title').textContent = mirror ? t('mirrors.edit_title', { name: mirror.name }) : t('mirrors.add');
     mirrorEl('mirror-preset-group').hidden = !!mirror;
+    mirrorEl('mirror-approval-group').hidden = !!mirror;
     mirrorEl('mirror-location-group').hidden = !!mirror || mirrorLocations.length < 2;
     form.location.innerHTML = mirrorLocationOptions();
     form.name.disabled = !!mirror;
@@ -650,7 +660,7 @@ async function saveMirror(event) {
     try {
         const result = mirrorEditing
             ? await mirrorAPI('', { method: 'PUT', query: { name: mirrorEditing.name }, body: config })
-            : await mirrorAPI('', { method: 'POST', body: config });
+            : await mirrorAPI('', { method: 'POST', query: { approval: mirrorForm().approval.value }, body: config });
         closeModal('mirror-form-modal');
         showNotification(result.message, 'success');
         await openMirror(mirrorEditing ? mirrorEditing.name : result.data.name);

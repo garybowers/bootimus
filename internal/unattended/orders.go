@@ -197,6 +197,9 @@ func (o *Orders) Machine(record *models.InstallRecord, profile *models.Deploymen
 	}) {
 		return machine, fmt.Errorf("the package mirror %s has nothing in its %s channel yet; sync the mirror and promote a snapshot to the channel", mirror.Name, profile.Setup.MirrorChannel)
 	}
+	if machine.Held, err = o.Store.ListPackagePins(mirror.ID); err != nil {
+		return machine, err
+	}
 	machine.Mirror = mirror
 	return machine, nil
 }

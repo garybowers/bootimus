@@ -85,7 +85,7 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Accessibility**: Built towards WCAG 2.2 AA, with keyboard control, screen reader labels, checked contrast in light and dark, and small-screen navigation
 - **Multilingual**: Admin UI in English, German, French, Spanish, Italian, Dutch, Russian and Simplified Chinese
 - **Public files**: Host files that every PXE client can download, alongside files that belong to a single image
-- **Package mirrors**: Local copies of Arch, Debian, Ubuntu, Fedora or any other pacman, apt or rpm repository, with snapshots, updates held back until you release them, and rollback, stored on any disk, folder or NAS share you choose
+- **Package mirrors**: Local copies of Arch, Debian, Ubuntu, Fedora or any other pacman, apt or rpm repository, with snapshots and rollback. Updates reach your machines automatically or after you approve them, single packages can be held at a version, and everything is stored on any disk, folder or NAS share you choose
 - **Prometheus metrics**: `/metrics` on the admin port reports boot attempts, TFTP and HTTP boot requests, proxyDHCP offers, active sessions and client and image counts
 - **Multi-database**: SQLite out of the box, PostgreSQL for production
 - **Docker and bare metal**: Multi-arch images (amd64/arm64) or a single static binary
@@ -185,7 +185,7 @@ $ systemctl start bootimus
 - **[Client Management](docs/en/clients.md)** - MAC-based access control, auto-discovery, next boot
 - **[Multi-Site](docs/en/multi-site.md)** - Read-only branch replicas that mirror a primary
 - **[Disk Imaging](docs/en/disk-imaging.md)** - Capture a client's disk with Clonezilla and deploy it to one client or a whole group
-- **[Package Mirrors](docs/en/package-mirrors.md)** - Local pacman, apt and rpm repositories with snapshots, and updates released when you choose
+- **[Package Mirrors](docs/en/package-mirrors.md)** - Local pacman, apt and rpm repositories with snapshots, update approval and held packages
 - **[App Releases](docs/en/releases.md)** - Version preparation, release checks and prerelease publishing
 - **[Deployment Profiles](docs/en/deployment-profiles.md)** - Profiles that bundle image, install settings, SAN target, bootloader set and first-boot action, and rules that enrol new machines into them
 - **[Authentication](docs/en/authentication.md)** - JWT auth, LDAP/Active Directory and OIDC single sign-on setup

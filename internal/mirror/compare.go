@@ -21,23 +21,11 @@ type Changes struct {
 }
 
 func (m *Manager) Compare(name, from, to string) (*Changes, error) {
-	old, err := m.FindSnapshot(name, from)
+	oldManifest, err := m.manifestOf(name, from)
 	if err != nil {
 		return nil, err
 	}
-	next, err := m.FindSnapshot(name, to)
-	if err != nil {
-		return nil, err
-	}
-	store, err := m.open(name)
-	if err != nil {
-		return nil, err
-	}
-	oldManifest, err := store.readManifest(old.Digest)
-	if err != nil {
-		return nil, err
-	}
-	nextManifest, err := store.readManifest(next.Digest)
+	nextManifest, err := m.manifestOf(name, to)
 	if err != nil {
 		return nil, err
 	}

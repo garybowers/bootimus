@@ -964,6 +964,19 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
 #mirror-form .checkbox-group label { margin-bottom: 0; }
 #mirror-advanced { margin-bottom: 16px; }
 #mirror-advanced summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 8px 0; margin-bottom: 8px; }
+.mirror-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 12px 0; }
+.mirror-pick[hidden], #mirror-pin-form [hidden], #mirror-form [hidden] { display: none; }
+.mirror-pick p { margin: 0; }
+.mirror-pin-heading { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+.mirror-pin-packages { list-style: none; margin: 0; padding: 0; }
+.mirror-pin-packages li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.mirror-pin-packages li > strong { flex: 1 1 200px; overflow-wrap: anywhere; }
+.mirror-pin-packages select { width: auto; max-width: 100%; }
+.mirror-pin-packages li > p { flex-basis: 100%; margin: 0; }
+.mirror-pin-channels { border: none; padding: 0; margin-left: 0; margin-right: 0; }
+.mirror-pin-channels legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 6px; }
+.mirror-pin-details { overflow-wrap: anywhere; min-width: 160px; }
+.mirror-problems { margin: 8px 0 0; padding-left: 20px; }
 .mirror-setup-file { margin-bottom: 20px; }
 .mirror-setup-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .mirror-setup-head code { overflow-wrap: anywhere; }

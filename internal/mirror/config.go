@@ -52,6 +52,7 @@ func Normalise(m *models.PackageMirror) {
 	m.Keyring = strings.TrimSpace(m.Keyring)
 	m.KeyringPackage = strings.TrimSpace(m.KeyringPackage)
 	m.ClientKey = strings.TrimSpace(m.ClientKey)
+	m.Archive = strings.TrimSpace(m.Archive)
 	m.KeyURLs = cleanList(m.KeyURLs, nil)
 	m.TrustedKeys = cleanList(m.TrustedKeys, func(s string) string { return strings.ToUpper(strings.ReplaceAll(s, " ", "")) })
 	m.Upstreams = cleanList(m.Upstreams, func(s string) string { return strings.TrimRight(s, "/") })
@@ -162,6 +163,9 @@ func Validate(m *models.PackageMirror) error {
 	}
 	if strings.ContainsAny(m.ClientKey, " \t\r\n") {
 		return fmt.Errorf("the client key must be a single path or URL")
+	}
+	if err := validateArchive(m); err != nil {
+		return err
 	}
 	return validateKeys(m)
 }

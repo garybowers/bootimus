@@ -15,7 +15,7 @@ Bootimus 可以保存 Linux 软件源的本地副本,并决定其更新何时到
 | 通道 | 行为 |
 |------|------|
 | `testing` | 每次同步后切换到新快照 |
-| `stable` | 在您发布快照之前为空,之后只有再次发布时才会切换 |
+| `stable` | 同上;但如果您选择先批准更新,则只有在您发布快照时才会切换 |
 
 您可以按需调整:添加和删除通道,并为每个通道选择是否跟随新快照。
 
@@ -24,10 +24,10 @@ Bootimus 可以保存 Linux 软件源的本地副本,并决定其更新何时到
 ## 快速开始
 
 1. 打开 **Package Mirrors**,点击 **Add Mirror**。
-2. 选择发行版。所有设置都可以修改。
+2. 选择发行版。所有设置都可以修改。在 **New updates** 中选择更新是自动到达您的机器(默认),还是仅在您批准后才到达。
 3. 点击 **Check Size** 查看下载大小,然后点击 **Save**。
 4. 点击 **Sync Now**。可以随时停止同步,下一次会从停止处继续。
-5. 点击 `stable` 旁边的 **Promote**。这一步很容易遗漏:在此之前 `stable` 为空,使用它的机器会收到"未找到"(404) 错误。页面会提示哪些通道仍为空。
+5. 如果您选择自行批准更新,请点击 `stable` 旁边的 **Promote**。在此之前 `stable` 为空,使用它的机器会收到"未找到"(404) 错误。页面会提示哪些通道仍为空。
 6. 在通道上点击 **Machine Setup**,把设置复制到您的机器。
 
 命令行方式:
@@ -37,13 +37,14 @@ bootimus mirror presets
 bootimus mirror add arch --preset arch
 bootimus mirror plan arch
 bootimus mirror sync arch
-bootimus mirror promote arch stable
 bootimus mirror client-config arch stable
 ```
 
 这些命令使用与服务器相同的配置(`--data-dir`、`--config` 或环境变量),并且可以在服务器运行时执行。
 
 ## 暂缓更新
+
+默认情况下,每次同步都会把更新发布到所有通道。若要先测试,请在添加镜像时选择 **Only release them to stable after I approve them**(命令行为 `--manual`),或之后取消勾选 `stable` 旁边的 **Releases updates automatically**。这样 `testing` 会获得所有更新,而 `stable` 会等待您的决定:
 
 ```bash
 bootimus mirror sync arch                      # testing 获得新软件包,stable 不变
@@ -55,6 +56,43 @@ bootimus mirror rollback arch stable           # 回到上一个快照
 回滚会改变通道提供的内容。已经安装较新软件包的机器会保留它们,直到执行降级,例如 `pacman -Syuu` 或 `dnf distro-sync`;apt 则需要指定或固定旧版本。
 
 当存在更新的快照时,网页会将通道标记为 **Behind**,**Compare with Latest** 会列出将发生变化的软件包。
+
+## 锁定单个软件包
+
+如果某个软件包出现问题,可以让它停留在旧版本,其余内容照常更新。在 **Held and approved packages** 下点击 **Hold Packages**,找到软件包并选择版本、通道和备注。在您点击 **Stop Holding** 之前,以后的同步和发布都不会改变它。
+
+```bash
+bootimus mirror versions arch linux-firmware-atheros
+bootimus mirror hold arch linux-firmware-atheros=20261124-1 --note "Wi-Fi 断线"
+bootimus mirror holds arch
+bootimus mirror unhold arch linux-firmware-atheros
+```
+
+- 不指定版本时,软件包停留在该通道当前的版本。
+- 旧版本来自更早的快照,或发行版自己的存档。Arch 和 Fedora 预设已包含存档地址;对于其他镜像,请填写 **Archive of older packages**(`--archive`)。签名检查与同步时相同。
+- 已安装较新版本的机器可用 `pacman -Syuu` 或 `dnf distro-sync` 退回。
+
+### 依赖检查
+
+在做任何更改之前,Bootimus 会检查通道中是否有其他软件包需要较新的版本,对 Arch 还会检查软件包内的程序库。如果有,它会列出问题且不做任何更改。**Add What They Need**(`--with-needed`)会添加相互关联的软件包,**Go Ahead Anyway**(`--force`)则接受这些问题。`--dry-run` 只做检查。
+
+每次通道切换时都会进行同样的检查。如果新快照与锁定的软件包不再兼容,通道会保持原位,页面会说明原因。
+
+### Debian 和 Ubuntu
+
+apt 只接受由发行版签名的软件包列表,因此 Bootimus 无法修改它们。锁定会改为 **Machine Setup** 中的一个首选项文件:每次更改后请重新复制到您的机器。无人值守安装会自动包含它。依赖检查不适用于 apt 镜像,因此请同时锁定相互关联的软件包。
+
+## 批准单个软件包
+
+当 `stable` 等待您批准时,不必一次发布全部内容。点击 **Compare with Latest**,勾选已测试的软件包,然后点击 **Approve Selected**。只有这些软件包会进入 `stable`,其余保持不变。
+
+```bash
+bootimus mirror compare arch stable testing
+bootimus mirror approve arch firefox --note "QA 已测试"
+bootimus mirror approve arch curl --with-needed
+```
+
+列表会显示谁在何时、因何批准了什么。当通道越过已包含该软件包的快照后,批准会自动结束。此功能适用于 pacman 和 rpm 镜像;对于 apt,请发布快照。
 
 ## 内置预设
 
@@ -114,16 +152,20 @@ Arch、Debian 和 Ubuntu 预设已启用此功能。**Fedora 不对其软件源�
 
 如果检查失败,同步也会失败,所有通道都保持在当前快照。
 
+如果镜像中有锁定或批准的软件包,Bootimus 会自行生成该通道的软件包列表。Arch 和 Fedora 不对列表签名,因此对其机器没有影响。如果发行版对列表签名,则修改后的列表会缺少该签名,Bootimus 会提示您。软件包本身保留原有签名。
+
 ## 设置
 
 | 设置 | CLI 参数 | 默认值 | 含义 |
 |------|----------|--------|------|
 | Storage location | `--location` | `default` | 文件的存放位置,见[存储](#存储)。之后可用 **Move** 或 `bootimus mirror move` 更改 |
+| New updates | `--manual` | 自动 | `stable` 是自动获得更新还是等待您批准;仅在添加镜像时设置,之后可在每个通道上更改 |
 | Automatic sync | `--schedule` | 关闭 | Cron 计划,例如 `0 3 * * 1`;留空表示仅手动 |
 | Snapshots to keep | `--keep` | 4 | 同步后删除较旧的快照,通道使用的除外;`0` 表示全部保留 |
 | Disk space to leave free | `--min-free` | 20 GB | 会占用这部分空间的同步不会启动 |
 | Parallel downloads | `--parallel` | 6 | 并行下载数 |
 | Download limit | `--bandwidth` | 无 | 单位为 Mbit/s |
+| Archive of older packages | `--archive` | 来自预设 | 锁定的软件包从何处获取旧版本;`{name}`、`{initial}` 和 `{arch}` 会被替换,`none` 表示关闭 |
 | Accept an expired index | `--allow-expired` | 关闭 | 用于不再更新的 apt suite |
 | Serve this mirror | `--enabled` | 开启 | 关闭后不再提供该镜像,也不执行其计划 |
 
@@ -224,6 +266,7 @@ repo --name=updates --baseurl={{SERVER_URL}}/mirror/fedora-44/stable/updates/44/
 
 ## 限制
 
-- 通道以整个快照为单位切换。不支持只暂缓单个软件包,也不支持在若干天后自动发布。
+- apt 镜像不支持批准单个软件包,也不检查其依赖。
+- 不支持在若干天后自动发布。
 - [副本](multi-site.md)不会复制镜像。
 - 不镜像 apt 的 `Contents` 索引(由 `apt-file` 使用)。

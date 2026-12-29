@@ -4,21 +4,42 @@ import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
 import { scan, setTheme, settle, themes } from './accessibility-helpers';
 import { mkdtemp, readdir, rename, rm } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, loginAsAdmin, loginAsViewer, openTab, test, uniqueSuffix } from './helpers';
 
-type Upstream = { url: string; publish: (packages: Record<string, string>) => void; close: () => Promise<void> };
+type PacmanPackage = { name: string; version: string; needs?: string; offers?: string };
+type Upstream = { url: string; publish: (packages: Record<string, string>) => void; publishPacman: (packages: PacmanPackage[]) => void; close: () => Promise<void> };
+
+function archive(files: Record<string, string>) {
+  const blocks: Buffer[] = [];
+  for (const [name, text] of Object.entries(files)) {
+    const body = Buffer.from(text);
+    const header = Buffer.alloc(512);
+    header.write(name, 0);
+    header.write('0000644\0', 100);
+    header.write('0000000\0', 108);
+    header.write('0000000\0', 116);
+    header.write(`${body.length.toString(8).padStart(11, '0')}\0`, 124);
+    header.write('00000000000\0', 136);
+    header.write('        0', 148);
+    header.write('ustar\x0000', 257);
+    header.write(`${header.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, '0')}\0 `, 148);
+    blocks.push(header, body, Buffer.alloc((512 - (body.length % 512)) % 512));
+  }
+  return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+}
 
 async function startUpstream(): Promise<Upstream> {
-  let files: Record<string, string> = {};
+  let files: Record<string, string | Buffer> = {};
   const server: Server = createServer((req, res) => {
     const body = files[req.url || ''];
     res.statusCode = body === undefined ? 404 : 200;
     res.end(body);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+  const sha256 = (text: string | Buffer) => createHash('sha256').update(text).digest('hex');
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     publish: (packages) => {
@@ -32,6 +53,18 @@ async function startUpstream(): Promise<Upstream> {
         .join('\n');
       files['/Packages'] = index;
       files['/Release'] = `Date: Sat, 26 Dec 2026 10:00:00 UTC\nSHA256:\n ${sha256(index)} ${index.length} Packages\n`;
+    },
+    publishPacman: (packages) => {
+      files = {};
+      const index: Record<string, string> = {};
+      for (const { name, version, needs, offers } of packages) {
+        const filename = `${name}-${version}-x86_64.pkg.tar.gz`;
+        const body = archive({ '.PKGINFO': `pkgname = ${name}\npkgver = ${version}\narch = x86_64\n` });
+        files[`/core/os/x86_64/${filename}`] = body;
+        const fields = { FILENAME: filename, NAME: name, VERSION: version, ARCH: 'x86_64', CSIZE: String(body.length), SHA256SUM: sha256(body), DEPENDS: needs, PROVIDES: offers };
+        index[`${name}-${version}/desc`] = Object.entries(fields).filter(([, value]) => value).map(([key, value]) => `%${key}%\n${value}\n`).join('\n');
+      }
+      files['/core/os/x86_64/core.db'] = archive(index);
     },
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
@@ -66,6 +99,9 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
     await page.fill('#mirror-repositories', './');
     await page.fill('#mirror-architectures', 'amd64');
     await page.fill('#mirror-min_free_gb', '0');
+    await expect(page.locator('#mirror-approval')).toHaveValue('automatic');
+    await expect(page.locator('#mirror-archive')).toBeHidden();
+    await page.selectOption('#mirror-approval', 'manual');
     await page.getByRole('button', { name: 'Check Size' }).click();
     await expect(page.locator('#mirror-form-result')).toContainText('2 packages');
     await page.locator('#mirror-form button[type="submit"]').click();
@@ -82,7 +118,7 @@ test('a mirror can be added, synced, held back, promoted, rolled back and remove
 
     await sync(1);
     await expect(guide).toContainText('Channels that are still empty: stable.');
-    await expect(guide.getByRole('button')).toHaveCount(1);
+    await expect(guide.getByRole('button')).toHaveText([/^Promote #\d+ to stable$/, 'Release Updates Automatically']);
     await expectAccessible(page);
     await channel('stable').getByRole('button', { name: 'Machine Setup' }).click();
     await expect(page.locator('#mirror-setup-warning')).toContainText('until you promote a snapshot to this channel');
@@ -284,7 +320,7 @@ test('a channel can follow new snapshots before the first sync, and a mirror tha
     upstream.publish({ alpha: '1.0' });
     await loginAsAdmin(page);
     await page.evaluate(
-      ([name, url]) => (window as any).mirrorAPI('', { method: 'POST', body: { name, format: 'apt', enabled: true, upstreams: [url], repositories: ['./'], architectures: ['amd64'], parallel: 2, keep_snapshots: 4, min_free_gb: 0 } }),
+      ([name, url]) => (window as any).mirrorAPI('', { method: 'POST', query: { approval: 'manual' }, body: { name, format: 'apt', enabled: true, upstreams: [url], repositories: ['./'], architectures: ['amd64'], parallel: 2, keep_snapshots: 4, min_free_gb: 0 } }),
       [name, upstream.url],
     );
     await openTab(page, 'mirrors');
@@ -312,4 +348,109 @@ test('a read-only user can look at mirrors but not change them', async ({ page }
   await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add Mirror' })).toBeHidden();
   await expect(page.locator('#mirrors-table').getByRole('button', { name: 'Sync Now' })).toBeHidden();
+});
+
+test('single packages can be held at a version or approved with what they need', async ({ page }) => {
+  const upstream = await startUpstream();
+  const name = `vetted-${uniqueSuffix()}`;
+  const release = (n: number) => [
+    { name: 'bash', version: `${n}-1` },
+    { name: 'curl', version: `${n}-1`, needs: `libssl.so=${n}-64` },
+    { name: 'openssl', version: `${n}-1`, offers: `libssl.so=${n}-64` },
+    { name: 'wget', version: `1-${n}`, needs: `libssl.so=${n}-64` },
+  ];
+  const stable = page.locator('#mirror-channels tbody tr').filter({ has: page.locator('strong', { hasText: 'stable' }) });
+  const pins = page.locator('#mirror-pins tbody tr');
+  const dialog = page.locator('#mirror-pin-modal');
+  const sync = async (snapshots: number) => {
+    await page.locator('#mirror-detail-buttons').getByRole('button', { name: 'Sync Now' }).click();
+    await expect(page.locator('#mirror-snapshots tbody tr')).toHaveCount(snapshots);
+    await expect(page.locator('#mirror-detail-buttons').getByRole('button', { name: 'Sync Now' })).toBeVisible();
+  };
+  try {
+    upstream.publishPacman(release(1));
+    await loginAsAdmin(page);
+    await page.evaluate(
+      ([name, url]) => (window as any).mirrorAPI('', { method: 'POST', query: { approval: 'manual' }, body: { name, format: 'pacman', enabled: true, upstreams: [url], repositories: ['core'], architectures: ['x86_64'], parallel: 2, keep_snapshots: 4, min_free_gb: 0 } }),
+      [name, upstream.url],
+    );
+    await openTab(page, 'mirrors');
+    await page.locator('#mirrors-table').getByRole('button', { name, exact: true }).click();
+    await expect(page.locator('#mirror-pins')).toContainText('No packages are held or approved');
+    await expect(page.locator('#mirror-pins-add')).toBeDisabled();
+    await sync(1);
+    await page.locator('#mirror-guide').getByRole('button', { name: /^Promote/ }).click();
+    await expect(page.locator('#mirror-guide')).toBeEmpty();
+    upstream.publishPacman(release(2));
+    await sync(2);
+
+    await stable.getByRole('button', { name: 'Compare with Latest' }).click();
+    const approve = page.locator('#mirror-compare-approve');
+    await expect(approve).toBeDisabled();
+    await page.fill('#mirror-compare-filter', 'curl');
+    await page.getByLabel('Approve curl').check();
+    await page.fill('#mirror-compare-filter', '');
+    await expect(page.getByLabel('Approve curl')).toBeChecked();
+    await expect(approve).toHaveText('Approve Selected (1)');
+    await expectAccessible(page);
+    await approve.click();
+    await expect(page.locator('#mirror-pin-title')).toHaveText('Approve packages for stable');
+    await expect(dialog.getByLabel('Note')).toBeFocused();
+    await dialog.getByLabel('Note').fill('Tested by QA');
+    await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(page.locator('#mirror-pin-result')).toContainText('curl 2-1 needs libssl.so=2-64, which the channel does not have');
+    await expectAccessible(page);
+    await dialog.getByRole('button', { name: 'Add What They Need' }).click();
+    await expect(page.locator('#mirror-pin-packages li strong')).toHaveText(['curl', 'openssl', 'wget']);
+    await expect(dialog.getByRole('button', { name: 'Go Ahead Anyway' })).toBeHidden();
+    await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#mirror-compare-modal')).toBeHidden();
+    await expect(pins).toHaveCount(3);
+    await expect(pins.first()).toContainText('Tested by QA');
+    await expect(pins.first()).toContainText('Approved');
+
+    await page.getByRole('button', { name: 'Hold Packages' }).click();
+    await expect(dialog.getByLabel('Find a package')).toBeFocused();
+    await dialog.getByLabel('Find a package').fill('bas');
+    await dialog.getByRole('button', { name: 'bash', exact: true }).click();
+    const version = dialog.getByLabel('Version of bash');
+    await expect(version).toHaveValue('1-1');
+    await expect(version.locator('option')).toHaveText([/^2-1 \(#\d+, now in testing\)$/, /^1-1 \(#\d+, now in stable\)$/]);
+    await expectAccessible(page);
+    await dialog.getByRole('button', { name: 'Hold', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(pins).toHaveCount(5);
+    const held = pins.filter({ hasText: 'bash' });
+    await expect(held).toHaveCount(2);
+    await expect(held.first()).toContainText('Held');
+    await expectAccessible(page);
+
+    await page.getByRole('button', { name: 'Hold Packages' }).click();
+    await dialog.getByLabel('Find a package').fill('openssl');
+    await dialog.getByRole('button', { name: 'openssl', exact: true }).click();
+    await dialog.getByLabel('Version of openssl').selectOption('2-1');
+    await dialog.getByLabel('stable').uncheck();
+    await dialog.getByRole('button', { name: 'Hold', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    upstream.publishPacman(release(3));
+    await sync(3);
+    const guide = page.locator('#mirror-guide');
+    await expect(guide).toContainText('The testing channel did not move to the newest snapshot');
+    await expect(guide).toContainText('curl, wget');
+    await expectAccessible(page);
+    await guide.getByRole('button', { name: 'Move testing Anyway' }).click();
+    await expect(guide).toBeEmpty();
+    for (const pkg of ['bash', 'openssl']) {
+      const row = pins.filter({ hasText: pkg }).filter({ hasText: 'testing' });
+      await row.getByRole('button', { name: 'Stop Holding' }).click();
+      await expect(row).toHaveCount(0);
+    }
+    await page.selectOption('#lang-select', 'ru');
+    await expect(page.locator('#mirror-pins thead')).toContainText('Новейшая');
+    await page.selectOption('#lang-select', 'en-GB');
+    await page.evaluate((name) => (window as any).mirrorAPI('', { method: 'DELETE', query: { name } }), name);
+  } finally {
+    await upstream.close();
+  }
 });

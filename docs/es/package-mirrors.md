@@ -15,7 +15,7 @@ Las réplicas nuevas tienen dos canales:
 | Canal | Comportamiento |
 |-------|----------------|
 | `testing` | Pasa a cada instantánea nueva tras una sincronización |
-| `stable` | Está vacío hasta que publicas una instantánea, y solo cambia cuando vuelves a publicar |
+| `stable` | Igual, salvo que elijas aprobar antes las actualizaciones: entonces solo cambia cuando publicas una instantánea |
 
 Puedes adaptar este esquema: añade y elimina canales, y elige si cada uno sigue las instantáneas nuevas.
 
@@ -24,10 +24,10 @@ Los paquetes que comparten varias instantáneas se guardan una sola vez, así qu
 ## Inicio rápido
 
 1. Abre **Package Mirrors** y haz clic en **Add Mirror**.
-2. Elige una distribución. Todos los ajustes se pueden cambiar.
+2. Elige una distribución. Todos los ajustes se pueden cambiar. En **New updates**, elige si llegan a tus equipos automáticamente (lo predeterminado) o solo después de que las apruebes.
 3. Haz clic en **Check Size** para ver cuánto se descargaría y luego en **Save**.
 4. Haz clic en **Sync Now**. Puedes detener una sincronización en cualquier momento; la siguiente continúa donde se quedó.
-5. Haz clic en **Promote** junto a `stable`. Es fácil pasar por alto este paso: hasta entonces `stable` está vacío y los equipos que lo usan reciben un error «no encontrado» (404). La página te indica qué canales siguen vacíos.
+5. Si elegiste aprobar tú las actualizaciones, haz clic en **Promote** junto a `stable`. Hasta entonces `stable` está vacío y los equipos que lo usan reciben un error «no encontrado» (404). La página te indica qué canales siguen vacíos.
 6. Haz clic en **Machine Setup** en un canal y copia los ajustes a tus equipos.
 
 Lo mismo desde la línea de comandos:
@@ -37,13 +37,14 @@ bootimus mirror presets
 bootimus mirror add arch --preset arch
 bootimus mirror plan arch
 bootimus mirror sync arch
-bootimus mirror promote arch stable
 bootimus mirror client-config arch stable
 ```
 
 Los comandos usan la misma configuración que el servidor (`--data-dir`, `--config` o variables de entorno) y se pueden ejecutar mientras está en marcha.
 
 ## Retener actualizaciones
+
+De forma predeterminada, cada sincronización publica sus actualizaciones en todos los canales. Para probarlas antes, elige **Only release them to stable after I approve them** al añadir una réplica (`--manual` en la línea de comandos), o desmarca más tarde **Releases updates automatically** junto a `stable`. Así `testing` recibe todas las actualizaciones y `stable` espera tu decisión:
 
 ```bash
 bootimus mirror sync arch                      # testing recibe los paquetes nuevos, stable no
@@ -55,6 +56,43 @@ bootimus mirror rollback arch stable           # volver a la instantánea anteri
 Revertir cambia lo que ofrece el canal. Los equipos que ya instalaron los paquetes nuevos los conservan hasta que se les pide bajar de versión, por ejemplo con `pacman -Syuu` o `dnf distro-sync`; en apt hay que indicar o fijar las versiones anteriores.
 
 La página web marca un canal como **Behind** cuando hay una instantánea más reciente, y **Compare with Latest** enumera los paquetes que cambiarían.
+
+## Retener paquetes sueltos
+
+Si un paquete da problemas, puedes mantenerlo en una versión anterior y dejar que todo lo demás avance. En **Held and approved packages**, haz clic en **Hold Packages**, busca el paquete y elige una versión, los canales y una nota. Seguirá retenido en las próximas sincronizaciones y publicaciones hasta que hagas clic en **Stop Holding**.
+
+```bash
+bootimus mirror versions arch linux-firmware-atheros
+bootimus mirror hold arch linux-firmware-atheros=20261124-1 --note "Se corta la Wi-Fi"
+bootimus mirror holds arch
+bootimus mirror unhold arch linux-firmware-atheros
+```
+
+- Sin versión, el paquete se queda en la que el canal tiene ahora.
+- Las versiones anteriores vienen de instantáneas previas o del archivo de la propia distribución. Los preajustes de Arch y Fedora incluyen su dirección; en otras réplicas, rellena **Archive of older packages** (`--archive`). Las firmas se comprueban igual que en una sincronización.
+- Los equipos que ya instalaron la versión más nueva vuelven atrás con `pacman -Syuu` o `dnf distro-sync`.
+
+### Comprobación de dependencias
+
+Antes de cambiar nada, Bootimus comprueba si otro paquete del canal necesita la versión más nueva, incluidas las bibliotecas que contienen los paquetes de Arch. Si es así, enumera los problemas y no cambia nada. **Add What They Need** (`--with-needed`) añade los paquetes que van juntos, y **Go Ahead Anyway** (`--force`) acepta los problemas. `--dry-run` solo comprueba.
+
+La misma comprobación se hace cada vez que cambia el canal. Si una instantánea nueva ya no funciona con un paquete retenido, el canal se queda donde está y la página explica por qué.
+
+### Debian y Ubuntu
+
+apt solo acepta listas de paquetes firmadas por la distribución, así que Bootimus no puede modificarlas. En su lugar, la retención se convierte en un archivo de preferencias en **Machine Setup**: cópialo de nuevo en tus equipos tras cada cambio. Las instalaciones desatendidas lo incluyen. La comprobación de dependencias no cubre las réplicas apt, así que retén a la vez los paquetes que van juntos.
+
+## Aprobar paquetes sueltos
+
+Cuando `stable` espera tu aprobación, no tienes que publicarlo todo de una vez. Haz clic en **Compare with Latest**, marca los paquetes que has probado y haz clic en **Approve Selected**. Solo esos pasan a `stable`; todo lo demás sigue igual.
+
+```bash
+bootimus mirror compare arch stable testing
+bootimus mirror approve arch firefox --note "Probado por QA"
+bootimus mirror approve arch curl --with-needed
+```
+
+La lista muestra quién aprobó qué, cuándo y por qué. Una aprobación termina sola en cuanto el canal avanza más allá de una instantánea que la incluye. Funciona con réplicas pacman y rpm; en apt, publica una instantánea.
 
 ## Preajustes incluidos
 
@@ -114,16 +152,20 @@ Está activado en los preajustes de Arch, Debian y Ubuntu. **Fedora no firma el 
 
 Si falla una comprobación, falla la sincronización y cada canal sigue en su instantánea actual.
 
+Si una réplica tiene paquetes retenidos o aprobados, Bootimus escribe él mismo la lista de paquetes de ese canal. Arch y Fedora no firman sus listas, así que nada cambia para sus equipos. Si una distribución sí las firma, esa firma falta en la lista modificada y Bootimus te avisa. Los paquetes conservan sus firmas originales.
+
 ## Ajustes
 
 | Ajuste | Opción de CLI | Por defecto | Significado |
 |--------|---------------|-------------|-------------|
 | Storage location | `--location` | `default` | Dónde se guardan los archivos; consulta [Almacenamiento](#almacenamiento). Se cambia después con **Move** o `bootimus mirror move` |
+| New updates | `--manual` | Automático | Si `stable` recibe las actualizaciones automáticamente o espera tu aprobación; solo al añadir la réplica. Se cambia después en cada canal |
 | Automatic sync | `--schedule` | Desactivada | Programación cron, como `0 3 * * 1`; vacía significa solo manual |
 | Snapshots to keep | `--keep` | 4 | Las instantáneas antiguas se eliminan tras una sincronización, salvo las que usa un canal; `0` las conserva todas |
 | Disk space to leave free | `--min-free` | 20 GB | Una sincronización que usaría este espacio no empieza |
 | Parallel downloads | `--parallel` | 6 | Descargas simultáneas |
 | Download limit | `--bandwidth` | Ninguno | En megabits por segundo |
+| Archive of older packages | `--archive` | Del preajuste | Dónde encuentran versiones anteriores los paquetes retenidos; se sustituyen `{name}`, `{initial}` y `{arch}`, y `none` lo desactiva |
 | Accept an expired index | `--allow-expired` | Desactivado | Para suites de apt que ya no se actualizan |
 | Serve this mirror | `--enabled` | Activado | Si se desactiva, la réplica no se sirve y su programación no se ejecuta |
 
@@ -224,6 +266,7 @@ Para dar canales distintos a grupos de equipos, define una [variable](auto-insta
 
 ## Límites
 
-- Los canales cambian de instantánea completa. No se puede retener un solo paquete ni publicar automáticamente al cabo de unos días.
+- En las réplicas apt no se pueden aprobar paquetes sueltos, y no se comprueban sus dependencias.
+- No se puede publicar automáticamente al cabo de unos días.
 - Las [réplicas de Bootimus](multi-site.md) no copian estos repositorios.
 - Los índices `Contents` de apt (los usa `apt-file`) no se copian.

@@ -401,6 +401,9 @@ func New(cfg *Config) *Server {
 		s.housekeeping.Register(s.catalogue)
 		if cfg.MirrorsDir != "" {
 			s.mirrors = mirror.NewManager(cfg.Storage, cfg.MirrorsDir)
+			if cfg.ProfileManager != nil {
+				s.mirrors.SetPresets(cfg.ProfileManager.PackageMirrorPresets)
+			}
 			s.mirrors.Reserve(mirror.Folders(cfg.DataDir, cfg.ISODir, cfg.BootDir)...)
 		}
 		s.housekeeping.Register(jobs.HistoryTask{Store: cfg.Storage})
@@ -2039,6 +2042,9 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mirrors/sync", adminWrap(adminHandler.SyncPackageMirror))
 	mux.HandleFunc("/api/mirrors/sync/cancel", adminWrap(adminHandler.CancelPackageMirrorSync))
 	mux.HandleFunc("/api/mirrors/compare", readWrap(adminHandler.ComparePackageSnapshots))
+	mux.HandleFunc("/api/mirrors/packages", readWrap(adminHandler.FindMirrorPackages))
+	mux.HandleFunc("/api/mirrors/versions", adminWrap(adminHandler.MirrorPackageVersions))
+	mux.HandleFunc("/api/mirrors/pins", adminWrap(adminHandler.MirrorPins))
 	mux.HandleFunc("/api/mirrors/promote", adminWrap(adminHandler.PromotePackageChannel))
 	mux.HandleFunc("/api/mirrors/rollback", adminWrap(adminHandler.RollbackPackageChannel))
 	mux.HandleFunc("/api/mirrors/channels", adminWrap(adminHandler.PackageChannels))

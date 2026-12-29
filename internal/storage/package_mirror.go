@@ -8,7 +8,7 @@ import (
 
 var packageMirrorConfigColumns = []string{
 	"Preset", "Enabled", "Format", "Upstreams", "Repositories", "Components", "Architectures", "Layout",
-	"VerifySignatures", "Keyring", "KeyURLs", "TrustedKeys", "KeyringPackage", "AllowExpired", "ClientKey",
+	"VerifySignatures", "Keyring", "KeyURLs", "TrustedKeys", "KeyringPackage", "AllowExpired", "ClientKey", "Archive",
 	"Schedule", "Parallel", "BandwidthMbps", "KeepSnapshots", "MinFreeGB", "UpdatedAt",
 }
 
@@ -68,6 +68,9 @@ func deletePackageMirror(db *gorm.DB, id uint) error {
 		if err := tx.Where("mirror_id = ?", id).Delete(&models.PackageChannel{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Where("mirror_id = ?", id).Delete(&models.PackagePin{}).Error; err != nil {
+			return err
+		}
 		if err := tx.Where("mirror_id = ?", id).Delete(&models.PackageSnapshot{}).Error; err != nil {
 			return err
 		}
@@ -109,7 +112,43 @@ func savePackageChannel(db *gorm.DB, channel *models.PackageChannel) error {
 }
 
 func deletePackageChannel(db *gorm.DB, id uint) error {
-	return db.Delete(&models.PackageChannel{}, id).Error
+	return db.Transaction(func(tx *gorm.DB) error {
+		var channel models.PackageChannel
+		if err := tx.Where("id = ?", id).Limit(1).Find(&channel).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("mirror_id = ? AND channel = ?", channel.MirrorID, channel.Name).Delete(&models.PackagePin{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&models.PackageChannel{}, id).Error
+	})
+}
+
+func listPackagePins(db *gorm.DB, mirrorID uint) ([]*models.PackagePin, error) {
+	var pins []*models.PackagePin
+	if err := db.Where("mirror_id = ?", mirrorID).Order("name ASC, channel ASC").Find(&pins).Error; err != nil {
+		return nil, err
+	}
+	return pins, nil
+}
+
+func savePackagePins(db *gorm.DB, channel *models.PackageChannel, save []*models.PackagePin, remove []uint) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		if len(remove) > 0 {
+			if err := tx.Delete(&models.PackagePin{}, remove).Error; err != nil {
+				return err
+			}
+		}
+		for _, pin := range save {
+			if err := tx.Save(pin).Error; err != nil {
+				return err
+			}
+		}
+		if channel == nil {
+			return nil
+		}
+		return tx.Save(channel).Error
+	})
 }
 
 func setPackageMirrorLocation(db *gorm.DB, id uint, location, leftover string) error {
@@ -261,4 +300,20 @@ func (s *PostgresStore) SavePackageLocation(location *models.PackageLocation) er
 
 func (s *PostgresStore) DeletePackageLocation(id uint) error {
 	return deletePackageLocation(s.db, id)
+}
+
+func (s *SQLiteStore) ListPackagePins(mirrorID uint) ([]*models.PackagePin, error) {
+	return listPackagePins(s.db, mirrorID)
+}
+
+func (s *SQLiteStore) SavePackagePins(channel *models.PackageChannel, save []*models.PackagePin, remove []uint) error {
+	return savePackagePins(s.db, channel, save, remove)
+}
+
+func (s *PostgresStore) ListPackagePins(mirrorID uint) ([]*models.PackagePin, error) {
+	return listPackagePins(s.db, mirrorID)
+}
+
+func (s *PostgresStore) SavePackagePins(channel *models.PackageChannel, save []*models.PackagePin, remove []uint) error {
+	return savePackagePins(s.db, channel, save, remove)
 }
