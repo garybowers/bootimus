@@ -216,8 +216,9 @@ var APISections = []APISection{
 	}},
 	{Tag: "Auto-Install Files", Endpoints: []APIEndpoint{
 		{Method: "GET", Path: "/api/autoinstall-files", Summary: "List auto-install files."},
-		{Method: "GET", Path: "/api/autoinstall-files/get", Summary: "Get the content of a file.", Params: []APIParam{qFilename("File name")}},
-		{Method: "POST", Path: "/api/autoinstall-files/save", Summary: "Save a file. YAML, XML and JSON content is checked for well-formedness first; answers 400 unless force is true.", Body: "{distro, filename, content, force}"},
+		{Method: "GET", Path: "/api/autoinstall-files/get", Summary: "Get a file. When it was made with the settings form, setup holds those settings with secrets hidden, state is what build and save need to keep them, and edited says whether the file was changed by hand.", Params: []APIParam{qFilename("File name")}},
+		{Method: "POST", Path: "/api/autoinstall-files/build", Summary: "Build a complete answer file from install settings without saving it. Send content and state to keep hand edits; where an edit and a setting change the same lines, conflicts lists both and prefer (edits or settings) picks one. The answer holds content and state for save. Linux files hold password hashes; Windows files hold passwords that can be read.", Body: "{setup, image_filename, firmware, content, state, prefer}"},
+		{Method: "POST", Path: "/api/autoinstall-files/save", Summary: "Save a file. YAML, XML and JSON content is checked for well-formedness first; answers 400 unless force is true.", Body: "{distro, filename, content, force, state}"},
 		{Method: "POST", Path: "/api/autoinstall-files/upload", Summary: "Upload a file. YAML, XML and JSON content is checked for well-formedness first; answers 400 unless force is true.", Body: "distro, filename, file, force", Multipart: true},
 		{Method: "GET", Path: "/api/autoinstall-files/download", Summary: "Download a file.", Params: []APIParam{qFilename("File name")}},
 		{Method: "DELETE", Path: "/api/autoinstall-files/delete", Summary: "Delete a file.", Params: []APIParam{qFilename("File name")}},

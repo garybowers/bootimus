@@ -51,6 +51,7 @@ import (
 	"bootimus/internal/storage"
 	"bootimus/internal/tlscert"
 	"bootimus/internal/tools"
+	"bootimus/internal/unattended"
 	"bootimus/internal/webhook"
 	"bootimus/internal/wol"
 	"bootimus/raspberrypi"
@@ -1814,6 +1815,7 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/images/unpatch-smb", adminWrap(adminHandler.UnpatchImageSMB))
 	mux.HandleFunc("/api/autoinstall-files", adminWrap(adminHandler.ListAutoInstallFiles))
 	mux.HandleFunc("/api/autoinstall-files/get", adminWrap(adminHandler.GetAutoInstallFile))
+	mux.HandleFunc("/api/autoinstall-files/build", adminWrap(adminHandler.BuildAutoInstallFile))
 	mux.HandleFunc("/api/autoinstall-files/save", adminWrap(adminHandler.SaveAutoInstallFile))
 	mux.HandleFunc("/api/autoinstall-files/upload", adminWrap(adminHandler.UploadAutoInstallFile))
 	mux.HandleFunc("/api/autoinstall-files/download", adminWrap(adminHandler.DownloadAutoInstallFile))
@@ -2809,6 +2811,7 @@ func (s *Server) handleAutoInstallScript(w http.ResponseWriter, r *http.Request)
 		Client:     client,
 		Group:      group,
 	}.Variables()
+	unattended.AddHostname(vars, image, client, mac)
 	vars["CALLBACK_URL"] = s.installCallbackURL(installToken)
 	vars["INSTALL_TOKEN"] = installToken
 	script, unresolved := autoinstall.Render(script, vars)

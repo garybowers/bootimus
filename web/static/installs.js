@@ -29,16 +29,17 @@ function fillChoices(id, choices, selected) {
 }
 
 function setupImage() {
-    return installOptions?.images.find(image => image.filename === installEl('dp-image-select').value);
+    return installOptions?.images.find(image => image.filename === installEl(setupInFile() ? 'answer-image' : 'dp-image-select').value);
 }
 
 function setupMethod() {
+    if (setupInFile()) return 'form';
     return document.querySelector('#deployment-profile-form [name="install_method"]:checked').value;
 }
 
 function updateSetupForm() {
     const method = setupMethod();
-    installEl('dp-autoinstall-group').hidden = method !== 'file';
+    if (!setupInFile()) installEl('dp-autoinstall-group').hidden = method !== 'file';
     installEl('dp-setup').hidden = method !== 'form';
     installEl('dp-setup').disabled = method !== 'form';
     const image = setupImage();
@@ -131,8 +132,10 @@ async function fillSetupForm(profile, copy) {
     await loadInstallOptions();
     setupCopyFrom = profile ? profile.id : null;
     const setup = profile?.setup || defaultSetup();
-    const method = profile?.setup ? 'form' : profile?.auto_install_file ? 'file' : 'none';
-    document.querySelector(`#deployment-profile-form [name="install_method"][value="${method}"]`).checked = true;
+    if (!setupInFile()) {
+        const method = profile?.setup ? 'form' : profile?.auto_install_file ? 'file' : 'none';
+        document.querySelector(`#deployment-profile-form [name="install_method"][value="${method}"]`).checked = true;
+    }
     installEl('dp-setup-future').hidden = !profile || Boolean(copy);
     installEl('dp-setup-system').value = setup.system;
     fillChoices('dp-setup-language', installOptions.languages, setup.language);

@@ -1,6 +1,7 @@
 package autoinstall
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -34,7 +35,16 @@ type File struct {
 	Path     string `json:"path"`
 	Type     string `json:"type"`
 	Size     int64  `json:"size"`
+	Settings bool   `json:"settings"`
+	Secrets  string `json:"secrets,omitempty"`
 }
+
+type Settings struct {
+	State   string `json:"state"`
+	Secrets string `json:"secrets,omitempty"`
+}
+
+const settingsDir = ".settings"
 
 func (l *Library) List() ([]File, error) {
 	entries, err := os.ReadDir(l.root)
@@ -59,7 +69,10 @@ func (l *Library) List() ([]File, error) {
 			if err != nil {
 				continue
 			}
+			settings, _ := l.ReadSettings(distro, f.Name())
 			out = append(out, File{
+				Settings: settings.State != "",
+				Secrets:  settings.Secrets,
 				Distro:   distro,
 				Filename: f.Name(),
 				Path:     filepath.ToSlash(filepath.Join(distro, f.Name())),
@@ -128,6 +141,58 @@ func (l *Library) Delete(distro, filename string) error {
 		return err
 	}
 	if err := os.Remove(filepath.Join(l.root, distro, filename)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return l.DeleteSettings(distro, filename)
+}
+
+func (l *Library) settingsPath(distro, filename string) (string, error) {
+	if err := validateName(distro); err != nil {
+		return "", err
+	}
+	if err := validateName(filename); err != nil {
+		return "", err
+	}
+	return filepath.Join(l.root, distro, settingsDir, filename+".json"), nil
+}
+
+func (l *Library) ReadSettings(distro, filename string) (Settings, error) {
+	var settings Settings
+	path, err := l.settingsPath(distro, filename)
+	if err != nil {
+		return settings, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return settings, nil
+		}
+		return settings, err
+	}
+	return settings, json.Unmarshal(data, &settings)
+}
+
+func (l *Library) WriteSettings(distro, filename string, settings Settings) error {
+	path, err := l.settingsPath(distro, filename)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o600)
+}
+
+func (l *Library) DeleteSettings(distro, filename string) error {
+	path, err := l.settingsPath(distro, filename)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return err
 	}
 	return nil

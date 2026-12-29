@@ -134,8 +134,11 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 		} else {
 			autoInstallChoices[images[i].ID] = s.autoInstallChoices(&images[i], client)
 		}
-		if t := s.resolveAutoInstallType(&images[i], client); t != "" {
+		if script, t, _, err := s.resolveAutoInstallScript(&images[i], client); err == nil && t != "" {
 			autoInstallTypes[images[i].ID] = t
+			if t == autoinstall.TypeKickstart && dropsBootParam[images[i].ID] == nil {
+				dropsBootParam[images[i].ID] = s.installOrders().FileDropsBootParam(&images[i], script)
+			}
 		}
 	}
 

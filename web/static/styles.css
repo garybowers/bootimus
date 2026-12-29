@@ -1254,4 +1254,8 @@ p.setup-help { margin: 0 0 12px; }
 .setup-radios label { font-weight: normal; }
 .setup-preview { margin: 12px 0 0; max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-tertiary); font-size: 12px; }
 .setup-buttons { display: flex; gap: 10px; }
+.answer-conflicts { display: block; }
+.answer-conflicts[hidden], #answer-tabs + [hidden], #answer-raw[hidden], #answer-settings [hidden], #answer-secrets[hidden] { display: none; }
+.answer-conflicts .setup-buttons { margin-top: 12px; }
+#answer-tabs { margin: 4px 0 16px; }
 .install-machines { margin: 0; padding-left: 20px; max-height: 160px; overflow: auto; }
