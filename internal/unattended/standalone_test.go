@@ -32,6 +32,9 @@ func TestStandaloneLinuxFilesCarryTheirScripts(t *testing.T) {
 					t.Errorf("the file lacks %q", want)
 				}
 			}
+			if strings.Contains(content, "{{HOSTNAME}}") {
+				t.Error("the final commands would get the client name instead of the hostname")
+			}
 			if strings.Contains(content, "/autoinstall/") {
 				t.Error("the file still fetches a script from the server")
 			}
@@ -42,6 +45,7 @@ func TestStandaloneLinuxFilesCarryTheirScripts(t *testing.T) {
 func TestStandalonePreseedScriptsComeBackWhole(t *testing.T) {
 	m := standaloneMachine(t, "debian")
 	content := document(t, m, DocumentAnswer)
+	m.expand()
 	path := filepath.Join(t.TempDir(), "answers")
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)

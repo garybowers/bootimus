@@ -119,7 +119,9 @@ func (m Machine) answer(kind string) (string, error) {
 
 func (m *Machine) expand() {
 	setup := *m.Setup
-	if !m.Standalone {
+	if m.Standalone {
+		setup.Commands = strings.ReplaceAll(setup.Commands, "{{HOSTNAME}}", m.Hostname)
+	} else {
 		setup.Commands, _ = autoinstall.Render(setup.Commands, m.Variables)
 	}
 	if m.Masked {
