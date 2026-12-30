@@ -33,6 +33,7 @@ type MenuBuilder struct {
 	autoInstallTypes   map[uint]string
 	autoInstallChoices map[uint][]string
 	forceLocalDefault  bool
+	diskFallbackURL    string
 	dropsBootParam     map[uint]func(string) bool
 	remoteBase         string
 	remoteImages       map[uint]bool
@@ -156,6 +157,7 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 		autoInstallTypes:   autoInstallTypes,
 		autoInstallChoices: autoInstallChoices,
 		forceLocalDefault:  client != nil && client.EnrollmentState == models.EnrollmentStateInstalled || s.installedByOrder(client),
+		diskFallbackURL:    s.diskFallbackURL(client, access.preview),
 		dropsBootParam:     dropsBootParam,
 		diskBoot:           diskBoot,
 		sanTarget:          sanTarget,
@@ -769,7 +771,9 @@ clear bootimus_session
 echo Booting from local disk...
 set localboot 1
 iseq ${platform} pcbios && sanboot --no-describe --drive 0x80 ||
-exit
+`)
+	sb.WriteString(diskFallbackCommand(mb.diskFallbackURL))
+	sb.WriteString(`exit
 
 :shell
 clear bootimus_password

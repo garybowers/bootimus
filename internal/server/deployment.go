@@ -63,7 +63,7 @@ func (s *Server) applyProfileImages(images []models.Image, client *models.Client
 }
 
 func (s *Server) profileInstallImageID(client *models.Client, eff deployment.Effective, images []models.Image) uint {
-	if client == nil || s.config.Storage == nil || eff.FirstBootAction != models.FirstBootActionInstall || eff.ImageFilename == "" {
+	if !client.FirstBootPending() || s.config.Storage == nil || eff.FirstBootAction != models.FirstBootActionInstall || eff.ImageFilename == "" {
 		return 0
 	}
 	if profile := eff.ActiveProfile(); profile != nil && profile.Setup != nil {
@@ -87,7 +87,7 @@ func (s *Server) profileInstallImageID(client *models.Client, eff deployment.Eff
 }
 
 func (s *Server) ensureFirstBootDeploy(client *models.Client, eff deployment.Effective) {
-	if client == nil || s.diskImages == nil || s.config.Storage == nil {
+	if !client.FirstBootPending() || s.diskImages == nil || s.config.Storage == nil {
 		return
 	}
 	if eff.FirstBootAction != models.FirstBootActionDeploy || eff.DiskImageID == nil || *eff.DiskImageID == 0 {

@@ -96,7 +96,7 @@ test-ui:
 	@mkdir -p .ui-tests
 	go build -ldflags="$(LDFLAGS)" -o $(CURDIR)/.ui-tests/bootimus .
 	BOOTIMUS_UI_BINARY=$(CURDIR)/.ui-tests/bootimus ui-tests/run.sh
-	BOOTIMUS_UI_TLS=1 BOOTIMUS_UI_BINARY=$(CURDIR)/.ui-tests/bootimus ui-tests/run.sh boot-menu-emulator boot-passwords locked-images
+	BOOTIMUS_UI_TLS=1 BOOTIMUS_UI_BINARY=$(CURDIR)/.ui-tests/bootimus ui-tests/run.sh boot-menu-emulator boot-passwords locked-images locked-nodes
 
 analyse: analyse-go analyse-ui
 

@@ -288,6 +288,7 @@ function closeModal(modalId) {
     modal.classList.remove('active');
     dialogClosed(modal);
     if (modalId === 'autoinstall-editor-modal') answerFileClosed();
+    if (modalId === 'node-image-modal') resetNodeImageDialog();
     if (modalId === 'console-modal') disconnectClientConsole();
 }
 
@@ -438,6 +439,7 @@ function initApp() {
         if (activeTab === 'images') loadImages();
         if (activeTab === 'public-files') loadPublicFiles();
         if (activeTab === 'logs') loadLogs();
+        if (activeTab === 'clusters') loadNodePage();
         if (activeTab === 'users' && !isReadOnly()) loadUsers();
     }, 30000);
 
@@ -1837,6 +1839,7 @@ async function refreshClientDetail() {
         if (clientDetailMac !== mac) return;
         clientDetailClient = data.data;
         if (!sanTargetsLoaded) await loadSANTargets(true);
+        if (clientDetailClient.node_image_id && !nodeImages.length) await loadNodeImages();
         renderClientDetailHeader(clientDetailClient);
         showClientInTitle(clientDetailClient);
         if (clientDetailFocusPending) {
@@ -1964,6 +1967,12 @@ function renderClientDetailProvisioning(client) {
     ];
     if (client.cluster_id || client.cluster_role) {
         rows.push(['Kubernetes', `${escapeHtml(client.cluster && client.cluster.name ? client.cluster.name : '#' + client.cluster_id)}${client.cluster_role ? ' · ' + escapeHtml(client.cluster_role) : ''}`]);
+    }
+    if (client.node_image_id) {
+        rows.push([t('nodes.client.image'), escapeHtml(nodeImageName(client.node_image_id))]);
+        rows.push([t('nodes.client.state'), joiningNodeStateHTML(client)]);
+    } else if (!client.cluster_id && ['installing', 'installed'].includes(client.enrollment_state)) {
+        rows.push([t('nodes.client.state'), `${nodeBadge('success', nodeText('nodes.machine_state.installed'))}<div class="node-sub">${nodeText('nodes.client.image_deleted')}</div>`]);
     }
     document.getElementById('client-detail-provisioning').innerHTML = kvRows(rows) + '<div id="client-detail-provisioning-extra" style="grid-column: 1 / -1;"></div>';
 }
@@ -8054,8 +8063,6 @@ async function deleteAutoInstallFileFromEditor() {
 
 let clusters = [];
 let clusterNodes = [];
-let nodeImages = [];
-let kubernetesProviders = [];
 let clusterConfigMode = 'edit';
 
 const INSTALL_STATE_LABELS = {
@@ -8131,172 +8138,9 @@ function enrollmentStateBadge(state) {
 
 function loadClustersTab() {
     loadKubernetesProviders();
-    loadNodeImages();
+    loadNodePage();
     loadClusters();
     loadClusterNodes();
-}
-
-function providerLabel(name) {
-    const p = kubernetesProviders.find(p => p.name === name);
-    if (p && p.label) return p.label;
-    return name ? name.charAt(0).toUpperCase() + name.slice(1) : '-';
-}
-
-async function loadKubernetesProviders() {
-    try {
-        const res = await authFetch(`${API_BASE}/kubernetes/providers`);
-        const data = await res.json();
-        if (data.success) kubernetesProviders = data.data || [];
-    } catch (err) {}
-}
-
-async function loadNodeImages() {
-    try {
-        const res = await authFetch(`${API_BASE}/node-images`);
-        const data = await res.json();
-        if (data.success) {
-            nodeImages = data.data || [];
-            renderNodeImagesTable();
-        } else {
-            showAlert(data.error || 'Failed to load node images', 'error');
-        }
-    } catch (err) {
-        document.getElementById('node-images-table').innerHTML = '<p class="alert alert-error">Failed to load node images</p>';
-    }
-}
-
-function renderNodeImagesTable() {
-    const container = document.getElementById('node-images-table');
-    if (!container) return;
-    if (nodeImages.length === 0) {
-        container.innerHTML = '<p style="color: var(--text-secondary); padding: 20px;">No node images yet. Add one to get started.</p>';
-        return;
-    }
-    const rows = nodeImages.map(img => `
-                    <tr>
-                        <td><strong>${escapeHtml(img.name || '-')}</strong></td>
-                        <td>${escapeHtml(providerLabel(img.provider))}</td>
-                        <td>${img.version ? escapeHtml(img.version) : '<span style="color: var(--text-secondary);">-</span>'}</td>
-                        <td>${img.image_ref ? '<code title="' + escapeHtml(img.image_ref) + '">' + escapeHtml(img.image_ref.length > 24 ? img.image_ref.slice(0, 24) + '…' : img.image_ref) + '</code>' : '<span style="color: var(--text-secondary);">-</span>'}</td>
-                        <td>${img.downloaded ?
-                            '<span class="badge badge-success">Downloaded ✓</span>' :
-                            '<button class="btn btn-sm" id="node-image-dl-btn-' + img.id + '" onclick="downloadNodeImage(' + img.id + ')">Download</button>'
-                        }</td>
-                        <td><button class="btn btn-danger btn-sm" onclick="deleteNodeImage(${img.id})">Delete</button></td>
-                    </tr>`).join('');
-    container.innerHTML = `
-        <div class="table-scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th>Name</th>
-                    <th>Provider</th>
-                    <th>Version</th>
-                    <th>Image Ref</th>
-                    <th>Downloaded</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-        </table>
-        </div>
-    `;
-}
-
-async function showAddNodeImageModal() {
-    document.getElementById('node-image-form').reset();
-    if (kubernetesProviders.length === 0) await loadKubernetesProviders();
-    const select = document.getElementById('node-image-provider');
-    select.innerHTML = kubernetesProviders.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.label)}</option>`).join('');
-    onNodeImageProviderChange();
-    showModal('node-image-modal');
-}
-
-function onNodeImageProviderChange() {
-    const name = document.getElementById('node-image-provider').value;
-    const p = kubernetesProviders.find(p => p.name === name);
-    const fields = document.getElementById('node-image-provider-fields');
-    if (!p) {
-        fields.style.display = 'none';
-        return;
-    }
-    fields.style.display = '';
-    document.getElementById('node-image-version-label').textContent = p.version_label || 'Version';
-    const versionInput = document.getElementById('node-image-version');
-    versionInput.placeholder = p.version_default || '';
-    document.getElementById('node-image-ref-label').textContent = p.ref_label || 'Image Reference';
-    const refInput = document.getElementById('node-image-ref');
-    refInput.placeholder = p.ref_default || '';
-    const refHelp = document.getElementById('node-image-ref-help');
-    refHelp.textContent = p.ref_help || '';
-    refHelp.style.display = p.ref_help ? '' : 'none';
-}
-
-async function saveNodeImage(e) {
-    e.preventDefault();
-    const body = JSON.stringify({
-        name: document.getElementById('node-image-name').value.trim(),
-        provider: document.getElementById('node-image-provider').value,
-        version: document.getElementById('node-image-version').value.trim(),
-        image_ref: document.getElementById('node-image-ref').value.trim(),
-    });
-    try {
-        const res = await authFetch(`${API_BASE}/node-images`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body,
-        });
-        const data = await res.json();
-        if (data.success) {
-            showAlert(data.message || 'Node image added', 'success');
-            closeModal('node-image-modal');
-            loadNodeImages();
-        } else {
-            showAlert(data.error || 'Failed to add node image', 'error');
-        }
-    } catch (err) {
-        showAlert('Failed to add node image', 'error');
-    }
-}
-
-async function downloadNodeImage(id) {
-    const btn = document.getElementById('node-image-dl-btn-' + id);
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner" style="display: inline-block; width: 12px; height: 12px; border-width: 2px; margin: 0 6px -2px 0;"></span>Downloading...';
-    }
-    try {
-        const res = await authFetch(`${API_BASE}/node-images/download?id=${encodeURIComponent(id)}`, { method: 'POST' });
-        const data = await res.json();
-        if (data.success) {
-            showAlert(data.message || 'Node image downloaded', 'success');
-            loadNodeImages();
-        } else {
-            showAlert(data.error || 'Failed to download node image', 'error');
-            if (btn) { btn.disabled = false; btn.textContent = 'Download'; }
-        }
-    } catch (err) {
-        showAlert('Failed to download node image', 'error');
-        if (btn) { btn.disabled = false; btn.textContent = 'Download'; }
-    }
-}
-
-async function deleteNodeImage(id) {
-    const img = nodeImages.find(i => i.id === id);
-    const name = img ? img.name : id;
-    if (!confirm(`Delete node image "${name}"?`)) return;
-    try {
-        const res = await authFetch(`${API_BASE}/node-images/delete?id=${encodeURIComponent(id)}`, { method: 'POST' });
-        const data = await res.json();
-        if (data.success) {
-            showAlert(data.message || 'Node image deleted', 'success');
-            loadNodeImages();
-        } else {
-            showAlert(data.error || 'Failed to delete node image', 'error');
-        }
-    } catch (err) {
-        showAlert('Failed to delete node image', 'error');
-    }
 }
 
 async function loadClusters() {

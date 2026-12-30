@@ -1458,7 +1458,8 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 
 	mux.HandleFunc("/machineconfig", s.handleMachineConfig)
 
-	mux.Handle("/node-images/", http.StripPrefix("/node-images/", http.FileServer(http.Dir(s.provisionAssetDir()))))
+	mux.HandleFunc("/node-images/", s.handleNodeImageFile)
+	mux.HandleFunc("/node-boot", s.handleNodeBoot)
 
 	if s.mirrors != nil {
 		mux.Handle(mirror.URLPrefix, s.mirrors)
@@ -1779,6 +1780,9 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/node-images", readWrap(adminHandler.NodeImages))
 	mux.HandleFunc("/api/node-images/delete", adminWrap(adminHandler.DeleteNodeImage))
 	mux.HandleFunc("/api/node-images/download", adminWrap(adminHandler.DownloadNodeImage))
+	mux.HandleFunc("/api/node-images/import", adminWrap(adminHandler.ImportNodeImage))
+	mux.HandleFunc("/api/node-images/nodes", readWrap(adminHandler.NodeImageNodes))
+	mux.HandleFunc("/api/node-images/nodes/assign", adminWrap(adminHandler.AssignNodesToImage))
 	mux.HandleFunc("/api/kubernetes/providers", readWrap(adminHandler.KubernetesProviders))
 	mux.HandleFunc("/api/clusters/nodes/assign", adminWrap(adminHandler.AssignNode))
 	mux.HandleFunc("/api/clusters/nodes/unassign", adminWrap(adminHandler.UnassignNode))
@@ -2457,17 +2461,27 @@ func (s *Server) renderBootMenuWithAccess(macAddress, remoteAddr string, commit 
 		}
 	}
 	if s.config.Storage != nil {
+		node, err := s.config.Storage.GetClient(macAddress)
+		if err != nil {
+			node = nil
+		}
+		if s.renderNode(&result, node, remoteAddr, commit) {
+			return result
+		}
 		theme, err := s.menuTheme(access.draft)
 		if err != nil {
 			result.Kind, result.Script = "unavailable", bootProtectionUnavailable()
 			return result
 		}
 		if (theme.BootPasswordRequired || theme.BootPasswordHash != "") && !access.global {
+			if commit && isNode(node) && node.EnrollmentState == models.EnrollmentStateInstalling {
+				s.finishNodeInstall(node, remoteAddr)
+			}
 			if theme.BootPasswordHash == "" {
 				result.Kind, result.Script = "unavailable", bootProtectionUnavailableWithTheme(theme)
 				return result
 			}
-			result.Kind, result.Script = "locked", s.bootPasswordMenu(macAddress, theme)
+			result.Kind, result.Script = "locked", s.bootPasswordMenu(macAddress, theme, s.diskFallbackURL(node, !commit))
 			return result
 		}
 	}
@@ -2503,30 +2517,8 @@ func (s *Server) renderBootMenuWithAccess(macAddress, remoteAddr string, commit 
 		if err == nil {
 			result.KnownClient = true
 			result.ClientName = client.Name
-			switch client.EnrollmentState {
-			case models.EnrollmentStateApproved:
-				if script, ok := s.provisionInstallScriptFor(client); ok {
-					if commit {
-						s.logAndBroadcast("Client %s: approved cluster node - serving install boot", macAddress)
-						s.recordBoot(macAddress, "Cluster node install", nil, remoteAddr)
-					}
-					result.Kind = "install"
-					result.Script = script
-					return result
-				}
-			case models.EnrollmentStateInstalling:
-				if !commit {
-					break
-				}
-				if stateErr := s.config.Storage.SetClientEnrollmentState(macAddress, models.EnrollmentStateInstalled); stateErr == nil {
-					s.logAndBroadcast("Client %s: install complete - node will default to local boot", macAddress)
-					s.webhookNotifier.Fire(webhook.Event{
-						Event:      webhook.EventInstallCompleted,
-						MAC:        macAddress,
-						ClientName: client.Name,
-						IP:         remoteAddr,
-					})
-				}
+			if commit && client.EnrollmentState == models.EnrollmentStateInstalling {
+				s.finishNodeInstall(client, remoteAddr)
 			}
 		}
 		if err == nil && client.NextBootImage != "" {
@@ -2573,6 +2565,7 @@ func (s *Server) renderBootMenuWithAccess(macAddress, remoteAddr string, commit 
 	}
 
 	images = s.applyProfileImages(images, profileClient, profileGroup, eff)
+	access.preview = !commit
 	result.Script = s.generateIPXEMenuWithAccess(images, macAddress, nextBootImageID, nextBootSANID, access)
 	return result
 }

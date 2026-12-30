@@ -518,6 +518,10 @@ Den Ablauf beschreibt der [Disk-Imaging-Leitfaden](disk-imaging.md).
 
 Den Ablauf beschreibt der [Leitfaden für Paketspiegel](package-mirrors.md).
 
+#### Kubernetes
+
+Node-Images, Cluster und Omni-Rechner: Die Endpunkte stehen im [Kubernetes-Leitfaden](kubernetes.md#api).
+
 #### Downloads
 
 | Methode | Endpunkt | Beschreibung |

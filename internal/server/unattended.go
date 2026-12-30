@@ -120,7 +120,7 @@ func (s *Server) serveSetupDocument(w http.ResponseWriter, r *http.Request, clie
 
 func (s *Server) ensureFirstBootInstall(client *models.Client, eff deployment.Effective) {
 	profile := eff.ActiveProfile()
-	if client == nil || !client.Enabled || profile == nil || profile.Setup == nil || eff.FirstBootAction != models.FirstBootActionInstall {
+	if !client.FirstBootPending() || !client.Enabled || profile == nil || profile.Setup == nil || eff.FirstBootAction != models.FirstBootActionInstall {
 		return
 	}
 	placed, err := s.config.Storage.CountInstallOrders(client.MACAddress, profile.ID)

@@ -518,6 +518,10 @@ Voir le [guide d'imagerie disque](disk-imaging.md) pour le déroulement.
 
 Voir le [guide des miroirs de paquets](package-mirrors.md) pour le déroulement.
 
+#### Kubernetes
+
+Images de nœud, clusters et machines Omni : les endpoints sont listés dans le [guide Kubernetes](kubernetes.md#api).
+
 #### Téléchargements
 
 | Méthode | Endpoint | Description |

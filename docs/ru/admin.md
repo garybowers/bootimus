@@ -518,6 +518,10 @@ GET /api/stats
 
 Порядок работы описан в [руководстве по зеркалам пакетов](package-mirrors.md).
 
+#### Kubernetes
+
+Образы узлов, кластеры и машины Omni: endpoints перечислены в [руководстве по Kubernetes](kubernetes.md#api).
+
 #### Downloads
 
 | Метод | Эндпоинт | Описание |

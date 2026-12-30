@@ -42,7 +42,7 @@ The emulator on the **Boot Menu** page runs a client's real menu, including its 
 
 In **Boot Menu**, enable **Default to local disk on the locked menu** to select local boot before authentication. Set **Locked menu timeout** to 1–86400 seconds for automatic local boot, or 0 to wait indefinitely. Any key stops the countdown; returning to the locked menu starts a new countdown. Both settings are independent of the unlocked menu's default and timeout. Existing installations keep the previous behaviour until enabled.
 
-A [next-boot image or disk imaging job](#next-boot-on-the-locked-menu) that you have set for a client starts before this countdown. Deployment profiles do not bypass the password or get consumed by local boot. On BIOS, local boot attempts disk `0x80`; on UEFI, it returns to the firmware boot order. Check that the firmware has a local disk entry after PXE to avoid a network-boot loop.
+A [next-boot image, disk imaging job or node image](#next-boot-on-the-locked-menu) that you have set for a client starts before this countdown. Deployment profiles do not bypass the password or get consumed by local boot. On BIOS, local boot attempts disk `0x80`; on UEFI, it returns to the firmware boot order. Check that the firmware has a local disk entry after PXE to avoid a network-boot loop.
 
 `PUT /api/theme` also accepts `locked_menu_local_boot` and `locked_menu_timeout`. Omitted fields preserve their current values. Replicas sync both settings.
 
@@ -50,12 +50,14 @@ A [next-boot image or disk imaging job](#next-boot-on-the-locked-menu) that you 
 
 When you set a next-boot image or a disk imaging job for a client, it starts even while the menu is locked, so you can work on a machine remotely without someone typing the password. Only that one action runs. The rest of the menu stays locked, and a next-boot image is used up as usual.
 
+The same goes for machines that you chose for [Sidero Omni or added to a cluster](kubernetes.md): they boot their node image while the menu is locked. After that they get the locked menu like every other client. For machines that nobody attends, use [Locked-menu local boot](#locked-menu-local-boot) or put the disk first in the firmware boot order.
+
 These still wait until someone unlocks the menu:
 
 - Images with their own password, because an unattended machine would stop at the prompt
 - SAN targets, because their boot script can contain storage passwords
 
-Bootimus recognises the client by its MAC address, which another machine on the network could copy. If that matters, set an image password.
+Bootimus recognises the client by its MAC address, which another machine on the network could copy. If that matters, set an image password. Node images have no password; the [Kubernetes guide](kubernetes.md#keep-the-link-secret) says how long they are given out.
 
 ## Images on the locked menu
 

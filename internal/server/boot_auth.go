@@ -32,6 +32,7 @@ type bootMenuAccess struct {
 	diskJob bool
 	draft   *menuDraft
 	redact  bool
+	preview bool
 }
 
 type bootCaller struct {
@@ -169,13 +170,14 @@ func (server *Server) bootAuthenticationURL() string {
 	return endpoint.String()
 }
 
-const bootPasswordLocal = `:local
+const bootPasswordLocal = bootPasswordDisk + "exit\n"
+
+const bootPasswordDisk = `:local
 clear bootimus_password
 clear bootimus_session
 echo Booting from local disk...
 set localboot 1
 iseq ${platform} pcbios && sanboot --no-describe --drive 0x80 ||
-exit
 `
 
 func bootProtectionUnavailable() string {
@@ -197,7 +199,7 @@ func bootProtectionUnavailableWithTheme(theme *models.MenuTheme) string {
 	return "#!ipxe\necho Protected boot is unavailable. Check HTTPS, certificates and bootloader support.\n:choice\nmenu Bootimus\nitem local Boot from Local Disk\n" + lockedMenuChoice(theme) + " || goto choice\ngoto ${selected}\n" + bootPasswordLocal
 }
 
-func (server *Server) bootPasswordMenu(mac string, theme *models.MenuTheme) string {
+func (server *Server) bootPasswordMenu(mac string, theme *models.MenuTheme, diskFallback string) string {
 	mac, valid := bootMAC(mac)
 	endpoint := server.bootAuthenticationURL()
 	if !valid || endpoint == "" {
@@ -237,7 +239,7 @@ sleep 1
 clear bootimus_password
 params --name bootimus --delete ||
 goto start
-%s%s`, server.lockedNextBoot(mac), items, lockedMenuChoice(theme), mac, endpoint, bootPasswordLocal, sections)
+%s%s`, server.lockedNextBoot(mac), items, lockedMenuChoice(theme), mac, endpoint, bootPasswordDisk+diskFallbackCommand(diskFallback)+"exit\n", sections)
 }
 
 func (builder *MenuBuilder) buildImagePasswordGate(imageID uint) string {

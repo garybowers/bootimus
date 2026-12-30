@@ -1,12 +1,56 @@
 package storage
 
 import (
+	"errors"
 	"time"
 
 	"bootimus/internal/models"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+var ErrClusterNotFound = errors.New("the cluster was not found")
+
+func lockRow(tx *gorm.DB, row interface{}, id uint) error {
+	return tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(row, id).Error
+}
+
+func detachedNode() map[string]interface{} {
+	return map[string]interface{}{
+		"enrollment_state": models.EnrollmentStateUnmanaged,
+		"cluster_id":       nil,
+		"node_image_id":    nil,
+		"cluster_role":     "",
+		"install_disk":     "",
+		"config_patch":     "",
+		"enrollment_token": "",
+		"token_expires_at": nil,
+		"approved_at":      nil,
+		"first_boot_done":  true,
+	}
+}
+
+func approveNode(tx *gorm.DB, machines *gorm.DB, mac string, approval map[string]interface{}) error {
+	if job, err := activeDiskJobForClient(tx, mac); err == nil && job != nil {
+		return ErrDiskJobActive
+	} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	approval["enrollment_state"] = models.EnrollmentStateApproved
+	approval["approved_at"] = time.Now()
+	approval["static"] = true
+	approval["next_boot_image"] = ""
+	approval["first_boot_done"] = true
+	result := machines.Updates(approval)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
 
 func listClusters(db *gorm.DB) ([]*models.Cluster, error) {
 	var clusters []*models.Cluster
@@ -66,19 +110,15 @@ func setClusterConfigs(db *gorm.DB, id uint, controlPlane, worker, source string
 }
 
 func deleteCluster(db *gorm.DB, id uint) error {
-	if err := db.Model(&models.Client{}).Where("cluster_id = ?", id).Updates(map[string]interface{}{
-		"cluster_id":       nil,
-		"enrollment_state": models.EnrollmentStateUnmanaged,
-		"cluster_role":     "",
-		"install_disk":     "",
-		"config_patch":     "",
-		"enrollment_token": "",
-		"token_expires_at": nil,
-		"approved_at":      nil,
-	}).Error; err != nil {
-		return err
-	}
-	return db.Unscoped().Delete(&models.Cluster{}, id).Error
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := lockRow(tx, &models.Cluster{}, id); err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if err := tx.Model(&models.Client{}).Where("cluster_id = ?", id).Updates(detachedNode()).Error; err != nil {
+			return err
+		}
+		return tx.Unscoped().Delete(&models.Cluster{}, id).Error
+	})
 }
 
 func listClusterNodes(db *gorm.DB, clusterID uint) ([]*models.Client, error) {
@@ -90,29 +130,26 @@ func listClusterNodes(db *gorm.DB, clusterID uint) ([]*models.Client, error) {
 }
 
 func assignNodeToCluster(db *gorm.DB, mac string, clusterID uint, role, installDisk, configPatch, token string, expires time.Time) error {
-	now := time.Now()
-	result := db.Model(&models.Client{}).Where("mac_address = ?", mac).Updates(map[string]interface{}{
-		"enrollment_state": models.EnrollmentStateApproved,
-		"cluster_id":       clusterID,
-		"cluster_role":     role,
-		"install_disk":     installDisk,
-		"config_patch":     configPatch,
-		"enrollment_token": token,
-		"token_expires_at": expires,
-		"approved_at":      now,
-		"static":           true,
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := lockRow(tx, &models.Cluster{}, clusterID); errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrClusterNotFound
+		} else if err != nil {
+			return err
+		}
+		return approveNode(tx, tx.Model(&models.Client{}).Where("mac_address = ?", mac), mac, map[string]interface{}{
+			"cluster_id":       clusterID,
+			"node_image_id":    nil,
+			"cluster_role":     role,
+			"install_disk":     installDisk,
+			"config_patch":     configPatch,
+			"enrollment_token": token,
+			"token_expires_at": expires,
+		})
 	})
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
-	}
-	return nil
 }
 
 func setClientEnrollmentState(db *gorm.DB, mac, state string) error {
-	updates := map[string]interface{}{"enrollment_state": state}
+	updates := map[string]interface{}{"enrollment_state": state, "first_boot_done": true}
 	switch state {
 	case models.EnrollmentStateInstalled, models.EnrollmentStateRejected, models.EnrollmentStateUnmanaged:
 		updates["enrollment_token"] = ""
@@ -129,16 +166,7 @@ func setClientEnrollmentState(db *gorm.DB, mac, state string) error {
 }
 
 func resetClientEnrollment(db *gorm.DB, mac string) error {
-	result := db.Model(&models.Client{}).Where("mac_address = ?", mac).Updates(map[string]interface{}{
-		"enrollment_state": models.EnrollmentStateUnmanaged,
-		"cluster_id":       nil,
-		"cluster_role":     "",
-		"install_disk":     "",
-		"config_patch":     "",
-		"enrollment_token": "",
-		"token_expires_at": nil,
-		"approved_at":      nil,
-	})
+	result := db.Model(&models.Client{}).Where("mac_address = ?", mac).Updates(detachedNode())
 	if result.Error != nil {
 		return result.Error
 	}

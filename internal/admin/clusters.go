@@ -2,12 +2,10 @@ package admin
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +14,7 @@ import (
 	_ "bootimus/internal/kubernetes/flatcar"
 	_ "bootimus/internal/kubernetes/talos"
 	"bootimus/internal/models"
+	"bootimus/internal/storage"
 
 	"bootimus/internal/webhook"
 	"bootimus/internal/wol"
@@ -244,35 +243,6 @@ func (h *Handler) KubernetesProviders(w http.ResponseWriter, r *http.Request) {
 	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: kubernetes.ProvidersInfo()})
 }
 
-func (h *Handler) downloadProvisionAsset(url, destPath string) error {
-	if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
-		return fmt.Errorf("failed to create asset directory: %w", err)
-	}
-	resp, err := http.Get(url)
-	if err != nil {
-		return fmt.Errorf("failed to download %s: %w", url, err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("download %s returned HTTP %d", url, resp.StatusCode)
-	}
-	tmpPath := destPath + ".partial"
-	out, err := os.Create(tmpPath)
-	if err != nil {
-		return fmt.Errorf("failed to create %s: %w", tmpPath, err)
-	}
-	if _, err := io.Copy(out, resp.Body); err != nil {
-		out.Close()
-		os.Remove(tmpPath)
-		return fmt.Errorf("failed to write %s: %w", destPath, err)
-	}
-	if err := out.Close(); err != nil {
-		os.Remove(tmpPath)
-		return err
-	}
-	return os.Rename(tmpPath, destPath)
-}
-
 func (h *Handler) nodeImageFromQuery(w http.ResponseWriter, r *http.Request) (*models.NodeImage, bool) {
 	id, err := strconv.ParseUint(r.URL.Query().Get("id"), 10, 32)
 	if err != nil {
@@ -295,7 +265,16 @@ func (h *Handler) NodeImages(w http.ResponseWriter, r *http.Request) {
 			h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
 			return
 		}
-		h.sendJSON(w, http.StatusOK, Response{Success: true, Data: images})
+		counts, err := h.storage.CountNodeImageNodes()
+		if err != nil {
+			h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
+			return
+		}
+		views := make([]nodeImageView, 0, len(images))
+		for _, image := range images {
+			views = append(views, h.shownNodeImage(r, image, counts[image.ID]))
+		}
+		h.sendJSON(w, http.StatusOK, Response{Success: true, Data: views})
 
 	case http.MethodPost:
 		var req struct {
@@ -334,66 +313,6 @@ func (h *Handler) NodeImages(w http.ResponseWriter, r *http.Request) {
 	default:
 		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
 	}
-}
-
-func (h *Handler) DeleteNodeImage(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodDelete && r.Method != http.MethodPost {
-		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
-		return
-	}
-	image, ok := h.nodeImageFromQuery(w, r)
-	if !ok {
-		return
-	}
-	if err := h.storage.DeleteNodeImage(image.ID); err != nil {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
-		return
-	}
-	log.Printf("Admin: Node image deleted - %s", image.Name)
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Node image deleted"})
-}
-
-func (h *Handler) DownloadNodeImage(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
-		return
-	}
-	image, ok := h.nodeImageFromQuery(w, r)
-	if !ok {
-		return
-	}
-	provider, err := kubernetes.GetProvider(image.Provider)
-	if err != nil {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
-		return
-	}
-	assets, err := provider.Assets(image)
-	if err != nil {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
-		return
-	}
-
-	log.Printf("Admin: Downloading %s boot assets for node image %s", provider.Name(), image.Name)
-
-	assetRoot := filepath.Join(h.dataDir, "node-images")
-	for _, asset := range assets {
-		dest := filepath.Join(assetRoot, filepath.FromSlash(asset.Path))
-		if !strings.HasPrefix(filepath.Clean(dest), filepath.Clean(assetRoot)+string(os.PathSeparator)) {
-			h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: "Invalid asset path"})
-			return
-		}
-		if err := h.downloadProvisionAsset(asset.URL, dest); err != nil {
-			h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
-			return
-		}
-	}
-	if err := h.storage.SetNodeImageDownloaded(image.ID, true); err != nil {
-		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
-		return
-	}
-
-	log.Printf("Admin: Boot assets ready for node image %s", image.Name)
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Boot assets downloaded"})
 }
 
 func (h *Handler) ClusterNodes(w http.ResponseWriter, r *http.Request) {
@@ -447,7 +366,12 @@ func (h *Handler) AssignNode(w http.ResponseWriter, r *http.Request) {
 		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Cluster not found"})
 		return
 	}
-	if _, err := h.storage.GetClient(mac); err != nil {
+	if existing, err := h.storage.GetClient(mac); err == nil {
+		if existing.NodeImageID != nil {
+			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "This machine boots a node image; remove it from that image first"})
+			return
+		}
+	} else {
 		if err := h.storage.CreateClient(&models.Client{MACAddress: mac}); err != nil {
 			h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: fmt.Sprintf("Failed to create client: %v", err)})
 			return
@@ -459,7 +383,14 @@ func (h *Handler) AssignNode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.storage.AssignNodeToCluster(mac, cluster.ID, req.Role, req.InstallDisk, req.ConfigPatch, token, time.Now().Add(kubernetes.DefaultTokenTTL)); err != nil {
-		if err == gorm.ErrRecordNotFound {
+		switch {
+		case errors.Is(err, storage.ErrDiskJobActive):
+			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: diskJobRefusal.Error()})
+			return
+		case errors.Is(err, storage.ErrClusterNotFound):
+			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Cluster not found"})
+			return
+		case errors.Is(err, gorm.ErrRecordNotFound):
 			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Client not found"})
 			return
 		}
@@ -509,6 +440,11 @@ func (h *Handler) enrollmentStateAction(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	message, err := apply(mac, client)
+	var refused nodeRefusal
+	if errors.As(err, &refused) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
+		return
+	}
 	if err != nil {
 		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
 		return
@@ -518,6 +454,9 @@ func (h *Handler) enrollmentStateAction(w http.ResponseWriter, r *http.Request, 
 
 func (h *Handler) ReinstallNode(w http.ResponseWriter, r *http.Request) {
 	h.enrollmentStateAction(w, r, func(mac string, client *models.Client) (string, error) {
+		if client.NodeImageID != nil {
+			return h.bootNodeImageAgain(client)
+		}
 		if client.ClusterID == nil {
 			return "", fmt.Errorf("client is not assigned to a cluster")
 		}
@@ -525,7 +464,9 @@ func (h *Handler) ReinstallNode(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return "", fmt.Errorf("failed to generate node token")
 		}
-		if err := h.storage.AssignNodeToCluster(mac, *client.ClusterID, client.ClusterRole, client.InstallDisk, client.ConfigPatch, token, time.Now().Add(kubernetes.DefaultTokenTTL)); err != nil {
+		if err := h.storage.AssignNodeToCluster(mac, *client.ClusterID, client.ClusterRole, client.InstallDisk, client.ConfigPatch, token, time.Now().Add(kubernetes.DefaultTokenTTL)); errors.Is(err, storage.ErrDiskJobActive) {
+			return "", diskJobRefusal
+		} else if err != nil {
 			return "", err
 		}
 		log.Printf("Admin: Node %s scheduled for reinstall", mac)
@@ -537,6 +478,10 @@ func (h *Handler) UnassignNode(w http.ResponseWriter, r *http.Request) {
 	h.enrollmentStateAction(w, r, func(mac string, client *models.Client) (string, error) {
 		if err := h.storage.ResetClientEnrollment(mac); err != nil {
 			return "", err
+		}
+		if client.NodeImageID != nil {
+			log.Printf("Admin: Node %s removed from its node image", mac)
+			return "Node removed", nil
 		}
 		log.Printf("Admin: Node %s unassigned from cluster", mac)
 		return "Node removed from cluster", nil

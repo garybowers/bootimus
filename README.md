@@ -60,6 +60,8 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Boot menu passwords**: Optional password on the network-boot menu and on individual images, with local boot still available from the locked menu
 - **Disk capture and deploy**: Image a client's disk with the bundled Clonezilla and restore it to one client or a whole client group on their next PXE boot
 - **iSCSI and AoE boot**: Point a client or group at a SAN target, with CHAP, and make it the default boot entry
+- **Sidero Omni** (new, not yet tested against a real Omni account): Paste the PXE link from Omni, choose machines, and they network-boot from a local copy and join Omni by themselves
+- **Kubernetes clusters**: Boot Talos Linux and Flatcar nodes with your own machine configs, filled in for each machine
 - **Install completion tracking**: Kickstart, preseed, cloud-init and autounattend call back when an install finishes, so each client shows its install state and fires a webhook
 - **BMC power control**: Power clients on, off or restart them over Redfish or Intel AMT, per client or in bulk across a client group
 - **Remote console**: Open an Intel AMT Serial-over-LAN or IPMI console in the browser straight from the client page
@@ -185,6 +187,7 @@ $ systemctl start bootimus
 - **[Client Management](docs/en/clients.md)** - MAC-based access control, auto-discovery, next boot
 - **[Multi-Site](docs/en/multi-site.md)** - Read-only branch replicas that mirror a primary
 - **[Disk Imaging](docs/en/disk-imaging.md)** - Capture a client's disk with Clonezilla and deploy it to one client or a whole group
+- **[Kubernetes](docs/en/kubernetes.md)** - Boot machines into Sidero Omni from a PXE link, or into your own Talos and Flatcar clusters
 - **[Package Mirrors](docs/en/package-mirrors.md)** - Local pacman, apt and rpm repositories with snapshots, update approval and held packages
 - **[App Releases](docs/en/releases.md)** - Version preparation, release checks and prerelease publishing
 - **[Deployment Profiles](docs/en/deployment-profiles.md)** - Profiles that bundle image, install settings, SAN target, bootloader set and first-boot action, and rules that enrol new machines into them

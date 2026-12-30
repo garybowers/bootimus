@@ -770,8 +770,8 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; flex: n
 /* Pin both scrollbars inside the viewport when a tab's main content
    is a wide table. Without this, a tall table pushes its horizontal
    scrollbar off-screen because the whole tab scrolls vertically. */
-.tab-content.active:has(.table-scroll):not(#settings-tab):not(#users-tab):not(#client-detail-tab) { overflow: hidden; }
-.tab-content.active:has(.table-scroll):not(#settings-tab):not(#users-tab):not(#client-detail-tab) > .card { flex: 1; min-height: 0; }
+.tab-content.active:has(.table-scroll):not(#settings-tab):not(#users-tab):not(#clusters-tab):not(#client-detail-tab) { overflow: hidden; }
+.tab-content.active:has(.table-scroll):not(#settings-tab):not(#users-tab):not(#clusters-tab):not(#client-detail-tab) > .card { flex: 1; min-height: 0; }
 /* Every wrapper between .card and .table-scroll must be a flex column
    so heights propagate. This catches render-target divs (#images-table)
    and subtab wrappers (#images-subtab, #clients-subtab) transparently. */
@@ -1194,7 +1194,7 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
     html, body { height: auto; min-height: 100%; overflow: visible; }
     .app-layout, .main-content, .content-area,
     .tab-content.active,
-    .tab-content.active:has(.table-scroll):not(#settings-tab):not(#users-tab):not(#client-detail-tab) {
+    .tab-content.active:has(.table-scroll):not(#settings-tab):not(#users-tab):not(#clusters-tab):not(#client-detail-tab) {
         overflow: visible;
     }
     .main-content, .content-area, .tab-content.active { display: block; }
@@ -1276,3 +1276,36 @@ p.setup-help { margin: 0 0 12px; }
 .answer-conflicts .setup-buttons { margin-top: 12px; }
 #answer-tabs { margin: 4px 0 16px; }
 .install-machines { margin: 0; padding-left: 20px; max-height: 160px; overflow: auto; }
+
+#node-image-modal [hidden], #node-machines-modal [hidden], .node-next[hidden] { display: none; }
+.card > .node-help { margin: 0 12px 8px; color: var(--text-secondary); font-size: 13px; }
+.node-sub { color: var(--text-secondary); font-size: 12px; }
+.node-problem { color: var(--danger); overflow-wrap: anywhere; white-space: normal; }
+.node-caution { color: var(--warning); font-weight: 600; }
+#node-machines-results .node-caution, #node-machines-results .node-sub { flex-basis: 100%; }
+.node-empty { color: var(--text-secondary); padding: 20px; }
+.node-state { min-width: 200px; max-width: 280px; white-space: normal; }
+.node-source { overflow-wrap: anywhere; }
+.node-progress { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+.node-actions .btn { margin: 2px 6px 2px 0; }
+.node-next { margin: 12px; font-size: 13px; }
+.node-next summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.node-next ol, #node-machines-next ol { margin: 8px 0 0; padding-left: 20px; }
+.node-next li, #node-machines-next li { margin-bottom: 6px; }
+#node-image-sources { margin: 0 0 16px; }
+.node-form-help { margin: 0 0 12px; color: var(--text-secondary); font-size: 13px; }
+.node-reading { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
+#node-image-modal .btn[aria-disabled="true"], #node-machines-modal .btn[aria-disabled="true"] { opacity: 0.55; cursor: progress; }
+.node-reading[hidden] { display: none; }
+.node-reading .spinner { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; }
+#node-image-result .alert { margin: 12px 0 0; }
+#node-machines-form legend { padding: 0 6px; margin: 0; }
+#node-machines-known { max-height: 220px; overflow-y: auto; margin: 10px 0; }
+.node-pick { display: flex; align-items: flex-start; gap: 8px; padding: 6px 2px; }
+.node-pick input { width: auto; flex: 0 0 auto; margin-top: 3px; }
+.node-pick label { font-weight: normal; margin: 0; overflow-wrap: anywhere; min-width: 0; }
+#node-machines-result-title { margin: 0 0 12px; font-size: 16px; }
+#node-machines-results { list-style: none; margin: 0 0 16px; padding: 0; }
+#node-machines-results li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+#node-machines-results .node-problem { flex-basis: 100%; }
+#node-machines-next { display: block; margin: 0 0 16px; }

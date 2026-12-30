@@ -51,6 +51,12 @@ func (o *Orders) Place(request Request) (*models.InstallRecord, error) {
 	if client.ClusterID != nil {
 		return nil, errors.New("this machine belongs to a Kubernetes cluster; reinstall it from the Kubernetes page")
 	}
+	if client.NodeImageID != nil {
+		return nil, errors.New("this machine boots a node image; remove it from the Kubernetes page first")
+	}
+	if request.RequestedBy == FirstBoot && !client.FirstBootPending() {
+		return nil, errors.New("the first boot of this machine is already used")
+	}
 	group := o.group(client)
 	effective := deployment.Resolve(client, group, o.Store.GetDeploymentProfile)
 	profile := effective.ActiveProfile()

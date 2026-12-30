@@ -41,6 +41,8 @@ The "boot from SAN by default" flag is an exception: it is on when any of the cl
 
 ## First-boot actions
 
+First-boot actions are for new machines. A machine that has booted a [node image](kubernetes.md), for Sidero Omni or a cluster, never gets one by itself, not even after you remove it there.
+
 **Install the image.** The first time a client with this profile boots from the network, it installs the profile's image without anyone choosing. It does this once. As soon as the installer has fetched its settings the install counts as used, so a machine that fails halfway, or never reports back, boots from its disk instead of being erased again. To install it again, tick it in **Clients** and click **Install**.
 
 With install settings, the machine shows a ten-second notice before it starts, with a way to skip it. With your own auto-install file, the image is the default menu entry until the installer has fetched the file. A pending next-boot action wins over that default.

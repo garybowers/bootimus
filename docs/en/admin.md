@@ -523,6 +523,10 @@ See the [Disk Imaging guide](disk-imaging.md) for the workflow.
 
 See the [Package Mirrors guide](package-mirrors.md) for the workflow.
 
+#### Kubernetes
+
+Node images, clusters and Omni machines: the endpoints are listed in the [Kubernetes guide](kubernetes.md#api).
+
 #### Deployment Profiles
 
 | Method | Endpoint | Description |

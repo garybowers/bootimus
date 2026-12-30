@@ -16,6 +16,7 @@ import (
 	"bootimus/internal/profiles"
 	"bootimus/internal/storage"
 	"bootimus/internal/storage/storagetest"
+	"bootimus/internal/webhook"
 )
 
 var viewerReadRoutes = map[string]bool{
@@ -27,6 +28,7 @@ var viewerReadRoutes = map[string]bool{
 	"/api/clusters":                  true,
 	"/api/clusters/nodes":            true,
 	"/api/node-images":               true,
+	"/api/node-images/nodes":         true,
 	"/api/kubernetes/providers":      true,
 	"/api/clients/inventory":         true,
 	"/api/clients/inventory/history": true,
@@ -136,6 +138,7 @@ func newAccessEnv(t *testing.T) *accessEnv {
 	}
 
 	srv := &Server{config: &Config{Storage: store, Auth: mgr, ServerAddr: "10.0.0.1", HTTPPort: 8080, DataDir: t.TempDir(), ProfileManager: profiles.NewManager(store)}}
+	srv.webhookNotifier = webhook.New(store)
 	srv.mirrors = mirror.NewManager(store, filepath.Join(srv.config.DataDir, "mirrors"))
 	t.Cleanup(srv.mirrors.Stop)
 	mux := http.NewServeMux()

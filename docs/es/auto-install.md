@@ -561,7 +561,7 @@ Recuerda que `&` dentro de atributos o texto XML debe escribirse como `&amp;` si
 
 ### Nodos Talos y Flatcar
 
-Los nodos de Kubernetes inscritos a través de la pestaña **Kubernetes** ya informan mediante el flujo de machine config y los eventos `node.install_started` / `node.install_completed`. No necesitan callback.
+Los nodos de Kubernetes inscritos a través de la pestaña **Kubernetes** ya informan mediante el flujo de machine config y los eventos `node.install_started` / `node.install_completed`. No necesitan callback. Consulta la [guía de Kubernetes](kubernetes.md).
 
 ### Consultar el historial
 
