@@ -52,6 +52,7 @@ export const dialogs: Array<[string, string]> = [
   ['edit-user-modal', "showModal('edit-user-modal')"],
   ['reset-password-modal', "showModal('reset-password-modal')"],
   ['node-image-modal', 'showAddNodeImageModal()'],
+  ['node-machines-modal', 'showNodeMachinesModal()'],
   ['cluster-modal', 'showAddClusterModal()'],
   ['cluster-configs-modal', "showModal('cluster-configs-modal')"],
   ['add-node-modal', "showModal('add-node-modal')"],
@@ -111,6 +112,7 @@ const collections: Array<[string, (item: any) => string]> = [
   ['files', item => `files/delete?id=${item.id}`],
   ['tokens', item => `tokens?id=${item.id}`],
   ['clusters', item => `clusters/delete?id=${encodeURIComponent(item.id)}`],
+  ['node-images', item => `node-images/delete?id=${encodeURIComponent(item.id)}`],
   ['autoinstall-files', item => `autoinstall-files/delete?distro=${encodeURIComponent(item.distro)}&filename=${encodeURIComponent(item.filename)}`],
 ];
 

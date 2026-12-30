@@ -453,24 +453,47 @@
 
         <div id="clusters-tab" class="tab-content">
             <div class="card">
-                <h2>Node Images</h2>
-                <p style="color: var(--text-secondary); margin: 0 12px 8px; font-size: 13px;">
-                    Operating system images that bootimus hosts and boots nodes with. Add an image for a provider, then download it so the kernel and initrd are cached locally. Clusters pick a node image to determine their OS.
-                </p>
+                <h2 data-i18n="nodes.images.title">Node Images</h2>
+                <p class="node-help" data-i18n="nodes.images.help"></p>
                 <div class="toolbar">
                     <button class="btn" type="button" onclick="showAddNodeImageModal()">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Add Node Image
+                        <span data-i18n="nodes.images.add">Add Node Image</span>
                     </button>
-                    <button class="btn" type="button" onclick="loadNodeImages()">
+                    <button class="btn read-ok" type="button" onclick="loadNodePage()">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                        Refresh
+                        <span data-i18n="nodes.refresh">Refresh</span>
                     </button>
                 </div>
-                <div id="node-images-table" class="loading">
+                <div id="node-images-table" class="loading" data-keeps-scroll>
                     <div class="spinner"></div>
-                    Loading node images...
                 </div>
+            </div>
+
+            <div class="card" style="margin-top: 20px;">
+                <h2 data-i18n="nodes.machines.title">Omni Machines</h2>
+                <p class="node-help" data-i18n="nodes.machines.help"></p>
+                <div class="toolbar">
+                    <button class="btn" type="button" onclick="showNodeMachinesModal()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span data-i18n="nodes.pick.title">Boot Machines into Omni</span>
+                    </button>
+                    <button class="btn read-ok" type="button" onclick="loadNodePage()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                        <span data-i18n="nodes.refresh">Refresh</span>
+                    </button>
+                </div>
+                <div id="joining-nodes-table" class="loading" data-keeps-scroll>
+                    <div class="spinner"></div>
+                </div>
+                <details id="joining-nodes-next" class="node-next" hidden>
+                    <summary data-i18n="nodes.next.title">What happens next?</summary>
+                    <ol>
+                        <li data-i18n="nodes.next.boot"></li>
+                        <li data-i18n="nodes.next.omni"></li>
+                        <li data-i18n="nodes.next.early"></li>
+                    </ol>
+                </details>
             </div>
 
             <div class="card" style="margin-top: 20px;">
@@ -3573,33 +3596,122 @@
     </div>
 
     <div id="node-image-modal" class="modal">
-        <div class="modal-content" style="max-width: 560px;">
+        <div class="modal-content" style="max-width: 600px;">
             <div class="modal-header">
-                <h2>Add Node Image</h2>
+                <h2 id="node-image-title"></h2>
             </div>
-            <form id="node-image-form" onsubmit="saveNodeImage(event)">
-                <div class="form-group">
-                    <label for="node-image-provider">Provider</label>
-                    <select id="node-image-provider" onchange="onNodeImageProviderChange()"></select>
+            <div id="node-image-sources" class="subtabs" data-i18n-aria-label="nodes.form.source" aria-label="Where the image comes from">
+                <button type="button" class="subtab active read-ok" data-source="link" data-panel="node-image-link-panel" data-i18n="nodes.form.link">PXE link</button>
+                <button type="button" class="subtab read-ok" data-source="typed" data-panel="node-image-typed-panel" data-i18n="nodes.form.typed">Other image</button>
+            </div>
+            <div id="node-image-link-panel">
+                <form id="node-image-link-form">
+                    <p id="node-image-update-help" class="node-form-help" data-i18n="nodes.form.update_help" hidden></p>
+                    <div class="form-group">
+                        <label for="node-image-link" data-i18n="nodes.form.link">PXE link</label>
+                        <input type="text" id="node-image-link" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="node-image-link-help node-image-link-secret" placeholder="https://pxe.factory.talos.dev/pxe/…/v1.15.0/metal-amd64">
+                        <small id="node-image-link-help" class="setup-help" data-i18n="nodes.form.link_help"></small>
+                    </div>
+                    <div class="form-group" id="node-image-link-name-group">
+                        <label for="node-image-link-name" data-i18n="nodes.form.name">Name (optional)</label>
+                        <input type="text" id="node-image-link-name" autocomplete="off" aria-describedby="node-image-link-name-help">
+                        <small id="node-image-link-name-help" class="setup-help" data-i18n="nodes.form.name_help"></small>
+                    </div>
+                    <p id="node-image-link-secret" class="alert alert-warning" data-i18n="nodes.form.link_secret"></p>
+                    <div class="setup-buttons">
+                        <button type="submit" id="node-image-link-submit" class="btn btn-primary"></button>
+                        <button type="button" class="btn" onclick="closeModal('node-image-modal')" data-i18n="common.cancel">Cancel</button>
+                    </div>
+                </form>
+            </div>
+            <div id="node-image-typed-panel" hidden>
+                <form id="node-image-form">
+                    <p class="node-form-help" data-i18n="nodes.form.typed_help"></p>
+                    <div class="form-group">
+                        <label for="node-image-provider" data-i18n="nodes.form.provider">Provider</label>
+                        <select id="node-image-provider"></select>
+                    </div>
+                    <div id="node-image-provider-fields">
+                        <div class="form-group">
+                            <label for="node-image-version" id="node-image-version-label">Version</label>
+                            <input type="text" id="node-image-version" autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label for="node-image-ref" id="node-image-ref-label">Image reference</label>
+                            <input aria-describedby="node-image-ref-help" type="text" id="node-image-ref" autocomplete="off" spellcheck="false">
+                            <small id="node-image-ref-help" class="setup-help"></small>
+                        </div>
+                        <div class="form-group">
+                            <label for="node-image-name" data-i18n="nodes.form.name">Name (optional)</label>
+                            <input type="text" id="node-image-name" autocomplete="off" aria-describedby="node-image-name-help">
+                            <small id="node-image-name-help" class="setup-help" data-i18n="nodes.form.name_help"></small>
+                        </div>
+                    </div>
+                    <div class="setup-buttons">
+                        <button type="submit" class="btn btn-primary" data-i18n="nodes.images.add">Add Node Image</button>
+                        <button type="button" class="btn" onclick="closeModal('node-image-modal')" data-i18n="common.cancel">Cancel</button>
+                    </div>
+                </form>
+            </div>
+            <div id="node-image-result"></div>
+        </div>
+    </div>
+
+    <div id="node-machines-modal" class="modal">
+        <div class="modal-content" style="max-width: 640px;">
+            <div class="modal-header">
+                <h2 data-i18n="nodes.pick.title">Boot Machines into Omni</h2>
+            </div>
+            <form id="node-machines-form">
+                <p id="node-machines-unready" class="alert alert-info" data-i18n="nodes.pick.no_image" hidden></p>
+                <div id="node-machines-fields">
+                    <div class="form-group">
+                        <label for="node-machines-image" data-i18n="nodes.column.image">Node image</label>
+                        <select id="node-machines-image"></select>
+                    </div>
+                    <fieldset class="setup-fields">
+                        <legend class="form-label" data-i18n="nodes.pick.known">Known machines</legend>
+                        <p id="node-machines-none" class="setup-help" data-i18n="nodes.pick.none_known"></p>
+                        <div id="node-machines-search">
+                            <input type="search" id="node-machines-filter" autocomplete="off" data-no-guard data-i18n-aria-label="nodes.pick.filter" aria-label="Filter machines" data-i18n-placeholder="nodes.pick.filter" placeholder="Filter machines">
+                        </div>
+                        <div id="node-machines-known" role="group" tabindex="0" data-i18n-aria-label="nodes.pick.known" aria-label="Known machines"></div>
+                        <p id="node-machines-count" class="setup-help"></p>
+                    </fieldset>
+                    <div class="form-group">
+                        <label for="node-machines-macs" data-i18n="nodes.pick.macs">Other MAC addresses</label>
+                        <textarea id="node-machines-macs" rows="3" autocomplete="off" spellcheck="false" aria-describedby="node-machines-macs-help" placeholder="00:11:22:33:44:55"></textarea>
+                        <small id="node-machines-macs-help" class="setup-help" data-i18n="nodes.pick.macs_help"></small>
+                    </div>
+                    <div class="form-group">
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="node-machines-wake" aria-describedby="node-machines-wake-help">
+                            <label for="node-machines-wake" data-i18n="nodes.pick.wake">Wake the machines now (Wake-on-LAN)</label>
+                        </div>
+                        <small id="node-machines-wake-help" class="setup-help" data-i18n="nodes.pick.wake_help"></small>
+                    </div>
+                    <div class="setup-buttons">
+                        <button type="submit" class="btn btn-primary" data-i18n="nodes.pick.submit">Boot into Omni</button>
+                        <button type="button" class="btn" onclick="closeModal('node-machines-modal')" data-i18n="common.cancel">Cancel</button>
+                    </div>
                 </div>
-                <div id="node-image-provider-fields">
-                    <div class="form-group">
-                        <label for="node-image-version" id="node-image-version-label">Version</label>
-                        <input type="text" id="node-image-version">
-                    </div>
-                    <div class="form-group">
-                        <label for="node-image-ref" id="node-image-ref-label">Image Reference</label>
-                        <input aria-describedby="node-image-ref-help" type="text" id="node-image-ref">
-                        <small id="node-image-ref-help" style="color: var(--text-secondary);"></small>
-                    </div>
-                    <div class="form-group">
-                        <label for="node-image-name">Name</label>
-                        <input type="text" id="node-image-name" placeholder="Optional — auto-named if blank">
-                    </div>
-                </div>
-                <button type="submit" class="btn btn-primary">Add Node Image</button>
-                <button type="button" class="btn" onclick="closeModal('node-image-modal')">Cancel</button>
             </form>
+            <div id="node-machines-result" hidden>
+                <h3 id="node-machines-result-title" tabindex="-1"></h3>
+                <ul id="node-machines-results"></ul>
+                <div id="node-machines-next" class="alert alert-info">
+                    <strong data-i18n="nodes.next.title">What happens next?</strong>
+                    <ol>
+                        <li data-i18n="nodes.next.boot"></li>
+                        <li data-i18n="nodes.next.omni"></li>
+                        <li data-i18n="nodes.next.early"></li>
+                    </ol>
+                </div>
+                <div class="setup-buttons">
+                    <button type="button" class="btn btn-primary" onclick="closeModal('node-machines-modal')" data-i18n="nodes.result.done">Done</button>
+                    <button type="button" class="btn" id="node-machines-back" data-i18n="nodes.result.back">Back</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -3732,11 +3844,13 @@
     <script src="mirrors-i18n.js"></script>
     <script src="jobs-i18n.js"></script>
     <script src="installs-i18n.js"></script>
+    <script src="node-images-i18n.js"></script>
     <script src="accessibility.js"></script>
     <script src="about.js"></script>
     <script src="app.js"></script>
     <script src="jobs.js"></script>
     <script src="image-downloads.js"></script>
+    <script src="node-images.js"></script>
     <script src="drivers.js"></script>
     <script src="mirrors.js"></script>
     <script src="mirror-pins.js"></script>

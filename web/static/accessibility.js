@@ -509,7 +509,7 @@ function showFieldError(input, message) {
 
 function announceFilterResults(input) {
     const scope = input.closest('.modal-content, .card') || document.body;
-    const rows = [...scope.querySelectorAll('tbody tr:not(.tr-group), .api-row, .get-iso-row')].filter(isShown);
+    const rows = [...scope.querySelectorAll('tbody tr:not(.tr-group), .api-row, .get-iso-row, .node-pick')].filter(isShown);
     announce(t('ui.filter_results', { n: rows.length }));
 }
 
