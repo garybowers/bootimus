@@ -715,8 +715,8 @@ func TestAssigningNodesRefusesPerMachine(t *testing.T) {
 	if code, body := env.call(http.MethodPost, "/api/clusters/nodes/assign", map[string]interface{}{"mac": fresh, "cluster_id": cluster.ID, "role": "worker"}, nil); code != http.StatusBadRequest {
 		t.Errorf("a machine with a node image joined a cluster: %d %s", code, body)
 	}
-	if code, body := env.call(http.MethodPost, "/api/installs/order", map[string]interface{}{"clients": []string{fresh}, "image_filename": "debian.iso"}, nil); code == http.StatusOK {
-		t.Errorf("an unattended install was ordered: %s", body)
+	if code, body := env.call(http.MethodPost, "/api/installs/order", map[string]interface{}{"clients": []string{fresh}, "image_filename": "debian.iso"}, nil); code == http.StatusOK || !strings.Contains(body, "boots a node image") {
+		t.Errorf("an unattended install of a machine with a node image answered %d %s", code, body)
 	}
 
 	env.factory.Hold()
