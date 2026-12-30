@@ -36,7 +36,7 @@ var (
 	errSecureBoot   = errors.New("Secure Boot images are not supported; choose an image without Secure Boot and paste its PXE link")
 	errPlatform     = errors.New("this link is not for bare metal machines; choose the bare metal platform for amd64 or arm64 and paste its PXE link")
 	errNotAScript   = errors.New("the factory did not answer with a boot script; check the link")
-	errUnknownImage = errors.New("the factory does not know this image or version; check the link")
+	errUnknownImage = errors.New("the factory does not know this image or version")
 	errPaidPlan     = errors.New("the factory needs a paid plan for this image")
 	errUnreachable  = errors.New("the factory cannot be reached; check the address and the network connection")
 	errSlow         = errors.New("the factory took too long to answer; try again")
