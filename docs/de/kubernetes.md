@@ -59,7 +59,7 @@ Bootimus spricht nicht mit Omni. Die Status zeigen also nur, was Bootimus selbst
 
 - **Boot into Omni Again** wiederholt den ersten Schritt beim nächsten Netzwerkstart. Was mit der Festplatte geschieht, entscheidet Omni.
 - **Mark Installed** lässt den Rechner von der eigenen Festplatte starten, ohne auf einen weiteren Netzwerkstart zu warten. Bootimus gibt ihm das Image dann nicht mehr.
-- **Remove** startet den Rechner nicht mehr in Omni. Beim nächsten Netzwerkstart bekommt er das normale Boot-Menü oder das Image, das du für ihn vormerkst. Bootimus startet auf ihm keine Installation und keinen Imaging-Job aus einem Deployment-Profil. Ein bereits angemeldeter Rechner bleibt in Omni, bis du ihn dort entfernst.
+- **Remove** startet den Rechner nicht mehr in Omni. Beim nächsten Netzwerkstart bekommt er das normale Boot-Menü oder das Image, das du für ihn vormerkst. Bootimus startet auf ihm keine Installation und keinen Imaging-Job aus einem Bereitstellungsprofil. Ein bereits angemeldeter Rechner bleibt in Omni, bis du ihn dort entfernst.
 
 ### Mit einem Passwort für das Boot-Menü
 
