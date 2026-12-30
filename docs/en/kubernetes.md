@@ -24,7 +24,7 @@ Links work for 64-bit Intel and AMD machines (amd64) and for ARM machines (arm64
 
 ## Boot Machines into Sidero Omni
 
-> **Not yet tested against a real Omni account.** Reading links, downloads and booting are tested with a stand-in for the factory. If you use Omni, please [tell us how it went](https://github.com/garybowers/bootimus/issues).
+> **Not yet tested against a real Omni account.** In virtual machines, with BIOS and with UEFI, a real Talos v1.15.0 image booted and connected to a stand-in for Omni. If you use Omni, please [tell us how it went](https://github.com/garybowers/bootimus/issues).
 
 ### Before you start
 
@@ -35,7 +35,7 @@ Links work for 64-bit Intel and AMD machines (amd64) and for ARM machines (arm64
 ### Steps
 
 1. In Omni, choose **Download Installation Media**, then the Talos version, bare metal, and the processor type of your machines. Copy the link called **PXE boot (iPXE script)**. It looks like `https://pxe.factory.talos.dev/pxe/<id>/v1.15.0/metal-amd64`.
-2. In Bootimus, open **Kubernetes**, click **Add Node Image** and paste the link. The image is about 115 MB.
+2. In Bootimus, open **Kubernetes**, click **Add Node Image** and paste the link. If the factory has to build the image first, reading the link can take up to 2 minutes. The image is about 115 MB.
 3. When its state is **Ready**, click **Boot Machines**. Tick machines that Bootimus knows, or type the MAC addresses of others. You can wake machines that are off with Wake-on-LAN.
 4. Start the machines from the network, or restart them. They register with Omni and appear there.
 5. In Omni, add them to a cluster. Omni installs Talos on their disks and restarts them.
@@ -58,7 +58,7 @@ Only the machines you choose boot into Omni. Bootimus refuses a machine that bel
 Bootimus does not talk to Omni, so these states only show what Bootimus itself has seen.
 
 - **Boot into Omni Again** repeats the first step at the next network boot. Omni decides what happens to the disk.
-- **Mark Installed** makes the machine start from its own disk without waiting for another network boot.
+- **Mark Installed** makes the machine start from its own disk without waiting for another network boot. Bootimus then no longer gives it the image.
 - **Remove** stops booting the machine into Omni. A machine that has registered stays in Omni until you remove it there.
 
 ### If a machine restarts too early
@@ -81,7 +81,7 @@ This changes what machines boot from the network. Upgrade machines that are alre
 - Bootimus shows that a join token is present, but never the token, the link or the schematic ID. They are also kept out of the logs, the audit log and webhooks.
 - The join token is stored in the Bootimus database, because machines need it to boot. Keep the database and its backups private.
 - A login in the link, which some private factories use, is used for the download only and never stored. If you retry later, Bootimus may ask you to paste the link again.
-- Only the machines you chose get the boot script and the image. As with any PXE server, a device on your network that copies the MAC address of a waiting machine could get them too.
+- Only the machines you chose get the boot script and the image. As with any PXE server, a device on your network that copies the MAC address of such a machine could get them too, and with them the join token. This is possible for up to 24 hours after you chose the machine, even if Talos is already installed. Click **Mark Installed** once it is, and Bootimus stops giving them out at once.
 
 If a link leaks, replace the join token in Omni, then update the image with a new link.
 

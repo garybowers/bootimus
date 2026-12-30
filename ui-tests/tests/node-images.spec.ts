@@ -9,6 +9,8 @@ type Factory = {
   link: (options?: { version?: string; arch?: string; token?: boolean; suffix?: string }) => string;
   secrets: string[];
   hold: (held: boolean) => void;
+  building: (value: boolean) => void;
+  linkRequests: () => number;
   failing: (status: number) => void;
   close: () => Promise<void>;
 };
@@ -22,12 +24,15 @@ async function startFactory(): Promise<Factory> {
   const token = `join${randomBytes(20).toString('hex')}`;
   let held = false;
   let failure = 0;
+  let building = false;
+  let linkRequests = 0;
+  let unbuilt: Array<() => void> = [];
   let waiting: ServerResponse[] = [];
   const release = () => {
     waiting.forEach((res) => res.end(initramfs.subarray(8192)));
     waiting = [];
   };
-  const server: Server = createServer((req, res) => {
+  const server: Server = createServer(async (req, res) => {
     const base = `http://${req.headers.host}`;
     const [, kind, schematic, version, file] = (req.url || '').split('?')[0].split('/');
     if (failure && kind === 'image') {
@@ -39,6 +44,8 @@ async function startFactory(): Promise<Factory> {
       const arch = file.replace('metal-', '');
       const args = ['talos.platform=metal', 'console=tty0'];
       if (schematic === joining) args.push(`siderolink.api=https://omni.example.test?jointoken=${token}`, 'talos.logging.kernel=tcp://[fdae:41e4:649b:9303::1]:8092');
+      linkRequests++;
+      if (building) await new Promise<void>((resolve) => unbuilt.push(resolve));
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.end(`#!ipxe\n\nimgfree\nkernel ${base}/image/${schematic}/${version}/kernel-${arch} ${args.join(' ')}\ninitrd ${base}/image/${schematic}/${version}/initramfs-${arch}.xz\nboot\n`);
       return;
@@ -70,6 +77,11 @@ async function startFactory(): Promise<Factory> {
       held = value;
       if (!value) release();
     },
+    building: (value) => {
+      building = value;
+      if (!value) unbuilt.splice(0).forEach((finish) => finish());
+    },
+    linkRequests: () => linkRequests,
     failing: (status) => {
       failure = status;
     },
@@ -268,6 +280,109 @@ test('machines are booted into Omni from a pasted PXE link', async ({ page }) =>
     await row.getByRole('button', { name: 'Delete' }).click();
     await expect(row).toHaveCount(0);
     await noSecrets();
+  } finally {
+    await factory.close();
+  }
+});
+
+test('a slow factory keeps the dialog usable and accepts one request', async ({ page }) => {
+  const factory = await startFactory();
+  const name = `slow-${testSuffix()}`;
+  const dialog = page.getByRole('dialog', { name: 'Add Node Image' });
+  const submit = dialog.getByRole('button', { name: 'Add and Download' });
+  const link = page.locator('#node-image-link');
+  const working = page.locator('#node-image-reading');
+  try {
+    await loginAsAdmin(page);
+    await openTab(page, 'clusters');
+    factory.building(true);
+    await addFromLink(page, factory.link(), name);
+    await expect(working).toContainText('Reading the link');
+    await expect(page.locator('#live-polite')).toContainText('Reading the link');
+    await expect(submit).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('#node-image-link-form')).toHaveAttribute('aria-busy', 'true');
+    await expect.poll(factory.linkRequests).toBe(1);
+    await submit.click({ force: true });
+    await link.press('Enter');
+    await expect(working).toContainText('up to 2 minutes');
+    await expect(page.locator('#live-polite')).toContainText('up to 2 minutes');
+    for (const theme of themes) {
+      await setTheme(page, theme);
+      await page.waitForFunction(() => document.getAnimations().every((animation) => animation.effect?.getTiming().iterations === Infinity || animation.playState !== 'running'));
+      expect(await scan(page), theme).toEqual([]);
+    }
+    expect(factory.linkRequests()).toBe(1);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.locator('#node-image-modal')).not.toHaveClass(/active/);
+    factory.building(false);
+
+    factory.building(true);
+    await addFromLink(page, factory.link(), name);
+    await expect(working).toBeVisible();
+    await expect(submit).toHaveAttribute('aria-disabled', 'true');
+    factory.building(false);
+    await expect(page.locator('#node-image-modal')).not.toHaveClass(/active/);
+    await expect(imageRow(page, name)).toHaveCount(1);
+    await expect(imageRow(page, name)).toContainText('Ready');
+    await page.getByRole('button', { name: 'Add Node Image' }).click();
+    await expect(working).toBeHidden();
+    await expect(submit).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(link).toBeEditable();
+  } finally {
+    factory.building(false);
+    await factory.close();
+  }
+});
+
+test('unfinished installs, failed wake-ups and deleted images are explained', async ({ page }) => {
+  const factory = await startFactory();
+  const suffix = testSuffix();
+  const name = `notes-${suffix}`;
+  const mac = randomMAC();
+  const machines = page.getByRole('dialog', { name: 'Boot Machines into Omni' });
+  try {
+    await loginAsAdmin(page);
+    await api(page, 'POST', 'clients', { mac_address: mac, name: `old-${suffix}`, enabled: true });
+    await openTab(page, 'clusters');
+    await addFromLink(page, factory.link(), name);
+    await expect(imageRow(page, name)).toContainText('Ready');
+    await page.route('**/api/clients', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      for (const client of body.data || []) if (client.mac_address === mac) client.install_state = 'installing';
+      return route.fulfill({ response, json: body });
+    });
+    await page.route('**/api/node-images/nodes/assign', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      for (const result of body.data.results) if (result.ok) result.error = 'Assigned, but Wake-on-LAN failed: network is unreachable';
+      return route.fulfill({ response, json: body });
+    });
+    await imageRow(page, name).getByRole('button', { name: 'Boot Machines' }).click();
+    const box = machines.getByRole('checkbox', { name: new RegExp(`old-${suffix}.*its last install has not finished`) });
+    await expect(box).toBeEnabled();
+    await box.check();
+    await machines.getByRole('checkbox', { name: /Wake the machines now/ }).check();
+    await machines.getByRole('button', { name: 'Boot into Omni' }).click();
+    await expect(page.locator('#node-machines-result-title')).toHaveText('Machines ready: 1 · Not woken: 1');
+    const chosen = page.locator('#node-machines-results li').filter({ hasText: mac });
+    await expect(chosen).toContainText('Boots into Omni next');
+    await expect(chosen.locator('.node-caution')).toContainText('Could not wake this machine');
+    await expect(chosen.locator('.node-problem')).toHaveCount(0);
+    await expect(machines.getByRole('button', { name: 'Try the Refused Ones Again' })).toBeHidden();
+    await expectAccessible(page);
+    await machines.getByRole('button', { name: 'Done' }).click();
+    await page.unrouteAll({ behavior: 'wait' });
+
+    await nodeRow(page, mac).getByRole('button', { name: 'Mark Installed' }).click();
+    await expect(nodeRow(page, mac)).toContainText('It starts from its own disk');
+    await imageRow(page, name).getByRole('button', { name: 'Delete' }).click();
+    await expect(imageRow(page, name)).toHaveCount(0);
+    await page.evaluate((address) => (window as any).showClientDetail(address), mac);
+    await expect(page.locator('#client-detail-provisioning')).toContainText('The node image has been deleted. This machine starts from its own disk first.');
+    await expectAccessible(page);
+    await api(page, 'DELETE', `clients?mac=${encodeURIComponent(mac)}`);
   } finally {
     await factory.close();
   }

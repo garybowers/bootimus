@@ -24,7 +24,7 @@ Bootimus 只负责启动机器,不会创建、升级或监控集群。
 
 ## 启动机器进入 Sidero Omni
 
-> **尚未用真实的 Omni 账户测试过。** 链接读取、下载和启动均使用模拟的 factory 进行测试。如果您使用 Omni,请[告诉我们结果如何](https://github.com/garybowers/bootimus/issues)。
+> **尚未用真实的 Omni 账户测试过。** 在采用 BIOS 和 UEFI 的虚拟机中,真实的 Talos v1.15.0 镜像已成功启动并连接到模拟的 Omni。如果您使用 Omni,请[告诉我们结果如何](https://github.com/garybowers/bootimus/issues)。
 
 ### 开始之前
 
@@ -35,7 +35,7 @@ Bootimus 只负责启动机器,不会创建、升级或监控集群。
 ### 步骤
 
 1. 在 Omni 中选择 **Download Installation Media**,然后选择 Talos 版本、裸机 (bare metal) 和机器的处理器类型。复制名为 **PXE boot (iPXE script)** 的链接,形如 `https://pxe.factory.talos.dev/pxe/<id>/v1.15.0/metal-amd64`。
-2. 在 Bootimus 中打开 **Kubernetes**,点击 **Add Node Image** 并粘贴链接。镜像约 115 MB。
+2. 在 Bootimus 中打开 **Kubernetes**,点击 **Add Node Image** 并粘贴链接。如果 factory 需要先构建镜像,读取链接最多可能需要 2 分钟。镜像约 115 MB。
 3. 状态变为 **Ready** 后,点击 **Boot Machines**。勾选 Bootimus 已知的机器,或输入其他机器的 MAC 地址。可以通过 Wake-on-LAN 唤醒已关机的机器。
 4. 从网络启动这些机器,或重新启动它们。它们会向 Omni 注册并显示在那里。
 5. 在 Omni 中将它们加入集群。Omni 会在它们的磁盘上安装 Talos 并重新启动它们。
@@ -58,7 +58,7 @@ Bootimus 只负责启动机器,不会创建、升级或监控集群。
 Bootimus 不与 Omni 通信,因此这些状态只反映 Bootimus 自己看到的情况。
 
 - **Boot into Omni Again** 会在下次网络启动时重复第一步。磁盘如何处理由 Omni 决定。
-- **Mark Installed** 让机器从自己的磁盘启动,无需等待下一次网络启动。
+- **Mark Installed** 让机器从自己的磁盘启动,无需等待下一次网络启动。此后 Bootimus 不再向它提供镜像。
 - **Remove** 不再让机器启动进入 Omni。已注册的机器会保留在 Omni 中,直到您在那里将其移除。
 
 ### 如果机器过早重新启动
@@ -81,7 +81,7 @@ Bootimus 不与 Omni 通信,因此这些状态只反映 Bootimus 自己看到的
 - Bootimus 会显示存在加入令牌,但绝不显示令牌、链接或 schematic ID。它们也不会出现在日志、审计日志和 webhook 中。
 - 加入令牌保存在 Bootimus 数据库中,因为机器启动时需要它。请妥善保管数据库及其备份。
 - 某些私有 factory 会在链接中包含登录凭据。它仅用于下载,绝不保存。如果您稍后重试,Bootimus 可能会要求您重新粘贴链接。
-- 只有您选择的机器会获得启动脚本和镜像。与任何 PXE 服务器一样,网络中复制了等待机器 MAC 地址的设备也可能获得它们。
+- 只有您选择的机器会获得启动脚本和镜像。与任何 PXE 服务器一样,网络中复制了此类机器 MAC 地址的设备也可能获得它们,并由此获得加入令牌。在您选择该机器后的 24 小时内都有这种可能,即使 Talos 已经安装。安装完成后请点击 **Mark Installed**,Bootimus 会立即停止提供它们。
 
 如果链接泄露,请在 Omni 中更换加入令牌,然后用新链接更新镜像。
 

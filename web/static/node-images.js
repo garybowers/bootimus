@@ -4,6 +4,7 @@ let joiningNodes = [];
 let nodeImagesLoaded = false;
 let joiningNodesLoaded = false;
 let nodeImageUpdating = null;
+let nodeLinkRequest = null;
 
 function nodeEl(id) {
     return document.getElementById(id);
@@ -13,8 +14,8 @@ function nodeText(key, params) {
     return escapeHtml(t(key, params));
 }
 
-async function nodeAPI(path, body) {
-    const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+async function nodeAPI(path, body, signal) {
+    const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal };
     let result;
     try {
         result = await (await authFetch(`${API_BASE}${path}`, options)).json();
@@ -195,12 +196,14 @@ function renderJoiningNodes() {
 }
 
 function setNodeImageSource(source) {
+    if (source !== 'link') stopReadingNodeLink();
     selectSubtab(nodeEl('node-image-sources'), tab => tab.dataset.source === source);
     nodeEl('node-image-link-panel').hidden = source !== 'link';
     nodeEl('node-image-typed-panel').hidden = source !== 'typed';
 }
 
 function resetNodeImageDialog() {
+    stopReadingNodeLink();
     nodeEl('node-image-link-form').reset();
     nodeEl('node-image-form').reset();
     clearFieldError(nodeEl('node-image-link'));
@@ -252,32 +255,63 @@ async function whileSending(form, work) {
     }
 }
 
-function submitNodeImageLink(event) {
+function showReadingNodeLink(key) {
+    nodeEl('node-image-reading-text').textContent = t(key);
+    announce(t(key));
+}
+
+function startReadingNodeLink() {
+    const form = nodeEl('node-image-link-form');
+    const request = new AbortController();
+    const slow = setTimeout(() => showReadingNodeLink('nodes.form.reading_slow'), 5000);
+    form.setAttribute('aria-busy', 'true');
+    form.querySelectorAll('input').forEach(field => { field.readOnly = true; });
+    nodeEl('node-image-link-submit').setAttribute('aria-disabled', 'true');
+    nodeEl('node-image-reading').hidden = false;
+    showReadingNodeLink('nodes.form.reading');
+    nodeLinkRequest = { request, slow };
+    return request.signal;
+}
+
+function stopReadingNodeLink() {
+    if (!nodeLinkRequest) return;
+    const { request, slow } = nodeLinkRequest;
+    nodeLinkRequest = null;
+    clearTimeout(slow);
+    request.abort();
+    const form = nodeEl('node-image-link-form');
+    form.removeAttribute('aria-busy');
+    form.querySelectorAll('input').forEach(field => { field.readOnly = false; });
+    nodeEl('node-image-link-submit').removeAttribute('aria-disabled');
+    nodeEl('node-image-reading').hidden = true;
+}
+
+async function submitNodeImageLink(event) {
     event.preventDefault();
-    const updating = nodeImageUpdating;
+    if (nodeLinkRequest) return;
     const input = nodeEl('node-image-link');
-    return whileSending(event.target, async () => {
-        clearFieldError(input);
-        nodeEl('node-image-result').innerHTML = `<p class="node-reading">${nodeText('nodes.form.reading')}</p>`;
-        announce(t('nodes.form.reading'));
-        const body = { url: input.value.trim() };
-        if (updating) body.id = updating.id;
-        else body.name = nodeEl('node-image-link-name').value.trim();
-        let image;
-        try {
-            image = (await nodeAPI('/node-images/import', body)).data.image;
-        } catch (error) {
-            nodeEl('node-image-result').innerHTML = '';
-            showFieldError(input, error.message);
+    const body = { url: input.value.trim() };
+    if (nodeImageUpdating) body.id = nodeImageUpdating.id;
+    else body.name = nodeEl('node-image-link-name').value.trim();
+    clearFieldError(input);
+    const signal = startReadingNodeLink();
+    let image;
+    try {
+        image = (await nodeAPI('/node-images/import', body, signal)).data.image;
+    } catch (error) {
+        if (signal.aborted) {
+            loadNodeImages();
             return;
         }
-        resetNodeImageDialog();
-        closeModal('node-image-modal');
-        showAlert(t('images.download_started', { name: image.name }), 'success');
-        if (!image.self_joining) showAlert(t('nodes.no_token'), 'info');
-        await refreshJobs();
-        await loadNodeImages();
-    });
+        stopReadingNodeLink();
+        showFieldError(input, error.message);
+        return;
+    }
+    if (!signal.aborted) closeModal('node-image-modal');
+    showAlert(t('images.download_started', { name: image.name }), 'success');
+    if (!image.self_joining) showAlert(t('nodes.no_token'), 'info');
+    await refreshJobs();
+    await loadNodeImages();
 }
 
 function submitTypedNodeImage(event) {
@@ -345,8 +379,12 @@ const nodeActions = {
 function machineRefusal(client) {
     if (client.cluster_id) return t('nodes.pick.in_cluster');
     if (!client.enabled) return t('nodes.pick.disabled');
-    if (['waiting', 'installing'].includes(client.install_state)) return t('nodes.pick.installing');
     return '';
+}
+
+function machineNote(client) {
+    if (['waiting', 'installing'].includes(client.install_state)) return t('nodes.pick.unfinished_install');
+    return client.node_image_id ? t('nodes.pick.uses', { name: nodeImageName(client.node_image_id) }) : '';
 }
 
 function renderNodeMachineChoices() {
@@ -356,7 +394,7 @@ function renderNodeMachineChoices() {
     nodeEl('node-machines-none').hidden = clients.length > 0;
     choices.innerHTML = clients.map((client, i) => {
         const refusal = machineRefusal(client);
-        const note = refusal || (client.node_image_id ? t('nodes.pick.uses', { name: nodeImageName(client.node_image_id) }) : '');
+        const note = refusal || machineNote(client);
         return `<div class="node-pick" data-search="${escapeHtml(`${client.name || ''} ${client.mac_address}`.toLowerCase())}">
             <input type="checkbox" id="node-pick-${i}" value="${escapeHtml(client.mac_address)}" ${refusal ? 'disabled' : ''}>
             <label for="node-pick-${i}">${client.name ? `<strong>${escapeHtml(client.name)}</strong> ` : ''}<code>${escapeHtml(client.mac_address)}</code>${note ? ` <span class="node-sub">${escapeHtml(note)}</span>` : ''}</label>
@@ -435,8 +473,10 @@ function submitNodeMachines(event) {
 function showNodeMachineResults(results) {
     const refused = results.filter(result => !result.ok);
     const ready = results.length - refused.length;
+    const unwoken = results.filter(result => result.ok && result.error).length;
     const heading = [
         ready ? t('nodes.result.ready_count', { count: ready }) : '',
+        unwoken ? t('nodes.result.not_woken_count', { count: unwoken }) : '',
         refused.length ? t('nodes.result.refused_count', { count: refused.length }) : '',
     ].filter(Boolean).join(' · ');
     nodeEl('node-machines-result-title').textContent = heading;
@@ -444,7 +484,8 @@ function showNodeMachineResults(results) {
         <li>
             <div><strong>${escapeHtml(nodeName(result.mac))}</strong>${nodeName(result.mac) === result.mac ? '' : ` <code>${escapeHtml(result.mac)}</code>`}</div>
             ${nodeBadge(result.ok ? 'success' : 'danger', nodeText(result.ok ? 'nodes.result.ready' : 'nodes.result.refused'))}
-            ${result.error ? `<div class="node-sub node-problem">${escapeHtml(result.error)}</div>` : ''}
+            ${result.ok && result.error ? `<div class="node-sub node-caution">${nodeText('nodes.result.not_woken')}</div>` : ''}
+            ${result.error ? `<div class="node-sub ${result.ok ? '' : 'node-problem'}">${escapeHtml(result.error)}</div>` : ''}
         </li>`).join('');
     nodeEl('node-machines-next').hidden = !ready;
     nodeEl('node-machines-back').hidden = !refused.length;

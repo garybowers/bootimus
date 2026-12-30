@@ -24,7 +24,7 @@ Los enlaces funcionan con equipos Intel y AMD de 64 bits (amd64) y con equipos A
 
 ## Arrancar equipos en Sidero Omni
 
-> **Aún no se ha probado con una cuenta real de Omni.** La lectura de enlaces, las descargas y el arranque se han probado con un sustituto de la factory. Si usas Omni, [cuéntanos cómo te fue](https://github.com/garybowers/bootimus/issues).
+> **Aún no se ha probado con una cuenta real de Omni.** En máquinas virtuales, con BIOS y con UEFI, una imagen real de Talos v1.15.0 arrancó y se conectó a un sustituto de Omni. Si usas Omni, [cuéntanos cómo te fue](https://github.com/garybowers/bootimus/issues).
 
 ### Antes de empezar
 
@@ -35,7 +35,7 @@ Los enlaces funcionan con equipos Intel y AMD de 64 bits (amd64) y con equipos A
 ### Pasos
 
 1. En Omni, elige **Download Installation Media** y luego la versión de Talos, bare metal y el tipo de procesador de tus equipos. Copia el enlace llamado **PXE boot (iPXE script)**. Tiene este aspecto: `https://pxe.factory.talos.dev/pxe/<id>/v1.15.0/metal-amd64`.
-2. En Bootimus, abre **Kubernetes**, haz clic en **Add Node Image** y pega el enlace. La imagen ocupa unos 115 MB.
+2. En Bootimus, abre **Kubernetes**, haz clic en **Add Node Image** y pega el enlace. Si la factory tiene que crear antes la imagen, leer el enlace puede tardar hasta 2 minutos. La imagen ocupa unos 115 MB.
 3. Cuando su estado sea **Ready**, haz clic en **Boot Machines**. Marca equipos que Bootimus conoce o escribe las direcciones MAC de otros. Puedes encender los equipos apagados con Wake-on-LAN.
 4. Arranca los equipos desde la red, o reinícialos. Se registran en Omni y aparecen allí.
 5. En Omni, añádelos a un clúster. Omni instala Talos en sus discos y los reinicia.
@@ -58,7 +58,7 @@ Solo los equipos que elijas arrancan en Omni. Bootimus rechaza un equipo que per
 Bootimus no habla con Omni, así que estos estados solo muestran lo que ha visto el propio Bootimus.
 
 - **Boot into Omni Again** repite el primer paso en el siguiente arranque por red. Omni decide qué pasa con el disco.
-- **Mark Installed** hace que el equipo arranque desde su propio disco sin esperar a otro arranque por red.
+- **Mark Installed** hace que el equipo arranque desde su propio disco sin esperar a otro arranque por red. A partir de ahí Bootimus ya no le entrega la imagen.
 - **Remove** deja de arrancar el equipo en Omni. Un equipo ya registrado sigue en Omni hasta que lo quites allí.
 
 ### Si un equipo se reinicia demasiado pronto
@@ -81,7 +81,7 @@ Esto cambia lo que los equipos arrancan desde la red. Los equipos ya instalados 
 - Bootimus muestra que hay un token de unión, pero nunca el token, el enlace ni el ID de schematic. Tampoco aparecen en los logs, el registro de auditoría ni los webhooks.
 - El token de unión se guarda en la base de datos de Bootimus, porque los equipos lo necesitan para arrancar. Mantén privadas la base de datos y sus copias de seguridad.
 - Las credenciales del enlace, que usan algunas factories privadas, solo sirven para la descarga y nunca se guardan. Si reintentas más tarde, puede que Bootimus te pida pegar el enlace otra vez.
-- Solo los equipos elegidos reciben el script de arranque y la imagen. Como con cualquier servidor PXE, un dispositivo de tu red que copie la dirección MAC de un equipo en espera también podría obtenerlos.
+- Solo los equipos elegidos reciben el script de arranque y la imagen. Como con cualquier servidor PXE, un dispositivo de tu red que copie la dirección MAC de uno de esos equipos también podría obtenerlos, y con ellos el token de unión. Es posible hasta 24 horas después de elegir el equipo, aunque Talos ya esté instalado. Haz clic en **Mark Installed** cuando lo esté y Bootimus dejará de entregarlos de inmediato.
 
 Si un enlace se filtra, sustituye el token de unión en Omni y luego actualiza la imagen con un enlace nuevo.
 

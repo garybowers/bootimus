@@ -24,7 +24,7 @@ Les liens fonctionnent pour les machines Intel et AMD 64 bits (amd64) et pour le
 
 ## Démarrer des machines dans Sidero Omni
 
-> **Pas encore testé avec un vrai compte Omni.** La lecture des liens, les téléchargements et le démarrage sont testés avec une factory factice. Si tu utilises Omni, [dis-nous comment ça s'est passé](https://github.com/garybowers/bootimus/issues).
+> **Pas encore testé avec un vrai compte Omni.** Dans des machines virtuelles, en BIOS et en UEFI, une vraie image Talos v1.15.0 a démarré et s'est connectée à un Omni factice. Si tu utilises Omni, [dis-nous comment ça s'est passé](https://github.com/garybowers/bootimus/issues).
 
 ### Avant de commencer
 
@@ -35,7 +35,7 @@ Les liens fonctionnent pour les machines Intel et AMD 64 bits (amd64) et pour le
 ### Étapes
 
 1. Dans Omni, choisis **Download Installation Media**, puis la version de Talos, bare metal et le type de processeur de tes machines. Copie le lien nommé **PXE boot (iPXE script)**. Il ressemble à `https://pxe.factory.talos.dev/pxe/<id>/v1.15.0/metal-amd64`.
-2. Dans Bootimus, ouvre **Kubernetes**, clique sur **Add Node Image** et colle le lien. L'image pèse environ 115 Mo.
+2. Dans Bootimus, ouvre **Kubernetes**, clique sur **Add Node Image** et colle le lien. Si la factory doit d'abord construire l'image, la lecture du lien peut prendre jusqu'à 2 minutes. L'image pèse environ 115 Mo.
 3. Quand son état est **Ready**, clique sur **Boot Machines**. Coche des machines que Bootimus connaît, ou saisis les adresses MAC d'autres machines. Tu peux réveiller les machines éteintes avec Wake-on-LAN.
 4. Démarre les machines depuis le réseau, ou redémarre-les. Elles s'enregistrent auprès d'Omni et y apparaissent.
 5. Dans Omni, ajoute-les à un cluster. Omni installe Talos sur leurs disques et les redémarre.
@@ -58,7 +58,7 @@ Seules les machines que tu choisis démarrent dans Omni. Bootimus refuse une mac
 Bootimus ne communique pas avec Omni : ces états montrent seulement ce que Bootimus a vu lui-même.
 
 - **Boot into Omni Again** recommence la première étape au prochain démarrage réseau. C'est Omni qui décide de ce qui arrive au disque.
-- **Mark Installed** fait démarrer la machine depuis son propre disque sans attendre un autre démarrage réseau.
+- **Mark Installed** fait démarrer la machine depuis son propre disque sans attendre un autre démarrage réseau. Bootimus ne lui donne alors plus l'image.
 - **Remove** cesse de démarrer la machine dans Omni. Une machine déjà enregistrée reste dans Omni jusqu'à ce que tu l'y supprimes.
 
 ### Si une machine redémarre trop tôt
@@ -81,7 +81,7 @@ Cela change ce que les machines démarrent depuis le réseau. Pour les machines 
 - Bootimus indique qu'un jeton d'adhésion est présent, mais n'affiche jamais le jeton, le lien ni l'ID de schematic. Ils n'apparaissent pas non plus dans les logs, le journal d'audit et les webhooks.
 - Le jeton d'adhésion est stocké dans la base de données de Bootimus, car les machines en ont besoin pour démarrer. Garde la base et ses sauvegardes privées.
 - Un identifiant contenu dans le lien, comme en utilisent certaines factories privées, sert uniquement au téléchargement et n'est jamais enregistré. Si tu réessaies plus tard, Bootimus peut te demander de coller à nouveau le lien.
-- Seules les machines choisies reçoivent le script de démarrage et l'image. Comme avec tout serveur PXE, un appareil de ton réseau qui copie l'adresse MAC d'une machine en attente pourrait aussi les obtenir.
+- Seules les machines choisies reçoivent le script de démarrage et l'image. Comme avec tout serveur PXE, un appareil de ton réseau qui copie l'adresse MAC d'une telle machine pourrait aussi les obtenir, et avec eux le jeton d'adhésion. C'est possible jusqu'à 24 heures après que tu as choisi la machine, même si Talos est déjà installé. Clique sur **Mark Installed** une fois l'installation faite : Bootimus cesse aussitôt de les donner.
 
 Si un lien fuite, remplace le jeton d'adhésion dans Omni, puis mets l'image à jour avec un nouveau lien.
 

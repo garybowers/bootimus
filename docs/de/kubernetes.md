@@ -24,7 +24,7 @@ Links funktionieren für 64-Bit-Rechner von Intel und AMD (amd64) und für ARM-R
 
 ## Rechner in Sidero Omni starten
 
-> **Noch nicht mit einem echten Omni-Konto getestet.** Das Lesen der Links, Downloads und Starten sind mit einem Ersatz für die Factory getestet. Wenn du Omni nutzt, [sag uns bitte, wie es lief](https://github.com/garybowers/bootimus/issues).
+> **Noch nicht mit einem echten Omni-Konto getestet.** In virtuellen Maschinen mit BIOS und mit UEFI ist ein echtes Image von Talos v1.15.0 gestartet und hat sich mit einem Ersatz für Omni verbunden. Wenn du Omni nutzt, [sag uns bitte, wie es lief](https://github.com/garybowers/bootimus/issues).
 
 ### Bevor du anfängst
 
@@ -35,7 +35,7 @@ Links funktionieren für 64-Bit-Rechner von Intel und AMD (amd64) und für ARM-R
 ### Schritte
 
 1. Wähle in Omni **Download Installation Media**, dann die Talos-Version, Bare Metal und den Prozessortyp deiner Rechner. Kopiere den Link **PXE boot (iPXE script)**. Er sieht so aus: `https://pxe.factory.talos.dev/pxe/<id>/v1.15.0/metal-amd64`.
-2. Öffne in Bootimus **Kubernetes**, klicke auf **Add Node Image** und füge den Link ein. Das Image ist etwa 115 MB groß.
+2. Öffne in Bootimus **Kubernetes**, klicke auf **Add Node Image** und füge den Link ein. Muss die Factory das Image erst bauen, kann das Lesen des Links bis zu 2 Minuten dauern. Das Image ist etwa 115 MB groß.
 3. Sobald der Status **Ready** ist, klicke auf **Boot Machines**. Hake Rechner an, die Bootimus kennt, oder gib die MAC-Adressen anderer ein. Ausgeschaltete Rechner kannst du mit Wake-on-LAN aufwecken.
 4. Starte die Rechner über das Netzwerk oder starte sie neu. Sie melden sich bei Omni an und erscheinen dort.
 5. Füge sie in Omni einem Cluster hinzu. Omni installiert Talos auf ihren Festplatten und startet sie neu.
@@ -58,7 +58,7 @@ Nur die Rechner, die du auswählst, starten in Omni. Bootimus lehnt einen Rechne
 Bootimus spricht nicht mit Omni. Die Status zeigen also nur, was Bootimus selbst gesehen hat.
 
 - **Boot into Omni Again** wiederholt den ersten Schritt beim nächsten Netzwerkstart. Was mit der Festplatte geschieht, entscheidet Omni.
-- **Mark Installed** lässt den Rechner von der eigenen Festplatte starten, ohne auf einen weiteren Netzwerkstart zu warten.
+- **Mark Installed** lässt den Rechner von der eigenen Festplatte starten, ohne auf einen weiteren Netzwerkstart zu warten. Bootimus gibt ihm das Image dann nicht mehr.
 - **Remove** startet den Rechner nicht mehr in Omni. Ein bereits angemeldeter Rechner bleibt in Omni, bis du ihn dort entfernst.
 
 ### Wenn ein Rechner zu früh neu startet
@@ -81,7 +81,7 @@ Das ändert, was Rechner über das Netzwerk starten. Bereits installierte Rechne
 - Bootimus zeigt an, dass ein Join-Token vorhanden ist, aber nie das Token, den Link oder die Schematic-ID. Sie erscheinen auch nicht in Logs, im Audit-Log oder in Webhooks.
 - Das Join-Token liegt in der Bootimus-Datenbank, weil Rechner es zum Starten brauchen. Halte die Datenbank und ihre Backups unter Verschluss.
 - Zugangsdaten im Link, wie sie manche privaten Factorys verwenden, dienen nur dem Download und werden nie gespeichert. Bei einem späteren neuen Versuch bittet Bootimus dich vielleicht, den Link noch einmal einzufügen.
-- Nur die ausgewählten Rechner bekommen das Boot-Skript und das Image. Wie bei jedem PXE-Server könnte sie auch ein Gerät in deinem Netzwerk bekommen, das die MAC-Adresse eines wartenden Rechners kopiert.
+- Nur die ausgewählten Rechner bekommen das Boot-Skript und das Image. Wie bei jedem PXE-Server könnte sie auch ein Gerät in deinem Netzwerk bekommen, das die MAC-Adresse eines solchen Rechners kopiert, und damit auch das Join-Token. Das ist bis zu 24 Stunden nach der Auswahl des Rechners möglich, auch wenn Talos schon installiert ist. Klicke danach auf **Mark Installed**, dann gibt Bootimus sie sofort nicht mehr heraus.
 
 Wenn ein Link in falsche Hände gerät, ersetze das Join-Token in Omni und aktualisiere das Image mit einem neuen Link.
 

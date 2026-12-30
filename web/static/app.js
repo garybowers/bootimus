@@ -1971,6 +1971,8 @@ function renderClientDetailProvisioning(client) {
     if (client.node_image_id) {
         rows.push([t('nodes.client.image'), escapeHtml(nodeImageName(client.node_image_id))]);
         rows.push([t('nodes.client.state'), joiningNodeStateHTML(client)]);
+    } else if (!client.cluster_id && ['installing', 'installed'].includes(client.enrollment_state)) {
+        rows.push([t('nodes.client.state'), `${nodeBadge('success', nodeText('nodes.machine_state.installed'))}<div class="node-sub">${nodeText('nodes.client.image_deleted')}</div>`]);
     }
     document.getElementById('client-detail-provisioning').innerHTML = kvRows(rows) + '<div id="client-detail-provisioning-extra" style="grid-column: 1 / -1;"></div>';
 }
