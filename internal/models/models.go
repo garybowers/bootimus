@@ -157,6 +157,7 @@ type Client struct {
 	EnrollmentState string     `gorm:"default:'';index" json:"enrollment_state,omitempty"`
 	ClusterID       *uint      `gorm:"index" json:"cluster_id,omitempty"`
 	Cluster         *Cluster   `gorm:"foreignKey:ClusterID" json:"cluster,omitempty"`
+	NodeImageID     *uint      `gorm:"index" json:"node_image_id,omitempty"`
 	ClusterRole     string     `json:"cluster_role,omitempty"`
 	InstallDisk     string     `json:"install_disk,omitempty"`
 	ConfigPatch     string     `gorm:"type:text" json:"config_patch,omitempty"`
@@ -194,6 +195,20 @@ type NodeImage struct {
 	Version    string         `json:"version"`
 	ImageRef   string         `json:"image_ref"`
 	Downloaded bool           `gorm:"default:false" json:"downloaded"`
+
+	Arch        string `json:"arch,omitempty"`
+	Factory     string `json:"factory,omitempty"`
+	SelfJoining bool   `gorm:"default:false" json:"self_joining"`
+	KernelArgs  string `gorm:"type:text" json:"-"`
+	Revision    string `json:"-"`
+}
+
+func (i NodeImage) MarshalJSON() ([]byte, error) {
+	type plain NodeImage
+	if i.SelfJoining {
+		i.ImageRef = ""
+	}
+	return json.Marshal(plain(i))
 }
 
 type Cluster struct {
