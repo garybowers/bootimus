@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -131,19 +132,13 @@ func (e *nodeEnv) importLink(body map[string]interface{}) importAnswer {
 
 func (e *nodeEnv) finish(jobID string) jobs.Job {
 	e.t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
-	for time.Now().Before(deadline) {
-		job, err := e.server.jobs.Get(jobID)
-		if err != nil {
-			e.t.Fatal(err)
-		}
-		if !job.Active() {
-			return job
-		}
-		time.Sleep(5 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(e.t.Context(), 20*time.Second)
+	defer cancel()
+	job, err := e.server.jobs.Wait(ctx, jobID)
+	if err != nil {
+		e.t.Fatalf("job %s did not finish: %v", jobID, err)
 	}
-	e.t.Fatalf("job %s did not finish", jobID)
-	return jobs.Job{}
+	return job
 }
 
 func (e *nodeEnv) readyImage() *models.NodeImage {
