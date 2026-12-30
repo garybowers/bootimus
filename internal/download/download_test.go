@@ -188,3 +188,70 @@ func TestRemoveLeftoversOnlyTouchesOldWorkFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestToFileLimitsWhatItAccepts(t *testing.T) {
+	for name, test := range map[string]struct {
+		length, body string
+		options      Options
+		want         error
+	}{
+		"announced size": {"100", strings.Repeat("a", 100), Options{Limit: 99}, ErrTooLarge},
+		"real size":      {"", strings.Repeat("a", 5000), Options{Limit: 4999}, ErrTooLarge},
+		"web page":       {"", "\n<!DOCTYPE html><title>Log in</title>", Options{RefuseHTML: true}, ErrWebPage},
+		"allowed":        {"", strings.Repeat("a", 5000), Options{Limit: 5000, RefuseHTML: true}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			address := serve(t, func(w http.ResponseWriter, r *http.Request) {
+				if test.length != "" {
+					w.Header().Set("Content-Length", test.length)
+				} else {
+					w.(http.Flusher).Flush()
+				}
+				w.Write([]byte(test.body))
+			})
+			dir := t.TempDir()
+			if _, err := ToFile(t.Context(), address, WorkFile(dir), test.options); !errors.Is(err, test.want) {
+				t.Fatalf("err = %v, want %v", err, test.want)
+			}
+			if test.want != nil {
+				requireEmpty(t, dir)
+			}
+		})
+	}
+}
+
+func TestSafeRedirect(t *testing.T) {
+	request := func(address string) *http.Request {
+		r, err := http.NewRequest(http.MethodGet, address, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("Referer", "https://factory.lan/secret?token=hunter2")
+		return r
+	}
+	for _, test := range []struct {
+		from, to string
+		allowed  bool
+	}{
+		{"https://factory.lan/a", "https://cdn.example/b", true},
+		{"http://factory.lan/a", "https://cdn.example/b", true},
+		{"http://factory.lan/a", "http://cdn.example/b", true},
+		{"https://factory.lan/a", "http://cdn.example/b", false},
+		{"https://factory.lan/a", "ftp://cdn.example/b", false},
+	} {
+		next := request(test.to)
+		if err := SafeRedirect(next, []*http.Request{request(test.from)}); (err == nil) != test.allowed {
+			t.Errorf("%s to %s: %v", test.from, test.to, err)
+		} else if err == nil && next.Header.Get("Referer") != "" {
+			t.Errorf("%s to %s passes the Referer on", test.from, test.to)
+		}
+	}
+	if err := SafeRedirect(request("https://a/"), make([]*http.Request, maxRedirects)); err == nil {
+		t.Error("redirects without end were followed")
+	}
+	same, other := request("https://factory.lan/b"), request("https://cdn.example/b")
+	from := []*http.Request{request("https://user:pw@factory.lan/a")}
+	if SafeRedirect(same, from) != nil || same.URL.User == nil || SafeRedirect(other, from) != nil || other.URL.User != nil {
+		t.Errorf("login after the redirect: %v, %v", same.URL.User, other.URL.User)
+	}
+}
