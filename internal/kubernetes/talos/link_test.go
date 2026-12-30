@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"bootimus/internal/kubernetes"
 	"bootimus/internal/models"
@@ -187,5 +188,11 @@ func TestClusterArgsLeaveTheJoinSettingsOut(t *testing.T) {
 		if got, err := clusterArgs(factory); err != nil || got != want {
 			t.Errorf("%q: %q, %v, want %q", factory, got, err, want)
 		}
+	}
+}
+
+func TestTheFactoryHasTimeToBuildANewImage(t *testing.T) {
+	if scriptTimeout < 2*time.Minute {
+		t.Errorf("a factory that builds a new image is given up on after %s", scriptTimeout)
 	}
 }

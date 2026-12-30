@@ -772,9 +772,7 @@ echo Booting from local disk...
 set localboot 1
 iseq ${platform} pcbios && sanboot --no-describe --drive 0x80 ||
 `)
-	if mb.diskFallbackURL != "" {
-		fmt.Fprintf(&sb, "iseq ${platform} pcbios && chain --replace %s ||\n", mb.diskFallbackURL)
-	}
+	sb.WriteString(diskFallbackCommand(mb.diskFallbackURL))
 	sb.WriteString(`exit
 
 :shell

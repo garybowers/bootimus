@@ -108,6 +108,8 @@ func listDiskJobs(db *gorm.DB, mac string, limit int) ([]*models.DiskJob, error)
 	return jobs, nil
 }
 
+var ErrDiskJobActive = errors.New("a disk imaging job is waiting or running on this machine")
+
 func activeDiskJobForClient(db *gorm.DB, mac string) (*models.DiskJob, error) {
 	var job models.DiskJob
 	err := db.Preload("DiskImage").

@@ -164,6 +164,11 @@ type Client struct {
 	EnrollmentToken string     `json:"-"`
 	TokenExpiresAt  *time.Time `json:"token_expires_at,omitempty"`
 	ApprovedAt      *time.Time `json:"approved_at,omitempty"`
+	FirstBootDone   bool       `gorm:"default:false" json:"-"`
+}
+
+func (c *Client) FirstBootPending() bool {
+	return c != nil && c.EnrollmentState == EnrollmentStateUnmanaged && c.ClusterID == nil && c.NodeImageID == nil && !c.FirstBootDone
 }
 
 const (
