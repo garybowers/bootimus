@@ -561,7 +561,7 @@ autoinstall:
 
 ### Узлы Talos и Flatcar
 
-Узлы Kubernetes, зарегистрированные через вкладку **Kubernetes**, уже отчитываются через процесс машинной конфигурации и события `node.install_started` / `node.install_completed`. Обратный вызов им не нужен.
+Узлы Kubernetes, зарегистрированные через вкладку **Kubernetes**, уже отчитываются через процесс машинной конфигурации и события `node.install_started` / `node.install_completed`. Обратный вызов им не нужен. См. [руководство по Kubernetes](kubernetes.md).
 
 ### Запрос истории
 

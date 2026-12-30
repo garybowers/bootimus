@@ -561,7 +561,7 @@ N'oublie pas que `&` dans les attributs ou le texte XML doit s'écrire `&amp;` s
 
 ### Nœuds Talos et Flatcar
 
-Les nœuds Kubernetes enrôlés via l'onglet **Kubernetes** signalent déjà leur état via le flux de machine config et les événements `node.install_started` / `node.install_completed`. Ils n'ont pas besoin de callback.
+Les nœuds Kubernetes enrôlés via l'onglet **Kubernetes** signalent déjà leur état via le flux de machine config et les événements `node.install_started` / `node.install_completed`. Ils n'ont pas besoin de callback. Voir le [guide Kubernetes](kubernetes.md).
 
 ### Consulter l'historique
 

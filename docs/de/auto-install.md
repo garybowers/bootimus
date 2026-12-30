@@ -561,7 +561,7 @@ Denke daran, dass `&` in XML-Attributen oder -Text als `&amp;` geschrieben werde
 
 ### Talos- und Flatcar-Nodes
 
-Kubernetes-Nodes, die über den Tab **Kubernetes** aufgenommen wurden, melden sich bereits über den Machine-Config-Ablauf und die Events `node.install_started` / `node.install_completed`. Sie brauchen keinen Callback.
+Kubernetes-Nodes, die über den Tab **Kubernetes** aufgenommen wurden, melden sich bereits über den Machine-Config-Ablauf und die Events `node.install_started` / `node.install_completed`. Sie brauchen keinen Callback. Siehe den [Kubernetes-Leitfaden](kubernetes.md).
 
 ### Historie abfragen
 

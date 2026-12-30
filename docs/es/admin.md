@@ -518,6 +518,10 @@ Consulta la [guía de imágenes de disco](disk-imaging.md) para el flujo de trab
 
 Consulta la [guía de réplicas de paquetes](package-mirrors.md) para el flujo de trabajo.
 
+#### Kubernetes
+
+Imágenes de nodo, clústeres y equipos de Omni: los endpoints están en la [guía de Kubernetes](kubernetes.md#api).
+
 #### Descargas
 
 | Método | Endpoint | Descripción |

@@ -518,6 +518,10 @@ GET /api/stats
 
 工作流程请参阅[软件包镜像指南](package-mirrors.md)。
 
+#### Kubernetes
+
+节点镜像、集群和 Omni 机器的 endpoint 列在 [Kubernetes 指南](kubernetes.md#api)中。
+
 #### Downloads
 
 | 方法 | 端点 | 说明 |

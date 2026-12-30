@@ -580,7 +580,7 @@ Remember that `&` inside XML attributes or text must be written as `&amp;` if yo
 
 ### Talos and Flatcar nodes
 
-Kubernetes nodes enrolled through the **Kubernetes** tab already report through the machine config flow and the `node.install_started` / `node.install_completed` events. They do not need a callback.
+Kubernetes nodes enrolled through the **Kubernetes** tab already report through the machine config flow and the `node.install_started` / `node.install_completed` events. They do not need a callback. See the [Kubernetes guide](kubernetes.md).
 
 ### Querying the history
 

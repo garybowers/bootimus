@@ -34,6 +34,7 @@ export const docsNav: DocSection[] = [
       { slug: 'images',          title: 'Image Management', description: 'Upload ISOs, extract kernels, netboot support.' },
       { slug: 'clients',         title: 'Client Management', description: 'MAC ACLs, auto-discovery, next boot, WoL, SAN boot, remote console.' },
       { slug: 'disk-imaging',    title: 'Disk Imaging',      description: 'Capture a client disk with Clonezilla and deploy it to one client or a group.' },
+      { slug: 'kubernetes',      title: 'Kubernetes',        description: 'Boot machines into Sidero Omni from a PXE link, or into your own Talos and Flatcar clusters.' },
       { slug: 'package-mirrors', title: 'Package Mirrors',   description: 'Local pacman, apt and rpm repositories with snapshots, held-back updates and rollback.' },
       { slug: 'deployment-profiles', title: 'Deployment Profiles', description: 'Profiles that bundle image, auto-install, SAN and bootloader settings, and rules that enrol new machines into them.' },
       { slug: 'auto-install',    title: 'Auto-Install',     description: 'Unattended Windows / Ubuntu / Debian / kickstart installs.' },

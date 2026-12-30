@@ -561,7 +561,7 @@ autoinstall:
 
 ### Talos 和 Flatcar 节点
 
-通过 **Kubernetes** 标签页注册的 Kubernetes 节点已经通过机器配置流程以及 `node.install_started` / `node.install_completed` 事件进行报告。它们不需要回调。
+通过 **Kubernetes** 标签页注册的 Kubernetes 节点已经通过机器配置流程以及 `node.install_started` / `node.install_completed` 事件进行报告。它们不需要回调。请参阅 [Kubernetes 指南](kubernetes.md)。
 
 ### 查询历史
 
