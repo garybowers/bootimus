@@ -42,7 +42,7 @@ Les liens fonctionnent pour les machines Intel et AMD 64 bits (amd64) et pour le
 
 Si l'état n'indique pas **Joins by itself: join token included**, le lien ne vient pas d'Omni. Tu peux tout de même utiliser cette image dans un cluster à toi.
 
-Seules les machines que tu choisis démarrent dans Omni. Bootimus refuse une machine qui fait partie d'un cluster ici, qui est désactivée, ou dont une installation sans surveillance est en attente ou en cours, et affiche la raison à côté.
+Seules les machines que tu choisis démarrent dans Omni. Bootimus refuse une machine qui fait partie d'un cluster ici, qui est désactivée, ou dont une installation sans surveillance ou une tâche d'imagerie disque est en attente ou en cours, et affiche la raison à côté. Une image que tu avais prévue pour le prochain démarrage d'une machine choisie est abandonnée.
 
 ### Ce que signifient les états
 
@@ -59,7 +59,11 @@ Bootimus ne communique pas avec Omni : ces états montrent seulement ce que Boot
 
 - **Boot into Omni Again** recommence la première étape au prochain démarrage réseau. C'est Omni qui décide de ce qui arrive au disque.
 - **Mark Installed** fait démarrer la machine depuis son propre disque sans attendre un autre démarrage réseau. Bootimus ne lui donne alors plus l'image.
-- **Remove** cesse de démarrer la machine dans Omni. Une machine déjà enregistrée reste dans Omni jusqu'à ce que tu l'y supprimes.
+- **Remove** cesse de démarrer la machine dans Omni. À son prochain démarrage réseau, elle reçoit le menu de démarrage normal, ou l'image que tu as prévue pour elle. Bootimus n'y lance aucune installation ni tâche d'imagerie d'un profil de déploiement. Une machine déjà enregistrée reste dans Omni jusqu'à ce que tu l'y supprimes.
+
+### Avec un mot de passe du menu de démarrage
+
+Les machines choisies et les nœuds de tes propres clusters démarrent leur image même quand le [menu de démarrage est verrouillé](../en/boot-passwords.md). Une fois Talos installé, elles reçoivent le menu verrouillé lors d'un démarrage réseau, comme toute autre machine. Pour qu'elles passent à leur propre disque sans personne sur place, active **Default to local disk on the locked menu** et règle un délai, ou fais du disque le premier périphérique de démarrage.
 
 ### Si une machine redémarre trop tôt
 
@@ -78,7 +82,8 @@ Cela change ce que les machines démarrent depuis le réseau. Pour les machines 
 
 **Toute personne qui a le lien peut ajouter des machines à ton compte Omni.** Traite-le comme un mot de passe.
 
-- Bootimus indique qu'un jeton d'adhésion est présent, mais n'affiche jamais le jeton, le lien ni l'ID de schematic. Ils n'apparaissent pas non plus dans les logs, le journal d'audit et les webhooks.
+- Bootimus indique qu'un jeton d'adhésion est présent, mais n'affiche jamais le jeton, le lien ni l'ID de schematic d'une image qui rejoint toute seule. Ils n'apparaissent pas non plus dans les logs, le journal d'audit et les webhooks.
+- Sous **Other image**, tu saisis toi-même l'ID de schematic. Tant que le téléchargement n'a pas montré que l'image ne contient pas de réglages d'adhésion, seuls les administrateurs voient cet ID. Si elle en contient, plus personne ne le voit ensuite. Pour les images d'Omni, utilise donc le lien.
 - Le jeton d'adhésion est stocké dans la base de données de Bootimus, car les machines en ont besoin pour démarrer. Garde la base et ses sauvegardes privées.
 - Un identifiant contenu dans le lien, comme en utilisent certaines factories privées, sert uniquement au téléchargement et n'est jamais enregistré. Si tu réessaies plus tard, Bootimus peut te demander de coller à nouveau le lien.
 - Seules les machines choisies reçoivent le script de démarrage et l'image. Comme avec tout serveur PXE, un appareil de ton réseau qui copie l'adresse MAC d'une telle machine pourrait aussi les obtenir, et avec eux le jeton d'adhésion. C'est possible jusqu'à 24 heures après que tu as choisi la machine, même si Talos est déjà installé. Clique sur **Mark Installed** une fois l'installation faite : Bootimus cesse aussitôt de les donner.

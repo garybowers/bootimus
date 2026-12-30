@@ -1081,7 +1081,7 @@
                                     <label class="checkbox-group"><input type="checkbox" id="theme-locked-local-boot" aria-describedby="boot-menu-locked-hint theme-locked-timeout-help" onchange="document.getElementById('theme-locked-timeout').disabled = !this.checked"> <span data-i18n="bootmenu.locked_local">Default to local disk on the locked menu</span></label>
                                     <label for="theme-locked-timeout" data-i18n="bootmenu.locked_timeout">Locked menu timeout (seconds)</label>
                                     <input type="number" id="theme-locked-timeout" aria-describedby="theme-locked-timeout-help" min="0" max="86400" value="0" required disabled>
-                                    <small id="theme-locked-timeout-help" data-i18n="bootmenu.locked_help">Only applies before the menu password is entered. Set a timeout to boot the local disk automatically; 0 waits indefinitely. Any key stops the countdown. Pending network boots stay queued until the password is entered.</small>
+                                    <small id="theme-locked-timeout-help" data-i18n="bootmenu.locked_help">Only applies before the menu password is entered. Set a timeout to boot the local disk automatically; 0 waits indefinitely. Any key stops the countdown. Actions you set for a client, such as its next boot, start before the countdown; images with their own password and SAN targets wait for the menu password.</small>
                                 </div>
                             </div>
                         </fieldset>

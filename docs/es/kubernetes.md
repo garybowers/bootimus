@@ -42,7 +42,7 @@ Los enlaces funcionan con equipos Intel y AMD de 64 bits (amd64) y con equipos A
 
 Si el estado no dice **Joins by itself: join token included**, el enlace no vino de Omni. Aun así puedes usar esa imagen en un clúster propio.
 
-Solo los equipos que elijas arrancan en Omni. Bootimus rechaza un equipo que pertenece aquí a un clúster, está desactivado o tiene una instalación desatendida pendiente o en curso, y muestra el motivo al lado.
+Solo los equipos que elijas arrancan en Omni. Bootimus rechaza un equipo que pertenece aquí a un clúster, está desactivado o tiene una instalación desatendida o un trabajo de imagen de disco pendiente o en curso, y muestra el motivo al lado. Una imagen que habías fijado para el próximo arranque de un equipo elegido se descarta.
 
 ### Qué significan los estados
 
@@ -59,7 +59,11 @@ Bootimus no habla con Omni, así que estos estados solo muestran lo que ha visto
 
 - **Boot into Omni Again** repite el primer paso en el siguiente arranque por red. Omni decide qué pasa con el disco.
 - **Mark Installed** hace que el equipo arranque desde su propio disco sin esperar a otro arranque por red. A partir de ahí Bootimus ya no le entrega la imagen.
-- **Remove** deja de arrancar el equipo en Omni. Un equipo ya registrado sigue en Omni hasta que lo quites allí.
+- **Remove** deja de arrancar el equipo en Omni. En su siguiente arranque por red recibe el menú de arranque normal, o la imagen que le hayas fijado. Bootimus no inicia en él ninguna instalación ni trabajo de imagen de un perfil de despliegue. Un equipo ya registrado sigue en Omni hasta que lo quites allí.
+
+### Con contraseña en el menú de arranque
+
+Los equipos elegidos y los nodos de tus propios clústeres arrancan su imagen aunque el [menú de arranque esté bloqueado](../en/boot-passwords.md). Una vez instalado Talos, en un arranque por red reciben el menú bloqueado como cualquier otro equipo. Para que pasen a su propio disco sin nadie delante, activa **Default to local disk on the locked menu** y fija un tiempo de espera, o pon el disco como primer dispositivo de arranque.
 
 ### Si un equipo se reinicia demasiado pronto
 
@@ -78,7 +82,8 @@ Esto cambia lo que los equipos arrancan desde la red. Los equipos ya instalados 
 
 **Quien tenga el enlace puede añadir equipos a tu cuenta de Omni.** Trátalo como una contraseña.
 
-- Bootimus muestra que hay un token de unión, pero nunca el token, el enlace ni el ID de schematic. Tampoco aparecen en los logs, el registro de auditoría ni los webhooks.
+- Bootimus muestra que hay un token de unión, pero nunca el token, el enlace ni el ID de schematic de una imagen que se une por sí sola. Tampoco aparecen en los logs, el registro de auditoría ni los webhooks.
+- En **Other image** escribes tú el ID de schematic. Hasta que la descarga demuestre que la imagen no contiene ajustes de unión, solo los administradores ven ese ID. Si los contiene, después ya no lo ve nadie. Por eso, para las imágenes de Omni usa el enlace.
 - El token de unión se guarda en la base de datos de Bootimus, porque los equipos lo necesitan para arrancar. Mantén privadas la base de datos y sus copias de seguridad.
 - Las credenciales del enlace, que usan algunas factories privadas, solo sirven para la descarga y nunca se guardan. Si reintentas más tarde, puede que Bootimus te pida pegar el enlace otra vez.
 - Solo los equipos elegidos reciben el script de arranque y la imagen. Como con cualquier servidor PXE, un dispositivo de tu red que copie la dirección MAC de uno de esos equipos también podría obtenerlos, y con ellos el token de unión. Es posible hasta 24 horas después de elegir el equipo, aunque Talos ya esté instalado. Haz clic en **Mark Installed** cuando lo esté y Bootimus dejará de entregarlos de inmediato.

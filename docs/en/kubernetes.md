@@ -42,7 +42,7 @@ Links work for 64-bit Intel and AMD machines (amd64) and for ARM machines (arm64
 
 If the state does not say **Joins by itself: join token included**, the link did not come from Omni. You can still use that image in a cluster of your own.
 
-Only the machines you choose boot into Omni. Bootimus refuses a machine that belongs to a cluster here, is disabled, or has an unattended install waiting or running, and shows the reason next to it.
+Only the machines you choose boot into Omni. Bootimus refuses a machine that belongs to a cluster here, is disabled, or has an unattended install or a disk imaging job waiting or running, and shows the reason next to it. A next-boot image that you had set for a chosen machine is dropped.
 
 ### What the states mean
 
@@ -59,7 +59,11 @@ Bootimus does not talk to Omni, so these states only show what Bootimus itself h
 
 - **Boot into Omni Again** repeats the first step at the next network boot. Omni decides what happens to the disk.
 - **Mark Installed** makes the machine start from its own disk without waiting for another network boot. Bootimus then no longer gives it the image.
-- **Remove** stops booting the machine into Omni. A machine that has registered stays in Omni until you remove it there.
+- **Remove** stops booting the machine into Omni. At its next network boot it gets the normal boot menu, or the image you set for it. Bootimus does not start an install or imaging task from a deployment profile on it. A machine that has registered stays in Omni until you remove it there.
+
+### With a boot menu password
+
+Chosen machines and nodes of your own clusters boot their image even while the [boot menu is locked](boot-passwords.md). Once Talos is installed, they get the locked menu at a network boot like every other machine. To let them go on to their own disk without anyone there, turn on **Default to local disk on the locked menu** and set a timeout, or make the disk the first boot device.
 
 ### If a machine restarts too early
 
@@ -78,7 +82,8 @@ This changes what machines boot from the network. Upgrade machines that are alre
 
 **Anyone who has the link can add machines to your Omni account.** Treat it like a password.
 
-- Bootimus shows that a join token is present, but never the token, the link or the schematic ID. They are also kept out of the logs, the audit log and webhooks.
+- Bootimus shows that a join token is present, but never the token, the link or the schematic ID of an image that joins by itself. They are also kept out of the logs, the audit log and webhooks.
+- Under **Other image** you type the schematic ID yourself. Until the download has shown that the image holds no join settings, only administrators can see that ID. If it does hold them, nobody can see it any more. So for images from Omni, use the link.
 - The join token is stored in the Bootimus database, because machines need it to boot. Keep the database and its backups private.
 - A login in the link, which some private factories use, is used for the download only and never stored. If you retry later, Bootimus may ask you to paste the link again.
 - Only the machines you chose get the boot script and the image. As with any PXE server, a device on your network that copies the MAC address of such a machine could get them too, and with them the join token. This is possible for up to 24 hours after you chose the machine, even if Talos is already installed. Click **Mark Installed** once it is, and Bootimus stops giving them out at once.

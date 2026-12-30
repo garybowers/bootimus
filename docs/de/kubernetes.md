@@ -42,7 +42,7 @@ Links funktionieren für 64-Bit-Rechner von Intel und AMD (amd64) und für ARM-R
 
 Steht beim Status nicht **Joins by itself: join token included**, stammt der Link nicht aus Omni. Du kannst das Image trotzdem in einem eigenen Cluster verwenden.
 
-Nur die Rechner, die du auswählst, starten in Omni. Bootimus lehnt einen Rechner ab, der hier zu einem Cluster gehört, deaktiviert ist oder auf dem eine unbeaufsichtigte Installation wartet oder läuft, und zeigt den Grund daneben an.
+Nur die Rechner, die du auswählst, starten in Omni. Bootimus lehnt einen Rechner ab, der hier zu einem Cluster gehört, deaktiviert ist oder auf dem eine unbeaufsichtigte Installation oder ein Disk-Imaging-Job wartet oder läuft, und zeigt den Grund daneben an. Ein Image, das du für den nächsten Start eines ausgewählten Rechners vorgemerkt hattest, entfällt.
 
 ### Was die Status bedeuten
 
@@ -59,7 +59,11 @@ Bootimus spricht nicht mit Omni. Die Status zeigen also nur, was Bootimus selbst
 
 - **Boot into Omni Again** wiederholt den ersten Schritt beim nächsten Netzwerkstart. Was mit der Festplatte geschieht, entscheidet Omni.
 - **Mark Installed** lässt den Rechner von der eigenen Festplatte starten, ohne auf einen weiteren Netzwerkstart zu warten. Bootimus gibt ihm das Image dann nicht mehr.
-- **Remove** startet den Rechner nicht mehr in Omni. Ein bereits angemeldeter Rechner bleibt in Omni, bis du ihn dort entfernst.
+- **Remove** startet den Rechner nicht mehr in Omni. Beim nächsten Netzwerkstart bekommt er das normale Boot-Menü oder das Image, das du für ihn vormerkst. Bootimus startet auf ihm keine Installation und keinen Imaging-Job aus einem Deployment-Profil. Ein bereits angemeldeter Rechner bleibt in Omni, bis du ihn dort entfernst.
+
+### Mit einem Passwort für das Boot-Menü
+
+Ausgewählte Rechner und Nodes deiner eigenen Cluster starten ihr Image auch, solange das [Boot-Menü gesperrt](../en/boot-passwords.md) ist. Sobald Talos installiert ist, bekommen sie beim Netzwerkstart das gesperrte Menü wie jeder andere Rechner. Damit sie ohne Bedienung von der eigenen Festplatte starten, schalte **Default to local disk on the locked menu** ein und setze einen Timeout, oder mach die Festplatte zum ersten Startgerät.
 
 ### Wenn ein Rechner zu früh neu startet
 
@@ -78,7 +82,8 @@ Das ändert, was Rechner über das Netzwerk starten. Bereits installierte Rechne
 
 **Wer den Link hat, kann deinem Omni-Konto Rechner hinzufügen.** Behandle ihn wie ein Passwort.
 
-- Bootimus zeigt an, dass ein Join-Token vorhanden ist, aber nie das Token, den Link oder die Schematic-ID. Sie erscheinen auch nicht in Logs, im Audit-Log oder in Webhooks.
+- Bootimus zeigt an, dass ein Join-Token vorhanden ist, aber nie das Token, den Link oder die Schematic-ID eines Images, das von selbst beitritt. Sie erscheinen auch nicht in Logs, im Audit-Log oder in Webhooks.
+- Unter **Other image** gibst du die Schematic-ID selbst ein. Bis der Download gezeigt hat, dass das Image keine Beitrittsdaten enthält, sehen nur Administratoren diese ID. Enthält es welche, sieht sie danach niemand mehr. Verwende für Images aus Omni deshalb den Link.
 - Das Join-Token liegt in der Bootimus-Datenbank, weil Rechner es zum Starten brauchen. Halte die Datenbank und ihre Backups unter Verschluss.
 - Zugangsdaten im Link, wie sie manche privaten Factorys verwenden, dienen nur dem Download und werden nie gespeichert. Bei einem späteren neuen Versuch bittet Bootimus dich vielleicht, den Link noch einmal einzufügen.
 - Nur die ausgewählten Rechner bekommen das Boot-Skript und das Image. Wie bei jedem PXE-Server könnte sie auch ein Gerät in deinem Netzwerk bekommen, das die MAC-Adresse eines solchen Rechners kopiert, und damit auch das Join-Token. Das ist bis zu 24 Stunden nach der Auswahl des Rechners möglich, auch wenn Talos schon installiert ist. Klicke danach auf **Mark Installed**, dann gibt Bootimus sie sofort nicht mehr heraus.
