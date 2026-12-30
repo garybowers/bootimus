@@ -74,6 +74,9 @@ func channelVersion(image *models.NodeImage) (string, string) {
 }
 
 func assetSubdir(image *models.NodeImage) string {
+	if image.Revision != "" {
+		return image.Revision
+	}
 	channel, version := channelVersion(image)
 	return fmt.Sprintf("flatcar/%s/%s", version, channel)
 }
@@ -91,6 +94,9 @@ func (Provider) Assets(image *models.NodeImage) ([]kubernetes.Asset, error) {
 func (Provider) InstallScript(image *models.NodeImage, cluster *models.Cluster, client *models.Client, ctx kubernetes.BootContext) (string, error) {
 	channel, version := channelVersion(image)
 	assetBase := fmt.Sprintf("%s/flatcar/%s/%s", ctx.AssetBaseURL, url.PathEscape(version), url.PathEscape(channel))
+	if image.Revision != "" {
+		assetBase = ctx.AssetBaseURL + "/" + image.Revision
+	}
 
 	extraParams := strings.TrimSpace(cluster.KernelParams)
 	if extraParams != "" {
@@ -100,8 +106,8 @@ func (Provider) InstallScript(image *models.NodeImage, cluster *models.Cluster, 
 	var sb strings.Builder
 	sb.WriteString("#!ipxe\n")
 	sb.WriteString(fmt.Sprintf("echo Booting Flatcar %s/%s for cluster %s (%s)...\n", channel, version, cluster.Name, kubernetes.Hostname(client)))
-	sb.WriteString(fmt.Sprintf("kernel %s/vmlinuz initrd=initrd.cpio.gz flatcar.first_boot=1 ignition.config.url=%s console=tty0 console=ttyS0%s\n", assetBase, ctx.ConfigURL, extraParams))
-	sb.WriteString(fmt.Sprintf("initrd %s/initrd.cpio.gz\n", assetBase))
+	sb.WriteString(fmt.Sprintf("kernel %s/vmlinuz%s initrd=initrd.cpio.gz flatcar.first_boot=1 ignition.config.url=%s console=tty0 console=ttyS0%s\n", assetBase, ctx.AssetQuery, ctx.ConfigURL, extraParams))
+	sb.WriteString(fmt.Sprintf("initrd %s/initrd.cpio.gz%s\n", assetBase, ctx.AssetQuery))
 	sb.WriteString("boot\n")
 	return sb.String(), nil
 }

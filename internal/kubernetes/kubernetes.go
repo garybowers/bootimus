@@ -17,7 +17,9 @@ type Asset struct {
 
 type BootContext struct {
 	AssetBaseURL string
+	AssetQuery   string
 	ConfigURL    string
+	RetryURL     string
 }
 
 type ProviderInfo struct {

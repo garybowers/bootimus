@@ -90,6 +90,7 @@ type Handler struct {
 	Jobs               *jobs.Manager
 	OpenAccess         bool
 	stallTimeout       time.Duration
+	nodeImages         nodeImageLinks
 	verifier           *catalogue.Verifier
 	vault              *unattended.Vault
 }
@@ -577,6 +578,7 @@ func (h *Handler) CreateClient(w http.ResponseWriter, r *http.Request) {
 	}
 	client.Enabled = true
 	client.Static = true
+	client.NodeImageID = nil
 
 	if err := h.storage.CreateClient(&client); err != nil {
 		if errors.Is(err, storage.ErrNativeTFTPBootFileExists) {

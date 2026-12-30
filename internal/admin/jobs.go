@@ -21,6 +21,7 @@ const (
 	jobBootFiles     = "boot_files"
 	jobNetbootFiles  = "netboot_files"
 	jobToolDownload  = "tool_download"
+	jobNodeImage     = "node_image_download"
 
 	queueImages     = "images"
 	queueAssets     = "assets"
@@ -53,6 +54,7 @@ func (h *Handler) StartJobs() error {
 	h.Jobs.Register(jobImageDownload, jobs.Definition{Queue: queueImages, Run: h.runImageDownload, Interrupted: removeWorkFile})
 	h.Jobs.Register(jobNetbootFiles, jobs.Definition{Queue: queueAssets, Run: h.runNetbootDownload, Interrupted: removeWorkFile})
 	h.Jobs.Register(jobToolDownload, jobs.Definition{Queue: queueAssets, Run: h.runToolDownload})
+	h.Jobs.Register(jobNodeImage, jobs.Definition{Queue: queueAssets, Run: h.runNodeImageDownload})
 	h.Jobs.Register(jobBootFiles, jobs.Definition{Queue: queueExtraction, Run: h.runExtraction, Interrupted: func(job *models.Job) {
 		if job.WorkPath != "" {
 			h.discardPartialExtraction(job.Target, job.WorkPath)
@@ -68,6 +70,7 @@ func (h *Handler) StartJobs() error {
 	if err := h.Jobs.Start(); err != nil {
 		return err
 	}
+	h.removeUnusedRevisions()
 	download.RemoveLeftovers(h.isoDir, sharedLeftovers)
 	if h.toolsManager != nil {
 		download.RemoveLeftovers(h.toolsManager.ToolsDir(), 0)

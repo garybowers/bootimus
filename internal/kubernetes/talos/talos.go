@@ -2,7 +2,6 @@ package talos
 
 import (
 	"fmt"
-	"net/url"
 	"strings"
 
 	"bootimus/internal/kubernetes"
@@ -15,7 +14,9 @@ const factoryBaseURL = "https://factory.talos.dev/image"
 
 const vanillaSchematicID = "376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba"
 
-type Provider struct{}
+type Provider struct {
+	Factory string
+}
 
 func init() {
 	kubernetes.RegisterProvider(Provider{})
@@ -78,6 +79,9 @@ func (Provider) ValidateConfig(config string) bool {
 }
 
 func assetSubdir(image *models.NodeImage) string {
+	if image.Revision != "" {
+		return image.Revision
+	}
 	return fmt.Sprintf("talos/%s/%s", image.Version, image.ImageRef)
 }
 
@@ -87,26 +91,22 @@ func (Provider) Assets(image *models.NodeImage) ([]kubernetes.Asset, error) {
 	}
 	subdir := assetSubdir(image)
 	return []kubernetes.Asset{
-		{URL: fmt.Sprintf("%s/%s/%s/kernel-amd64", factoryBaseURL, image.ImageRef, image.Version), Path: subdir + "/vmlinuz"},
-		{URL: fmt.Sprintf("%s/%s/%s/initramfs-amd64.xz", factoryBaseURL, image.ImageRef, image.Version), Path: subdir + "/initramfs.xz"},
+		{URL: fmt.Sprintf("%s/%s/%s/kernel-%s", factoryBaseURL, image.ImageRef, image.Version, kubernetes.Arch(image)), Path: subdir + "/" + kernelFile},
+		{URL: fmt.Sprintf("%s/%s/%s/initramfs-%s.xz", factoryBaseURL, image.ImageRef, image.Version, kubernetes.Arch(image)), Path: subdir + "/" + initramfsFile},
 	}, nil
 }
 
 func (Provider) InstallScript(image *models.NodeImage, cluster *models.Cluster, client *models.Client, ctx kubernetes.BootContext) (string, error) {
-	assetBase := fmt.Sprintf("%s/talos/%s/%s", ctx.AssetBaseURL, url.PathEscape(image.Version), url.PathEscape(image.ImageRef))
-
-	extraParams := strings.TrimSpace(cluster.KernelParams)
-	if extraParams != "" {
-		extraParams = " " + extraParams
+	args, err := clusterArgs(image.KernelArgs)
+	if err != nil {
+		return "", err
 	}
-
-	var sb strings.Builder
-	sb.WriteString("#!ipxe\n")
-	sb.WriteString(fmt.Sprintf("echo Booting Talos %s installer for cluster %s (%s)...\n", image.Version, cluster.Name, kubernetes.Hostname(client)))
-	sb.WriteString(fmt.Sprintf("kernel %s/vmlinuz initrd=initramfs.xz init_on_alloc=1 slab_nomerge pti=on console=tty0 console=ttyS0 printk.devkmsg=on talos.platform=metal talos.config=%s%s\n", assetBase, ctx.ConfigURL, extraParams))
-	sb.WriteString(fmt.Sprintf("initrd %s/initramfs.xz\n", assetBase))
-	sb.WriteString("boot\n")
-	return sb.String(), nil
+	args += " talos.config=" + ctx.ConfigURL
+	if extra := strings.TrimSpace(cluster.KernelParams); extra != "" {
+		args += " " + extra
+	}
+	greeting := fmt.Sprintf("Booting Talos %s installer for cluster %s (%s)...", image.Version, cluster.Name, kubernetes.Hostname(client))
+	return bootScript(image, greeting, args, ctx), nil
 }
 
 func (Provider) RenderConfig(cluster *models.Cluster, client *models.Client, serverAddr string) ([]byte, string, error) {
