@@ -87,7 +87,7 @@ func (s *Server) profileInstallImageID(client *models.Client, eff deployment.Eff
 }
 
 func (s *Server) ensureFirstBootDeploy(client *models.Client, eff deployment.Effective) {
-	if client == nil || s.diskImages == nil || s.config.Storage == nil {
+	if client == nil || s.diskImages == nil || s.config.Storage == nil || client.ClusterID != nil || client.NodeImageID != nil {
 		return
 	}
 	if eff.FirstBootAction != models.FirstBootActionDeploy || eff.DiskImageID == nil || *eff.DiskImageID == 0 {

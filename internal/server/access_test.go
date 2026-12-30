@@ -27,6 +27,7 @@ var viewerReadRoutes = map[string]bool{
 	"/api/clusters":                  true,
 	"/api/clusters/nodes":            true,
 	"/api/node-images":               true,
+	"/api/node-images/nodes":         true,
 	"/api/kubernetes/providers":      true,
 	"/api/clients/inventory":         true,
 	"/api/clients/inventory/history": true,

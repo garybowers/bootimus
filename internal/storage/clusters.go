@@ -94,6 +94,7 @@ func assignNodeToCluster(db *gorm.DB, mac string, clusterID uint, role, installD
 	result := db.Model(&models.Client{}).Where("mac_address = ?", mac).Updates(map[string]interface{}{
 		"enrollment_state": models.EnrollmentStateApproved,
 		"cluster_id":       clusterID,
+		"node_image_id":    nil,
 		"cluster_role":     role,
 		"install_disk":     installDisk,
 		"config_patch":     configPatch,
@@ -132,6 +133,7 @@ func resetClientEnrollment(db *gorm.DB, mac string) error {
 	result := db.Model(&models.Client{}).Where("mac_address = ?", mac).Updates(map[string]interface{}{
 		"enrollment_state": models.EnrollmentStateUnmanaged,
 		"cluster_id":       nil,
+		"node_image_id":    nil,
 		"cluster_role":     "",
 		"install_disk":     "",
 		"config_patch":     "",

@@ -32,6 +32,7 @@ type bootMenuAccess struct {
 	diskJob bool
 	draft   *menuDraft
 	redact  bool
+	preview bool
 }
 
 type bootCaller struct {
