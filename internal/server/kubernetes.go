@@ -29,11 +29,15 @@ func (s *Server) provisionAssetDir() string {
 
 func (s *Server) provisionBootContext(client *models.Client) kubernetes.BootContext {
 	base := fmt.Sprintf("http://%s:%d", s.config.ServerAddr, s.config.HTTPPort)
+	retry := fmt.Sprintf("%s/menu.ipxe?mac=%s", base, client.MACAddress)
+	if client.NodeImageID != nil {
+		retry = base + "/node-boot" + nodeQuery(client)
+	}
 	return kubernetes.BootContext{
 		AssetBaseURL: base + "/node-images",
 		AssetQuery:   nodeQuery(client),
 		ConfigURL:    fmt.Sprintf("%s/machineconfig?m=${net0/mac}&u=${uuid}&t=%s", base, client.EnrollmentToken),
-		RetryURL:     fmt.Sprintf("%s/menu.ipxe?mac=%s", base, client.MACAddress),
+		RetryURL:     retry,
 	}
 }
 
@@ -70,8 +74,12 @@ func (s *Server) provisionInstallScriptFor(client *models.Client) (string, bool)
 	return s.nodeScript(client, false)
 }
 
+func isNode(client *models.Client) bool {
+	return client != nil && (client.ClusterID != nil || client.NodeImageID != nil)
+}
+
 func (s *Server) nodeScript(client *models.Client, preview bool) (string, bool) {
-	if client == nil || s.config.Storage == nil || (client.ClusterID == nil && client.NodeImageID == nil) {
+	if s.config.Storage == nil || !isNode(client) {
 		return "", false
 	}
 	skip := func(reason error) (string, bool) {
@@ -117,7 +125,10 @@ func withoutNodeSecrets(client *models.Client, image *models.NodeImage) (*models
 		shownImage.Revision = hiddenFromPreview
 	}
 	if shownImage.SelfJoining {
-		shownImage.ImageRef, shownImage.KernelArgs = hiddenFromPreview, hiddenFromPreview
+		shownImage.KernelArgs = hiddenFromPreview
+	}
+	if !kubernetes.PublicReference(&shownImage) {
+		shownImage.ImageRef = hiddenFromPreview
 	}
 	return &shownClient, &shownImage
 }
@@ -293,7 +304,7 @@ func (s *Server) handleNodeBoot(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.logAndBroadcast("Client %s: the local disk did not boot - serving its node image again", client.MACAddress)
+	s.logAndBroadcast("Client %s: serving its node image again", client.MACAddress)
 	s.recordBoot(client.MACAddress, s.nodeBootName(client), nil, r.RemoteAddr)
 	w.Header().Set("Content-Type", "text/plain")
 	w.Header().Set("Cache-Control", "no-store")
@@ -321,6 +332,33 @@ func (s *Server) diskFallbackURL(client *models.Client, preview bool) string {
 		client = &shown
 	}
 	return fmt.Sprintf("http://%s:%d/node-boot%s", s.config.ServerAddr, s.config.HTTPPort, nodeQuery(client))
+}
+
+func diskFallbackCommand(address string) string {
+	if address == "" {
+		return ""
+	}
+	return fmt.Sprintf("iseq ${platform} pcbios && chain --replace %s ||\n", address)
+}
+
+func (s *Server) renderNode(result *bootMenuRender, client *models.Client, remoteAddr string, commit bool) bool {
+	if client == nil || client.EnrollmentState != models.EnrollmentStateApproved {
+		return false
+	}
+	script, ok := s.nodeScript(client, !commit)
+	if !ok {
+		return false
+	}
+	if commit {
+		s.logAndBroadcast("Client %s: approved node - serving install boot", client.MACAddress)
+		s.recordBoot(client.MACAddress, s.nodeBootName(client), nil, remoteAddr)
+	}
+	effective, _ := s.effectiveFor(client)
+	if profile := effective.ActiveProfile(); profile != nil {
+		result.Profile = profile.Name
+	}
+	result.KnownClient, result.ClientName, result.Kind, result.Script = true, client.Name, "install", script
+	return true
 }
 
 func (s *Server) finishNodeInstall(client *models.Client, remoteAddr string) {

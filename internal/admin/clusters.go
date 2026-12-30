@@ -14,6 +14,7 @@ import (
 	_ "bootimus/internal/kubernetes/flatcar"
 	_ "bootimus/internal/kubernetes/talos"
 	"bootimus/internal/models"
+	"bootimus/internal/storage"
 
 	"bootimus/internal/webhook"
 	"bootimus/internal/wol"
@@ -271,7 +272,7 @@ func (h *Handler) NodeImages(w http.ResponseWriter, r *http.Request) {
 		}
 		views := make([]nodeImageView, 0, len(images))
 		for _, image := range images {
-			views = append(views, nodeImageViewOf(image, counts[image.ID]))
+			views = append(views, h.shownNodeImage(r, image, counts[image.ID]))
 		}
 		h.sendJSON(w, http.StatusOK, Response{Success: true, Data: views})
 
@@ -382,7 +383,14 @@ func (h *Handler) AssignNode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.storage.AssignNodeToCluster(mac, cluster.ID, req.Role, req.InstallDisk, req.ConfigPatch, token, time.Now().Add(kubernetes.DefaultTokenTTL)); err != nil {
-		if err == gorm.ErrRecordNotFound {
+		switch {
+		case errors.Is(err, storage.ErrDiskJobActive):
+			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: diskJobRefusal.Error()})
+			return
+		case errors.Is(err, storage.ErrClusterNotFound):
+			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Cluster not found"})
+			return
+		case errors.Is(err, gorm.ErrRecordNotFound):
 			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Client not found"})
 			return
 		}
@@ -456,7 +464,9 @@ func (h *Handler) ReinstallNode(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return "", fmt.Errorf("failed to generate node token")
 		}
-		if err := h.storage.AssignNodeToCluster(mac, *client.ClusterID, client.ClusterRole, client.InstallDisk, client.ConfigPatch, token, time.Now().Add(kubernetes.DefaultTokenTTL)); err != nil {
+		if err := h.storage.AssignNodeToCluster(mac, *client.ClusterID, client.ClusterRole, client.InstallDisk, client.ConfigPatch, token, time.Now().Add(kubernetes.DefaultTokenTTL)); errors.Is(err, storage.ErrDiskJobActive) {
+			return "", diskJobRefusal
+		} else if err != nil {
 			return "", err
 		}
 		log.Printf("Admin: Node %s scheduled for reinstall", mac)

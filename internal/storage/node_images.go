@@ -54,6 +54,9 @@ func updateNodeImage(db *gorm.DB, image *models.NodeImage) error {
 
 func deleteNodeImage(db *gorm.DB, id uint) error {
 	return db.Transaction(func(tx *gorm.DB) error {
+		if err := lockRow(tx, &models.NodeImage{}, id); err != nil {
+			return err
+		}
 		var count int64
 		if err := tx.Model(&models.Cluster{}).Where("node_image_id = ?", id).Count(&count).Error; err != nil {
 			return err
@@ -61,27 +64,36 @@ func deleteNodeImage(db *gorm.DB, id uint) error {
 		if count > 0 {
 			return fmt.Errorf("%w by %d cluster(s)", ErrNodeImageInUse, count)
 		}
-		if err := tx.Model(&models.Client{}).Where("node_image_id = ? AND enrollment_state = ?", id, models.EnrollmentStateApproved).Count(&count).Error; err != nil {
+		var approved []models.Client
+		if err := tx.Where("node_image_id = ? AND enrollment_state = ?", id, models.EnrollmentStateApproved).Find(&approved).Error; err != nil {
 			return err
 		}
-		if count > 0 {
-			return fmt.Errorf("%w: %d machine(s) are waiting to boot it", ErrNodeImageInUse, count)
+		waiting, now := 0, time.Now()
+		var expired []uint
+		for _, client := range approved {
+			if client.TokenExpiresAt != nil && now.Before(*client.TokenExpiresAt) {
+				waiting++
+			} else {
+				expired = append(expired, client.ID)
+			}
+		}
+		if waiting > 0 {
+			return fmt.Errorf("%w: %d machine(s) are waiting to boot it", ErrNodeImageInUse, waiting)
+		}
+		if len(expired) > 0 {
+			if err := tx.Model(&models.Client{}).Where("id IN ?", expired).Updates(detachedNode()).Error; err != nil {
+				return err
+			}
 		}
 		if err := tx.Model(&models.Client{}).Where("node_image_id = ?", id).Updates(map[string]interface{}{
 			"node_image_id":    nil,
 			"enrollment_token": "",
 			"token_expires_at": nil,
+			"first_boot_done":  true,
 		}).Error; err != nil {
 			return err
 		}
-		result := tx.Unscoped().Delete(&models.NodeImage{}, id)
-		if result.Error != nil {
-			return result.Error
-		}
-		if result.RowsAffected == 0 {
-			return gorm.ErrRecordNotFound
-		}
-		return nil
+		return tx.Unscoped().Delete(&models.NodeImage{}, id).Error
 	})
 }
 
@@ -116,31 +128,21 @@ func countNodeImageNodes(db *gorm.DB) (map[uint]int, error) {
 
 func assignNodeToImage(db *gorm.DB, mac string, imageID uint, token string, expires time.Time) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		var ready int64
-		if err := tx.Model(&models.NodeImage{}).Where("id = ? AND downloaded = ?", imageID, true).Count(&ready).Error; err != nil {
+		var image models.NodeImage
+		if err := lockRow(tx, &image, imageID); err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
-		if ready == 0 {
+		if !image.Downloaded {
 			return ErrNodeImageNotReady
 		}
-		result := tx.Model(&models.Client{}).Where("mac_address = ? AND cluster_id IS NULL AND enabled = ?", mac, true).Updates(map[string]interface{}{
-			"enrollment_state": models.EnrollmentStateApproved,
+		return approveNode(tx, tx.Model(&models.Client{}).Where("mac_address = ? AND cluster_id IS NULL AND enabled = ?", mac, true), mac, map[string]interface{}{
 			"node_image_id":    imageID,
 			"cluster_role":     "",
 			"install_disk":     "",
 			"config_patch":     "",
 			"enrollment_token": token,
 			"token_expires_at": expires,
-			"approved_at":      time.Now(),
-			"static":           true,
 		})
-		if result.Error != nil {
-			return result.Error
-		}
-		if result.RowsAffected == 0 {
-			return gorm.ErrRecordNotFound
-		}
-		return nil
 	})
 }
 

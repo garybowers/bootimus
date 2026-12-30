@@ -2,6 +2,7 @@ package storage
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -92,5 +93,61 @@ func TestNodeImageAssignments(t *testing.T) {
 	}
 	if err := store.UpdateNodeImage(image); !errors.Is(err, gorm.ErrRecordNotFound) {
 		t.Errorf("a deleted image was updated: %v", err)
+	}
+}
+
+func TestAssigningWhileDeletingLeavesNothingBehind(t *testing.T) {
+	store := newTestStore(t)
+	expires := time.Now().Add(time.Hour)
+	race := func(first, second func() error) {
+		t.Helper()
+		start, results := make(chan struct{}), make(chan error, 2)
+		for _, action := range []func() error{first, second} {
+			go func() {
+				<-start
+				results <- action()
+			}()
+		}
+		close(start)
+		for range 2 {
+			err := <-results
+			if err != nil && !errors.Is(err, ErrNodeImageInUse) && !errors.Is(err, ErrNodeImageNotReady) && !errors.Is(err, ErrClusterNotFound) {
+				t.Error(err)
+			}
+		}
+	}
+	const attempts = 100
+	lostImages, lostClusters := 0, 0
+	for attempt := range attempts {
+		mac := fmt.Sprintf("aa:00:00:00:01:%02x", attempt)
+		if err := store.CreateClient(&models.Client{MACAddress: mac, Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+		image := &models.NodeImage{Name: mac, Provider: models.ProviderTalos, Downloaded: true, SelfJoining: true}
+		if err := store.CreateNodeImage(image); err != nil {
+			t.Fatal(err)
+		}
+		race(func() error { return store.AssignNodeToImage(mac, image.ID, "tok", expires) }, func() error { return store.DeleteNodeImage(image.ID) })
+		client, err := store.GetClient(mac)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.GetNodeImage(image.ID); err != nil && client.NodeImageID != nil {
+			lostImages++
+		}
+
+		cluster := newTestCluster(t, store, mac)
+		race(func() error {
+			return store.AssignNodeToCluster(mac, cluster.ID, models.ClusterRoleWorker, "", "", "tok", expires)
+		}, func() error { return store.DeleteCluster(cluster.ID) })
+		if client, err = store.GetClient(mac); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.GetCluster(cluster.ID); err != nil && client.ClusterID != nil {
+			lostClusters++
+		}
+	}
+	if lostImages > 0 || lostClusters > 0 {
+		t.Errorf("of %d attempts, %d machines point at a deleted image and %d at a deleted cluster", attempts, lostImages, lostClusters)
 	}
 }

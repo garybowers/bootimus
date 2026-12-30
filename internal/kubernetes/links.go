@@ -55,3 +55,10 @@ func Arch(image *models.NodeImage) string {
 	}
 	return image.Arch
 }
+
+func PublicReference(image *models.NodeImage) bool {
+	if _, linked := GetLinkProvider(image.Provider); !linked {
+		return true
+	}
+	return !image.SelfJoining && image.KernelArgs != ""
+}

@@ -22,7 +22,7 @@ const (
 	pxeFactory      = "https://pxe.factory.talos.dev"
 	platformPrefix  = "metal-"
 	secureBootEnd   = "-secureboot"
-	scriptTimeout   = 45 * time.Second
+	scriptTimeout   = 2 * time.Minute
 	maxScriptLength = 64 << 10
 	maxLinkLength   = 8 << 10
 )

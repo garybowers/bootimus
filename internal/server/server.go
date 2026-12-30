@@ -2461,17 +2461,27 @@ func (s *Server) renderBootMenuWithAccess(macAddress, remoteAddr string, commit 
 		}
 	}
 	if s.config.Storage != nil {
+		node, err := s.config.Storage.GetClient(macAddress)
+		if err != nil {
+			node = nil
+		}
+		if s.renderNode(&result, node, remoteAddr, commit) {
+			return result
+		}
 		theme, err := s.menuTheme(access.draft)
 		if err != nil {
 			result.Kind, result.Script = "unavailable", bootProtectionUnavailable()
 			return result
 		}
 		if (theme.BootPasswordRequired || theme.BootPasswordHash != "") && !access.global {
+			if commit && isNode(node) && node.EnrollmentState == models.EnrollmentStateInstalling {
+				s.finishNodeInstall(node, remoteAddr)
+			}
 			if theme.BootPasswordHash == "" {
 				result.Kind, result.Script = "unavailable", bootProtectionUnavailableWithTheme(theme)
 				return result
 			}
-			result.Kind, result.Script = "locked", s.bootPasswordMenu(macAddress, theme)
+			result.Kind, result.Script = "locked", s.bootPasswordMenu(macAddress, theme, s.diskFallbackURL(node, !commit))
 			return result
 		}
 	}
@@ -2507,21 +2517,8 @@ func (s *Server) renderBootMenuWithAccess(macAddress, remoteAddr string, commit 
 		if err == nil {
 			result.KnownClient = true
 			result.ClientName = client.Name
-			switch client.EnrollmentState {
-			case models.EnrollmentStateApproved:
-				if script, ok := s.nodeScript(client, !commit); ok {
-					if commit {
-						s.logAndBroadcast("Client %s: approved node - serving install boot", macAddress)
-						s.recordBoot(macAddress, s.nodeBootName(client), nil, remoteAddr)
-					}
-					result.Kind = "install"
-					result.Script = script
-					return result
-				}
-			case models.EnrollmentStateInstalling:
-				if commit {
-					s.finishNodeInstall(client, remoteAddr)
-				}
+			if commit && client.EnrollmentState == models.EnrollmentStateInstalling {
+				s.finishNodeInstall(client, remoteAddr)
 			}
 		}
 		if err == nil && client.NextBootImage != "" {

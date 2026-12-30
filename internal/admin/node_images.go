@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"bootimus/internal/auth"
 	"bootimus/internal/download"
 	"bootimus/internal/jobs"
 	"bootimus/internal/kubernetes"
@@ -47,6 +48,8 @@ var (
 	errNodeImageGone = errors.New("the node image no longer exists")
 )
 
+const diskJobRefusal = nodeRefusal("A disk imaging job is waiting or running on this machine; cancel it first")
+
 type nodeRefusal string
 
 func (reason nodeRefusal) Error() string { return string(reason) }
@@ -64,6 +67,14 @@ type nodeImageView struct {
 	SelfJoining bool      `json:"self_joining"`
 	Downloaded  bool      `json:"downloaded"`
 	NodeCount   int       `json:"node_count"`
+}
+
+func (h *Handler) shownNodeImage(r *http.Request, image *models.NodeImage, nodes int) nodeImageView {
+	view := nodeImageViewOf(image, nodes)
+	if !h.OpenAccess && !auth.IsAdminFromContext(r.Context()) && !kubernetes.PublicReference(image) {
+		view.ImageRef = ""
+	}
+	return view
 }
 
 func nodeImageViewOf(image *models.NodeImage, nodes int) nodeImageView {
@@ -348,7 +359,11 @@ func (h *Handler) DownloadNodeImage(w http.ResponseWriter, r *http.Request) {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
 		return
 	}
-	job, err := h.submitNodeImage(image, source, h.nodeImages.latest(image.ID))
+	request := nodeImageJob{ImageID: image.ID}
+	if !image.Downloaded {
+		request = h.nodeImages.latest(image.ID)
+	}
+	job, err := h.submitNodeImage(image, source, request)
 	if err != nil {
 		h.nodeImageSubmitError(w, job, err)
 		return
@@ -785,6 +800,8 @@ func (h *Handler) assignNodeToImage(mac string, image *models.NodeImage) error {
 	}
 	err = h.storage.AssignNodeToImage(mac, image.ID, token, time.Now().Add(kubernetes.DefaultTokenTTL))
 	switch {
+	case errors.Is(err, storage.ErrDiskJobActive):
+		return diskJobRefusal
 	case errors.Is(err, storage.ErrNodeImageNotReady):
 		return nodeRefusal("Download this node image first")
 	case errors.Is(err, gorm.ErrRecordNotFound):
