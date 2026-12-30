@@ -70,7 +70,7 @@ A machine that restarts before Omni has installed Talos has nothing on its disk 
 
 ### Update to a newer version
 
-Click **Update** next to the image and paste a new link. Machines keep booting the old copy until the new one is complete, and then the old files are deleted. The new link must be for the same processor type.
+Click **Update** next to the image and paste a new link. Machines keep booting the old copy until the new one is complete, and then the old files are deleted. The new link must be for the same processor type and, for an image that joins Omni, also come from Omni.
 
 This changes what machines boot from the network. Upgrade machines that are already installed in Omni.
 

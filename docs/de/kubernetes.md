@@ -70,7 +70,7 @@ Startet ein Rechner neu, bevor Omni Talos installiert hat, ist auf seiner Festpl
 
 ### Auf eine neuere Version aktualisieren
 
-Klicke neben dem Image auf **Update** und füge einen neuen Link ein. Rechner starten weiter die alte Kopie, bis die neue vollständig ist; danach werden die alten Dateien gelöscht. Der neue Link muss für denselben Prozessortyp sein.
+Klicke neben dem Image auf **Update** und füge einen neuen Link ein. Rechner starten weiter die alte Kopie, bis die neue vollständig ist; danach werden die alten Dateien gelöscht. Der neue Link muss für denselben Prozessortyp sein und bei einem Image, das Omni beitritt, ebenfalls aus Omni stammen.
 
 Das ändert, was Rechner über das Netzwerk starten. Bereits installierte Rechner aktualisierst du in Omni.
 

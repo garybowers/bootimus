@@ -70,7 +70,7 @@ Un equipo que se reinicia antes de que Omni haya instalado Talos no tiene nada e
 
 ### Actualizar a una versión más reciente
 
-Haz clic en **Update** junto a la imagen y pega un enlace nuevo. Los equipos siguen arrancando la copia anterior hasta que la nueva esté completa, y entonces se eliminan los archivos antiguos. El enlace nuevo tiene que ser para el mismo tipo de procesador.
+Haz clic en **Update** junto a la imagen y pega un enlace nuevo. Los equipos siguen arrancando la copia anterior hasta que la nueva esté completa, y entonces se eliminan los archivos antiguos. El enlace nuevo tiene que ser para el mismo tipo de procesador y, si la imagen se une a Omni, venir también de Omni.
 
 Esto cambia lo que los equipos arrancan desde la red. Los equipos ya instalados se actualizan en Omni.
 

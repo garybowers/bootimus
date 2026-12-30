@@ -70,7 +70,7 @@ Une machine qui redémarre avant qu'Omni ait installé Talos n'a rien à démarr
 
 ### Passer à une version plus récente
 
-Clique sur **Update** à côté de l'image et colle un nouveau lien. Les machines continuent à démarrer l'ancienne copie jusqu'à ce que la nouvelle soit complète, puis les anciens fichiers sont supprimés. Le nouveau lien doit concerner le même type de processeur.
+Clique sur **Update** à côté de l'image et colle un nouveau lien. Les machines continuent à démarrer l'ancienne copie jusqu'à ce que la nouvelle soit complète, puis les anciens fichiers sont supprimés. Le nouveau lien doit concerner le même type de processeur et, pour une image qui rejoint Omni, venir lui aussi d'Omni.
 
 Cela change ce que les machines démarrent depuis le réseau. Pour les machines déjà installées, fais la mise à jour dans Omni.
 
