@@ -1,97 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { createServer, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
-import { api, removeTestData, scan, setTheme, settle, testSuffix, themes } from './accessibility-helpers';
+import { api, removeTestData, scan, setTheme, settle, testSuffix, themes, uploadImage } from './accessibility-helpers';
 import { expect, loginAsAdmin, loginAsViewer, openTab, randomMAC, test } from './helpers';
-
-type Factory = {
-  link: (options?: { version?: string; arch?: string; token?: boolean; suffix?: string }) => string;
-  secrets: string[];
-  hold: (held: boolean) => void;
-  building: (value: boolean) => void;
-  linkRequests: () => number;
-  failing: (status: number) => void;
-  close: () => Promise<void>;
-};
-
-const kernel = Buffer.alloc(8192, 'k');
-const initramfs = Buffer.alloc(16384, 'i');
-
-async function startFactory(): Promise<Factory> {
-  const joining = randomBytes(32).toString('hex');
-  const plain = randomBytes(32).toString('hex');
-  const token = `join${randomBytes(20).toString('hex')}`;
-  let held = false;
-  let failure = 0;
-  let building = false;
-  let linkRequests = 0;
-  let unbuilt: Array<() => void> = [];
-  let waiting: ServerResponse[] = [];
-  const release = () => {
-    waiting.forEach((res) => res.end(initramfs.subarray(8192)));
-    waiting = [];
-  };
-  const server: Server = createServer(async (req, res) => {
-    const base = `http://${req.headers.host}`;
-    const [, kind, schematic, version, file] = (req.url || '').split('?')[0].split('/');
-    if (failure && kind === 'image') {
-      res.statusCode = failure;
-      res.end('unavailable');
-      return;
-    }
-    if (kind === 'pxe' && [joining, plain].includes(schematic)) {
-      const arch = file.replace('metal-', '');
-      const args = ['talos.platform=metal', 'console=tty0'];
-      if (schematic === joining) args.push(`siderolink.api=https://omni.example.test?jointoken=${token}`, 'talos.logging.kernel=tcp://[fdae:41e4:649b:9303::1]:8092');
-      linkRequests++;
-      if (building) await new Promise<void>((resolve) => unbuilt.push(resolve));
-      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.end(`#!ipxe\n\nimgfree\nkernel ${base}/image/${schematic}/${version}/kernel-${arch} ${args.join(' ')}\ninitrd ${base}/image/${schematic}/${version}/initramfs-${arch}.xz\nboot\n`);
-      return;
-    }
-    if (kind === 'image' && file.startsWith('kernel-')) {
-      res.setHeader('Content-Length', kernel.length);
-      res.end(kernel);
-      return;
-    }
-    if (kind === 'image' && file.startsWith('initramfs-')) {
-      res.setHeader('Content-Length', initramfs.length);
-      if (!held) {
-        res.end(initramfs);
-        return;
-      }
-      res.write(initramfs.subarray(0, 8192));
-      waiting.push(res);
-      return;
-    }
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return {
-    link: ({ version = 'v1.15.0', arch = 'amd64', token: joins = true, suffix = '' } = {}) => `${url}/pxe/${joins ? joining : plain}/${version}/metal-${arch}${suffix}`,
-    secrets: [token, joining],
-    hold: (value) => {
-      held = value;
-      if (!value) release();
-    },
-    building: (value) => {
-      building = value;
-      if (!value) unbuilt.splice(0).forEach((finish) => finish());
-    },
-    linkRequests: () => linkRequests,
-    failing: (status) => {
-      failure = status;
-    },
-    close: () =>
-      new Promise((resolve) => {
-        server.close(() => resolve());
-        server.closeAllConnections();
-      }),
-  };
-}
+import { addFromLink, imageRow, networkBoot, nodeRow, refreshMachines, startFactory } from './node-image-helpers';
 
 function watchForSecrets(page: Page, secrets: string[]) {
   const leaks: string[] = [];
@@ -123,20 +34,7 @@ async function expectAccessible(page: Page) {
   }
 }
 
-const imageRow = (page: Page, name: string) => page.locator('#node-images-table tbody tr').filter({ hasText: name });
-const nodeRow = (page: Page, mac: string) => page.locator('#joining-nodes-table tbody tr').filter({ hasText: mac });
-const refreshMachines = (page: Page) => page.locator('#clusters-tab .card').filter({ has: page.locator('#joining-nodes-table') }).getByRole('button', { name: 'Refresh' }).click();
-const networkBoot = (mac: string) => fetch(`http://127.0.0.1:${process.env.BOOTIMUS_UI_HTTP_PORT || '18080'}/menu.ipxe?mac=${mac}`).then((res) => res.text());
 const toast = (page: Page, text: string) => page.locator('#notification-container .notification').filter({ hasText: text });
-
-async function addFromLink(page: Page, link: string, name: string) {
-  await page.getByRole('button', { name: 'Add Node Image' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add Node Image' });
-  await expect(dialog.getByLabel('PXE link', { exact: true }).and(page.locator('input'))).toBeFocused();
-  await page.fill('#node-image-link', link);
-  await page.fill('#node-image-link-name', name);
-  await dialog.getByRole('button', { name: 'Add and Download' }).click();
-}
 
 test.describe.configure({ timeout: 120_000 });
 test.afterEach(async ({ page, request }) => {
@@ -388,6 +286,45 @@ test('unfinished installs, failed wake-ups and deleted images are explained', as
   }
 });
 
+test('a removed machine gets the normal menu and nothing is installed on it', async ({ page }) => {
+  const factory = await startFactory();
+  const suffix = testSuffix();
+  const name = `removed-${suffix}`;
+  const image = `removed-${suffix}.iso`;
+  const mac = randomMAC();
+  const fresh = randomMAC();
+  const questions: string[] = [];
+  page.on('dialog', (dialog) => questions.push(dialog.message()));
+  try {
+    await loginAsAdmin(page);
+    await uploadImage(page, `a-${image}`);
+    await uploadImage(page, image);
+    const profile = await api(page, 'POST', 'deployment-profiles', { name, image_filename: image, first_boot_action: 'install' });
+    for (const address of [mac, fresh]) await api(page, 'POST', 'clients', { mac_address: address, name: `node-${address}`, enabled: true, show_public_images: true, profile_id: profile.id });
+    await openTab(page, 'clusters');
+    await addFromLink(page, factory.link(), name);
+    await expect(imageRow(page, name)).toContainText('Ready');
+    const target = (await api(page, 'GET', 'node-images')).find((item: any) => item.name === name);
+    await api(page, 'POST', 'node-images/nodes/assign', { node_image_id: target.id, macs: [mac], reboot: false });
+    await refreshMachines(page);
+    await nodeRow(page, mac).getByRole('button', { name: 'Remove' }).click();
+    await expect(nodeRow(page, mac)).toHaveCount(0);
+    expect(questions.at(-1)).toContain('it gets the normal boot menu, and Bootimus does not install anything on it by itself');
+    await expect(toast(page, 'It gets the normal boot menu.')).toBeVisible();
+    const menu = await networkBoot(mac);
+    const installs = `choose --default iso${(await api(page, 'GET', `images?filename=${encodeURIComponent(image)}`)).id} `;
+    expect(await networkBoot(fresh)).toContain(installs);
+    expect(menu).toContain('choose --default ');
+    expect(menu).not.toContain(installs);
+    expect(menu).not.toContain(factory.secrets[0]);
+    for (const address of [mac, fresh]) await api(page, 'DELETE', `clients?mac=${encodeURIComponent(address)}`);
+    await api(page, 'DELETE', `deployment-profiles?id=${profile.id}`);
+    for (const file of [image, `a-${image}`]) await api(page, 'DELETE', `images?filename=${encodeURIComponent(file)}`);
+  } finally {
+    await factory.close();
+  }
+});
+
 test('a failed download says why and can be started again', async ({ page }) => {
   const factory = await startFactory();
   const noSecrets = watchForSecrets(page, factory.secrets);
@@ -440,7 +377,7 @@ test('a link without a join token gives an image for clusters', async ({ page })
   }
 });
 
-test('other images are still added by version and reference', async ({ page }) => {
+test('other images are still added by version and reference', async ({ page, baseURL }) => {
   await loginAsAdmin(page);
   await openTab(page, 'clusters');
   await page.getByRole('button', { name: 'Add Node Image' }).click();
@@ -458,6 +395,18 @@ test('other images are still added by version and reference', async ({ page }) =
   await expect(row).toContainText('Not downloaded');
   await expect(row).toContainText('Talos Linux');
   await expect(page.locator('#node-images-table img')).toHaveCount(0);
+  const reference = randomBytes(32).toString('hex');
+  const typed = await api(page, 'POST', 'node-images', { name: `typed-${testSuffix()}`, provider: 'talos', version: 'v1.10.5', image_ref: reference });
+  await page.locator('#clusters-tab .card').filter({ has: page.locator('#node-images-table') }).getByRole('button', { name: 'Refresh' }).click();
+  await expect(imageRow(page, typed.name).locator('code')).toHaveAttribute('title', reference);
+  const viewer = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true, baseURL });
+  const other = await viewer.newPage();
+  const hidden = watchForSecrets(other, [reference]);
+  await loginAsViewer(other);
+  await openTab(other, 'clusters');
+  await expect(imageRow(other, typed.name)).toContainText('Not downloaded');
+  await hidden();
+  await viewer.close();
   await row.getByRole('button', { name: 'Delete' }).click();
   await expect(row).toHaveCount(0);
 });
