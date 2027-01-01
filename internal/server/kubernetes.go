@@ -380,6 +380,13 @@ func (s *Server) finishNodeInstall(client *models.Client, remoteAddr string) {
 	})
 }
 
+func (s *Server) approvedInventory(client *models.Client) (*models.HardwareInventory, error) {
+	if client.ApprovedAt == nil {
+		return s.config.Storage.GetLatestHardwareInventory(client.MACAddress)
+	}
+	return s.config.Storage.GetApprovedHardwareInventory(client.MACAddress, *client.ApprovedAt)
+}
+
 func (s *Server) handleMachineConfig(w http.ResponseWriter, r *http.Request) {
 	if s.config.Storage == nil {
 		http.Error(w, "Not found", http.StatusNotFound)
@@ -404,7 +411,7 @@ func (s *Server) handleMachineConfig(w http.ResponseWriter, r *http.Request) {
 		deny(err.Error())
 		return
 	}
-	if inv, err := s.config.Storage.GetLatestHardwareInventory(mac); err == nil && inv != nil {
+	if inv, err := s.approvedInventory(client); err == nil && inv != nil {
 		if err := kubernetes.ValidateUUID(inv.UUID, uuid); err != nil {
 			deny(fmt.Sprintf("%v (expected inventory uuid, got %q)", err, uuid))
 			return

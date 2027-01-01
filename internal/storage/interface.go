@@ -196,6 +196,7 @@ type Storage interface {
 	GetBootLogsByMAC(macAddress string, limit int) ([]models.BootLog, error)
 
 	SaveHardwareInventory(inventory *models.HardwareInventory) error
+	GetApprovedHardwareInventory(mac string, approvedAt time.Time) (*models.HardwareInventory, error)
 	GetLatestHardwareInventory(mac string) (*models.HardwareInventory, error)
 	GetHardwareInventoryHistory(mac string, limit int) ([]models.HardwareInventory, error)
 

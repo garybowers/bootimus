@@ -11,6 +11,7 @@ import (
 var viewerRedactedFields = map[string]bool{
 	"ipmi_password":         true,
 	"config_patch":          true,
+	"auto_install_script":   true,
 	"chap_password":         true,
 	"reverse_chap_password": true,
 }

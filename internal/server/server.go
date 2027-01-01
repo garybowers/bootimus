@@ -174,6 +174,7 @@ type Server struct {
 	jobs                  *jobs.Manager
 	catalogue             *catalogue.Checker
 	bootLogDedup          map[string]time.Time
+	newMachines           machineLimit
 	bootLogDedupMu        sync.Mutex
 	installSweepStop      chan struct{}
 	installSweepOnce      sync.Once
@@ -1114,7 +1115,13 @@ func (s *Server) serveTFTPFile(filename string, rf io.ReaderFrom) (transferErr e
 	}()
 	log.Printf("TFTP DEBUG: handler entry %s file=%s", remote, filename)
 	log.Printf("TFTP: Client requesting file: %s", filename)
-	metrics.TFTPRequests.WithLabelValues(cleanPath).Inc()
+	defer func() {
+		label := cleanPath
+		if transferErr != nil {
+			label = "not served"
+		}
+		metrics.TFTPRequests.WithLabelValues(label).Inc()
+	}()
 
 	if handled, err := s.serveBSDTFTP(cleanPath, remote, rf); handled {
 		if err != nil {
@@ -1504,8 +1511,10 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 
 	addr := fmt.Sprintf(":%d", s.config.HTTPPort)
 	s.httpServer = &http.Server{
-		Addr:    addr,
-		Handler: mux,
+		Addr:              addr,
+		Handler:           limitAnonymousBodies(mux, func(*http.Request) bool { return false }),
+		ReadHeaderTimeout: headerTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 
 	if err := s.httpServer.Serve(listener); err != nil && err != http.ErrServerClosed {
@@ -1588,7 +1597,7 @@ func (s *Server) startAdminRedirectServer() {
 		return
 	}
 	addr := fmt.Sprintf(":%d", port)
-	s.adminRedirectServer = &http.Server{Addr: addr, Handler: httpsRedirectHandler(s.config.AdminPort)}
+	s.adminRedirectServer = &http.Server{Addr: addr, Handler: httpsRedirectHandler(s.config.AdminPort), ReadHeaderTimeout: headerTimeout}
 	ln, err := netbind.Listen(s.config.BindInterface, "tcp", addr)
 	if err != nil {
 		log.Printf("Admin TLS: redirect listener on port %d failed: %v", port, err)
@@ -1624,8 +1633,10 @@ func (s *Server) startAdminServer(listener net.Listener) error {
 
 	addr := fmt.Sprintf(":%d", s.config.AdminPort)
 	s.adminServer = &http.Server{
-		Addr:    addr,
-		Handler: panicRecoveryMiddleware(mux),
+		Addr:              addr,
+		Handler:           panicRecoveryMiddleware(adminHeaders(limitAnonymousBodies(mux, s.carriesCredentials))),
+		ReadHeaderTimeout: headerTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 
 	if s.adminTLS != nil {
@@ -2123,7 +2134,6 @@ func (s *Server) handleLogsStream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	logChan := s.logBroadcaster.Subscribe()
 	defer s.logBroadcaster.Unsubscribe(logChan)
@@ -2291,7 +2301,12 @@ func (s *Server) refreshMetricsGauges() {
 }
 
 func (s *Server) recordBootIfNew(mac, path, remoteAddr string) {
-	if s.config.Storage == nil || mac == "" || mac == "unknown" {
+	mac, valid := bootMAC(mac)
+	if s.config.Storage == nil || !valid || mac == "unknown" {
+		return
+	}
+	path, ok := pathsafe.Local(path)
+	if !ok {
 		return
 	}
 	slash := strings.Index(path, "/")
@@ -2334,6 +2349,9 @@ func (s *Server) recordBoot(mac, imageName string, bootImage *models.Image, remo
 		}
 	}
 	s.bootLogDedupMu.Unlock()
+	if !s.admitMachine(mac) {
+		return
+	}
 
 	metrics.BootAttempts.WithLabelValues(imageName).Inc()
 	if err := s.config.Storage.LogBootAttempt(mac, imageName, remoteAddr, true, ""); err != nil {
@@ -2369,7 +2387,7 @@ func (s *Server) handleInventoryReport(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 
 	mac := strings.ToLower(strings.ReplaceAll(r.FormValue("mac"), "-", ":"))
-	if mac == "" || mac == "${net0/mac}" {
+	if _, valid := bootMAC(mac); !valid || mac == "unknown" {
 		http.Redirect(w, r, fmt.Sprintf("/menu.ipxe?mac=unknown"), http.StatusTemporaryRedirect)
 		return
 	}
@@ -2403,13 +2421,14 @@ func (s *Server) handleInventoryReport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	isNewClient := false
-	if s.config.Storage != nil {
+	admitted := s.config.Storage != nil && s.admitMachine(mac)
+	if admitted {
 		if _, err := s.config.Storage.GetClient(mac); err != nil {
 			isNewClient = true
 		}
 	}
 
-	if s.config.Storage != nil {
+	if admitted {
 		if err := s.config.Storage.SaveHardwareInventory(inv); err != nil {
 			log.Printf("Inventory: Failed to save for %s: %v", mac, err)
 		} else {
@@ -2426,7 +2445,9 @@ func (s *Server) handleInventoryReport(w http.ResponseWriter, r *http.Request) {
 	if i := strings.LastIndex(ip, ":"); i > 0 {
 		ip = ip[:i]
 	}
-	if isNewClient {
+	if !admitted {
+		log.Printf("Inventory: %s was not recorded", mac)
+	} else if isNewClient {
 		s.webhookNotifier.Fire(webhook.Event{
 			Event:      webhook.EventClientDiscovered,
 			MAC:        mac,

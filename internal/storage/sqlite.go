@@ -170,27 +170,6 @@ func (s *SQLiteStore) GetClientImages(mac string) ([]string, error) {
 	return client.AllowedImages, nil
 }
 
-func (s *SQLiteStore) SaveHardwareInventory(inv *models.HardwareInventory) error {
-	if inv.MACAddress != "" {
-		var client models.Client
-		if err := s.db.Where("mac_address = ?", inv.MACAddress).First(&client).Error; err == nil {
-			inv.ClientID = &client.ID
-		} else {
-			client = models.Client{
-				MACAddress:       inv.MACAddress,
-				Enabled:          true,
-				ShowPublicImages: true,
-				Static:           false,
-			}
-			if err := s.db.Create(&client).Error; err == nil {
-				inv.ClientID = &client.ID
-				log.Printf("Storage: Auto-created dynamic client for MAC %s", inv.MACAddress)
-			}
-		}
-	}
-	return s.db.Create(inv).Error
-}
-
 func (s *SQLiteStore) GetLatestHardwareInventory(mac string) (*models.HardwareInventory, error) {
 	var inv models.HardwareInventory
 	if err := s.db.Where("mac_address = ?", mac).Order("created_at DESC").First(&inv).Error; err != nil {

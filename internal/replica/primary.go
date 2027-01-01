@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"bootimus/internal/download"
 )
 
 var ErrForbidden = errors.New("the primary refused the request; the token needs a higher scope")
@@ -26,7 +28,7 @@ func newPrimary(cfg Config) *primary {
 	return &primary{
 		base:  strings.TrimRight(strings.TrimSpace(cfg.PrimaryURL), "/"),
 		token: strings.TrimSpace(cfg.Token),
-		http:  &http.Client{Timeout: 0},
+		http:  &http.Client{Timeout: 0, CheckRedirect: download.SafeRedirect},
 	}
 }
 
