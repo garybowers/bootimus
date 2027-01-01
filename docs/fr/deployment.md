@@ -342,6 +342,38 @@ Si une étape échoue, Bootimus journalise l'erreur et s'arrête sans démarrer,
 
 La page Settings affiche un avis **Restore staged** jusqu'au redémarrage. `GET /api/backup/import` renvoie la même information, et `DELETE /api/backup/import` l'annule.
 
+### Garder la configuration dans un gestionnaire de versions
+
+Une sauvegarde est une copie complète du serveur, mais binaire. Pour garder tes réglages sous forme de texte, par exemple dans Git, exporte-les dans un seul fichier YAML :
+
+```bash
+bootimus config export /srv/bootimus-config/bootimus-export.yaml
+```
+
+La commande enregistre le fichier à l'emplacement indiqué et remplace celui qui existe. Le serveur peut continuer à tourner. Dans l'interface d'administration, **Settings → Fichier de configuration → Exporter la configuration** télécharge le même fichier sous le nom `bootimus-export.yaml`, tout comme `GET /api/config/export`. Le fichier a un ordre fixe et aucun horodatage : deux exportations ne diffèrent que là où la configuration diffère. Bootimus n'exécute pas Git lui-même : fais le commit comme tu veux.
+
+**Dans le fichier** : le menu de démarrage et ses sous-menus, les images, les cibles SAN, les profils de déploiement, les groupes de clients, les clients statiques, les règles d'inscription, les planifications, les outils, tes propres profils de distribution, les miroirs de paquets et le nettoyage.
+
+**Jamais dans le fichier** : les utilisateurs, les secrets à deux facteurs, les jetons d'API, les mots de passe BMC, CHAP et de démarrage, les mots de passe des comptes et les clés de produit des profils de déploiement, et le webhook. La liste `secrets_omitted`, à la fin, indique ce qui a été omis. Les clusters Kubernetes, les images de nœud, les ISO, les fichiers envoyés et les clients découverts n'y sont pas non plus.
+
+> [!WARNING]
+> Le texte que tu as écrit est exporté tel quel. Si tu as mis un mot de passe dans un paramètre de démarrage, un script de démarrage, une variable, une commande finale ou une URL, il est dans le fichier. Les fichiers d'installation automatique contiennent souvent des mots de passe : ils sont omis, sauf si tu ajoutes `--include-auto-install` ou coches la case.
+
+Pour relire un fichier, utilise **Settings → Fichier de configuration → Vérifier l'importation**, ou :
+
+```bash
+bootimus config import bootimus-export.yaml --dry-run
+bootimus config import bootimus-export.yaml
+```
+
+- Tu vois chaque modification avant qu'elle soit appliquée. Si quelque chose est faux dans le fichier, rien n'est modifié.
+- Les mots de passe enregistrés sur le serveur sont conservés. Ensuite, Bootimus liste ceux qu'il te reste à saisir, ainsi que les ISO et autres fichiers manquants. D'ici là, les images et menus avec mot de passe de démarrage restent verrouillés et les profils n'installent aucune machine.
+- Les éléments absents du fichier sont conservés, sauf si tu ajoutes `--prune` ou coches la case pour les supprimer. Une section absente du fichier n'est pas touchée du tout. Les miroirs de paquets, les outils intégrés ou téléchargés, les machines d'un cluster Kubernetes et les images dont l'ISO est sur le serveur ne sont jamais supprimés.
+- Dans un script, ajoute `--yes` pour appliquer les modifications sans question.
+- Après une importation en ligne de commande, redémarre le serveur s'il tourne, pour que les planifications et les miroirs utilisent les nouveaux réglages. Une importation dans l'interface d'administration ne demande pas de redémarrage.
+
+Sur un nouveau serveur, démarre Bootimus une fois, ajoute les ISO, extrais-les, et importe le fichier en dernier, car l'extraction d'une ISO réinitialise ses réglages de démarrage.
+
 ## Sécuriser l'interface d'administration
 
 L'interface admin parle HTTP en clair par défaut, donc les tokens de connexion, les mots de passe BMC et les sauvegardes traversent le réseau sans chiffrement. Active TLS pour tout ce qui dépasse un labo sur ton bureau.

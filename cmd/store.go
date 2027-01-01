@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
 	"bootimus/internal/storage"
 
@@ -20,27 +22,9 @@ func openStore() storage.Storage {
 		log.Fatalf("Failed to create data directory %s: %v", dataDir, err)
 	}
 
-	var store storage.Storage
-	var err error
-
-	if pgHost := viper.GetString("db.host"); pgHost != "" {
-		dbCfg := &storage.Config{
-			Host:     pgHost,
-			Port:     viper.GetInt("db.port"),
-			User:     viper.GetString("db.user"),
-			Password: viper.GetString("db.password"),
-			DBName:   viper.GetString("db.name"),
-			SSLMode:  viper.GetString("db.sslmode"),
-		}
-		store, err = storage.NewPostgresStore(dbCfg)
-		if err != nil {
-			log.Fatalf("Failed to connect to database: %v", err)
-		}
-	} else {
-		store, err = storage.NewSQLiteStore(dataDir)
-		if err != nil {
-			log.Fatalf("Failed to initialise SQLite store: %v", err)
-		}
+	store, err := connectStore(dataDir)
+	if err != nil {
+		log.Fatal(err)
 	}
 
 	if err := store.AutoMigrate(); err != nil {
@@ -48,4 +32,44 @@ func openStore() storage.Storage {
 	}
 
 	return store
+}
+
+func connectStore(dataDir string) (storage.Storage, error) {
+	if pgHost := viper.GetString("db.host"); pgHost != "" {
+		store, err := storage.NewPostgresStore(&storage.Config{
+			Host:     pgHost,
+			Port:     viper.GetInt("db.port"),
+			User:     viper.GetString("db.user"),
+			Password: viper.GetString("db.password"),
+			DBName:   viper.GetString("db.name"),
+			SSLMode:  viper.GetString("db.sslmode"),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("connect to database: %w", err)
+		}
+		return store, nil
+	}
+	store, err := storage.NewSQLiteStore(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("open SQLite database: %w", err)
+	}
+	return store, nil
+}
+
+func openStoreUnchanged() (storage.Storage, error) {
+	dir := dataDir()
+	if viper.GetString("db.host") == "" {
+		if _, err := os.Stat(filepath.Join(dir, "bootimus.db")); err != nil {
+			return nil, fmt.Errorf("there is no Bootimus database in %s; start Bootimus once, or set --data-dir: %w", dir, err)
+		}
+	}
+	store, err := connectStore(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := store.CheckSchema(); err != nil {
+		store.Close()
+		return nil, err
+	}
+	return store, nil
 }

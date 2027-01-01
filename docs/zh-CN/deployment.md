@@ -342,6 +342,38 @@ curl -H "Authorization: Bearer $TOKEN" -F backup=@bootimus-backup.tar.gz \
 
 在重启发生之前,Settings 页面会显示 **Restore staged** 提示。`GET /api/backup/import` 报告同样的状态,`DELETE /api/backup/import` 则丢弃它。
 
+### 将配置保存在版本控制中
+
+备份是服务器的完整副本，但它是二进制的。如需以文本形式保存设置（例如保存在 Git 中），请将其导出为一个 YAML 文件：
+
+```bash
+bootimus config export /srv/bootimus-config/bootimus-export.yaml
+```
+
+该命令将文件保存到您指定的路径，并替换已有的文件。服务器可以继续运行。在管理界面中，**Settings → 配置文件 → 导出配置** 会以 `bootimus-export.yaml` 为名下载相同的文件，`GET /api/config/export` 也是如此。文件的顺序固定且不含时间戳，因此两次导出只在配置不同之处有差异。Bootimus 本身不运行 Git：您可以按自己的方式提交该文件。
+
+**文件中包含**：启动菜单及其子菜单、镜像、SAN 目标、部署配置、客户端组、静态客户端、注册规则、计划任务、工具、您自己的发行版配置、软件包镜像源和清理维护设置。
+
+**文件中绝不包含**：用户、双因素密钥、API 令牌、BMC、CHAP 和启动密码、部署配置中的账户密码和产品密钥，以及 Webhook。末尾的 `secrets_omitted` 列表会列出被省略的内容。Kubernetes 集群、节点镜像、ISO、上传的文件和自动发现的客户端也不在文件中。
+
+> [!WARNING]
+> 您自己编写的文本会原样导出。如果您在启动参数、启动脚本、变量、最终命令或 URL 中写入了密码，它就会出现在文件中。自动安装文件通常包含密码，因此默认不包含，除非您添加 `--include-auto-install` 或勾选相应选项。
+
+如需读回文件，请使用 **Settings → 配置文件 → 检查导入**，或运行：
+
+```bash
+bootimus config import bootimus-export.yaml --dry-run
+bootimus config import bootimus-export.yaml
+```
+
+- 在应用之前，您会看到每一项更改。如果文件中有任何错误，则不会进行任何更改。
+- 服务器上已保存的密码会保留。之后，Bootimus 会列出您仍需输入的密码，以及缺少的 ISO 和其他文件。在此之前，带启动密码的镜像和菜单保持锁定，部署配置也不会安装机器。
+- 不在文件中的项目会保留，除非您添加 `--prune` 或勾选删除选项。文件中缺少的部分完全不受影响。软件包镜像源、内置或已下载的工具、Kubernetes 集群中的机器以及 ISO 位于服务器上的镜像绝不会被删除。
+- 在脚本中，添加 `--yes` 可不经询问直接应用更改。
+- 在命令行导入后，如果服务器正在运行，请重新启动它，以便计划任务和镜像源使用新设置。在管理界面中导入无需重新启动。
+
+在新服务器上，请先启动一次 Bootimus，添加并提取 ISO，最后再导入文件，因为提取 ISO 会重置其启动设置。
+
 ## 保护管理界面
 
 管理界面默认使用明文 HTTP,因此登录令牌、BMC 密码和备份都会未加密地穿过网络。除了放在自己桌上的实验环境之外,都应该开启 TLS。

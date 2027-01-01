@@ -36,7 +36,7 @@ func NewSQLiteStore(dataDir string) (*SQLiteStore, error) {
 }
 
 func (s *SQLiteStore) AutoMigrate() error {
-	if err := s.db.AutoMigrate(&models.User{}, &models.ClientGroup{}, &models.NodeImage{}, &models.Cluster{}, &models.Client{}, &models.ImageGroup{}, &models.Image{}, &models.BootLog{}, &models.CustomFile{}, &models.DriverPack{}, &models.MenuTheme{}, &models.BootTool{}, &models.HardwareInventory{}, &models.DistroProfile{}, &models.WebhookConfig{}, &models.ScheduledTask{}, &models.AuditLog{}, &models.HousekeepingSettings{}, &models.SANTarget{}, &models.DeploymentProfile{}, &models.EnrolmentRule{}, &models.PackageMirror{}, &models.PackageLocation{}, &models.PackageSnapshot{}, &models.PackageChannel{}, &models.PackagePin{}, &models.DiskImage{}, &models.DiskJob{}, &models.APIToken{}, &models.InstallRecord{}, &models.ReplicaState{}, &models.Job{}, &models.JobDismissal{}); err != nil {
+	if err := s.db.AutoMigrate(schemaModels()...); err != nil {
 		return fmt.Errorf("failed to run migrations: %w", err)
 	}
 

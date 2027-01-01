@@ -1218,6 +1218,27 @@
                 </p>
             </div>
 
+            <div class="card" id="config-file-card" style="margin-top: 20px;">
+                <h2 data-i18n="config.title">Configuration File</h2>
+                <p style="color: var(--text-secondary); margin: 0 12px 16px;" data-i18n="config.intro"></p>
+                <div class="config-file-part">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="config-export-auto-install" aria-describedby="config-export-auto-install-help">
+                        <label for="config-export-auto-install" data-i18n="config.include_auto_install"></label>
+                    </div>
+                    <small id="config-export-auto-install-help" data-i18n="config.include_auto_install_help"></small>
+                    <div><button class="btn" type="button" id="config-export-btn" onclick="exportConfiguration()" data-i18n="config.export">Export Configuration</button></div>
+                </div>
+                <div class="config-file-part">
+                    <label for="config-import-file" data-i18n="config.choose"></label>
+                    <div class="config-file-row">
+                        <input type="file" id="config-import-file" accept=".yaml,.yml" aria-describedby="config-import-help">
+                        <button class="btn" type="button" id="config-review-btn" onclick="reviewConfigurationImport()" data-i18n="config.review">Review Import</button>
+                    </div>
+                    <small id="config-import-help" data-i18n="config.import_help"></small>
+                </div>
+            </div>
+
             <div class="card" style="margin-top: 20px;">
                 <h2>Housekeeping</h2>
                 <p style="color: var(--text-secondary); margin: 0 12px 16px; font-size: 13px;">
@@ -3838,6 +3859,26 @@
         </div>
     </div>
 
+    <div id="config-import-modal" class="modal slide-panel">
+        <div class="modal-content slide-panel-content" style="max-width: 760px;">
+            <div class="modal-header"><h2 data-i18n="config.review">Review Import</h2></div>
+            <p id="config-import-summary" class="config-summary" role="status"></p>
+            <div id="config-import-changes"></div>
+            <div id="config-import-prune-group" hidden>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="config-import-prune" onchange="configImportPruneChanged()" aria-describedby="config-import-kept">
+                    <label for="config-import-prune" id="config-import-prune-label"></label>
+                </div>
+            </div>
+            <p id="config-import-kept" class="config-note"></p>
+            <div id="config-import-notes"></div>
+            <div class="config-file-row">
+                <button type="button" class="btn btn-primary" id="config-import-apply" onclick="applyConfigurationImport()" data-i18n="config.apply">Apply Changes</button>
+                <button type="button" class="btn" id="config-import-close" onclick="closeModal('config-import-modal')" data-i18n="common.cancel">Cancel</button>
+            </div>
+        </div>
+    </div>
+
     <div id="live-polite" class="sr-only" aria-live="polite"></div>
     <div id="live-assertive" class="sr-only" aria-live="assertive"></div>
     <div id="notification-container" class="notification-container" role="region" data-i18n-aria-label="ui.notifications" aria-label="Notifications"></div>
@@ -3849,6 +3890,7 @@
     <script src="jobs-i18n.js"></script>
     <script src="installs-i18n.js"></script>
     <script src="node-images-i18n.js"></script>
+    <script src="config-file-i18n.js"></script>
     <script src="accessibility.js"></script>
     <script src="about.js"></script>
     <script src="app.js"></script>
@@ -3860,6 +3902,7 @@
     <script src="mirror-pins.js"></script>
     <script src="installs.js"></script>
     <script src="answer-files.js"></script>
+    <script src="config-file.js"></script>
     <script src="boot-menu-emulator.js"></script>
     <script src="boot-menu-layout.js"></script>
     <script src="boot-menu.js"></script>

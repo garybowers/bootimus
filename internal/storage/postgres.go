@@ -121,41 +121,7 @@ func quoteIdentifier(name string) string {
 func (s *PostgresStore) AutoMigrate() error {
 	log.Println("Running PostgreSQL database migrations...")
 
-	if err := s.db.AutoMigrate(
-		&models.User{},
-		&models.ClientGroup{},
-		&models.NodeImage{},
-		&models.Cluster{},
-		&models.Client{},
-		&models.ImageGroup{},
-		&models.Image{},
-		&models.BootLog{},
-		&models.CustomFile{},
-		&models.DriverPack{},
-		&models.MenuTheme{},
-		&models.BootTool{},
-		&models.HardwareInventory{},
-		&models.DistroProfile{},
-		&models.WebhookConfig{},
-		&models.HousekeepingSettings{},
-		&models.ScheduledTask{},
-		&models.AuditLog{},
-		&models.DiskImage{},
-		&models.DiskJob{},
-		&models.APIToken{},
-		&models.InstallRecord{},
-		&models.ReplicaState{},
-		&models.SANTarget{},
-		&models.DeploymentProfile{},
-		&models.EnrolmentRule{},
-		&models.PackageMirror{},
-		&models.PackageLocation{},
-		&models.PackageSnapshot{},
-		&models.PackageChannel{},
-		&models.PackagePin{},
-		&models.Job{},
-		&models.JobDismissal{},
-	); err != nil {
+	if err := s.db.AutoMigrate(schemaModels()...); err != nil {
 		return err
 	}
 

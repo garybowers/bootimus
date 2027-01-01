@@ -342,6 +342,38 @@ If any step fails Bootimus logs the error and exits without starting, and the st
 
 The Settings page shows a **Restore staged** notice until the restart happens. `GET /api/backup/import` reports the same, and `DELETE /api/backup/import` discards it.
 
+### Keeping the configuration in version control
+
+A backup is a complete copy of the server, but a binary one. To keep your settings as text, for example in Git, export them as one YAML file:
+
+```bash
+bootimus config export /srv/bootimus-config/bootimus-export.yaml
+```
+
+The command saves the file to the path you give, and replaces an existing one. The server can keep running. In the admin interface, **Settings → Configuration File → Export Configuration** downloads the same file as `bootimus-export.yaml`, and so does `GET /api/config/export`. The file has a fixed order and no timestamps, so two exports differ only where the configuration does. Bootimus does not run Git itself: commit the file however you like.
+
+**In the file**: the boot menu and its submenus, images, SAN targets, deployment profiles, client groups, static clients, enrolment rules, schedules, tools, your own distro profiles, package mirrors and housekeeping.
+
+**Never in the file**: users, two-factor secrets, API tokens, BMC, CHAP and boot passwords, the account passwords and product keys of deployment profiles, and the webhook. The list `secrets_omitted` at the end names those that were left out. Kubernetes clusters, node images, ISOs, uploaded files and discovered clients are not in the file either.
+
+> [!WARNING]
+> Text that you wrote yourself is exported as it is. If you put a password in a boot parameter, a boot script, a variable, a final command or a URL, it is in the file. Auto-install files often contain passwords, so they are left out unless you add `--include-auto-install` or tick the box.
+
+To read a file back, use **Settings → Configuration File → Review Import**, or:
+
+```bash
+bootimus config import bootimus-export.yaml --dry-run
+bootimus config import bootimus-export.yaml
+```
+
+- You see every change before it is applied. If anything in the file is wrong, nothing is changed.
+- Passwords that are saved on the server are kept. Afterwards, Bootimus lists the ones you still have to enter, and the ISOs and other files that are missing. Until you enter them, images and menus with a boot password stay locked, and profiles do not install machines.
+- Items that are not in the file stay, unless you add `--prune` or tick the box to delete them. A section that is missing from the file is left alone altogether. Package mirrors, built-in and downloaded tools, machines in a Kubernetes cluster and images whose ISO is on the server are never deleted.
+- In a script, add `--yes` to apply the changes without a question.
+- After an import on the command line, restart a running server so that schedules and mirrors use the new settings. An import in the admin interface needs no restart.
+
+On a new server, start Bootimus once, add the ISOs and extract them, and import the file last, because extracting an ISO resets its boot settings.
+
 ## Securing the Admin Interface
 
 The admin interface speaks plain HTTP by default, so login tokens, BMC passwords and backups cross the network unencrypted. Turn on TLS for anything beyond a lab on your desk.

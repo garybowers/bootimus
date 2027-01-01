@@ -3,7 +3,6 @@ package admin
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -108,14 +107,7 @@ func (h *Handler) checkSetupImage(p *models.DeploymentProfile) error {
 	if err != nil {
 		return errors.New("image not found: " + p.ImageFilename)
 	}
-	system := unattended.SystemOf(image.Distro)
-	if system == "" {
-		return fmt.Errorf("profiles cannot install %s yet; use your own auto-install file", image.Name)
-	}
-	if system != p.Setup.System {
-		return fmt.Errorf("%s is a %s image, but these install settings are for %s", image.Name, system, p.Setup.System)
-	}
-	return nil
+	return unattended.CheckSetupImage(p.Setup, image)
 }
 
 func (h *Handler) createDeploymentProfile(w http.ResponseWriter, r *http.Request) {

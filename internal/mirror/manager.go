@@ -297,6 +297,10 @@ func (m *Manager) Update(mirror *models.PackageMirror) error {
 	return nil
 }
 
+func (m *Manager) SettingsChanged(name string) {
+	m.routes.forget(name)
+}
+
 func (m *Manager) Remove(name string, force bool) error {
 	if _, err := m.Get(name); err != nil {
 		return err
@@ -414,8 +418,8 @@ func (m *Manager) SaveChannel(name, channel string, follow bool) (*models.Packag
 	if err != nil {
 		return nil, err
 	}
-	if !ValidName(channel) || strings.HasPrefix(channel, snapshotPrefix) || channel == "latest" || isNumber(channel) {
-		return nil, fmt.Errorf("channel names use lowercase letters, digits, dots, dashes and underscores, and cannot be a number, \"latest\" or start with %q", snapshotPrefix)
+	if err := CheckChannelName(channel); err != nil {
+		return nil, err
 	}
 	c, err := m.channel(name, channel)
 	if errors.Is(err, ErrNotFound) {
@@ -436,6 +440,13 @@ func (m *Manager) SaveChannel(name, channel string, follow bool) (*models.Packag
 		return c, nil
 	}
 	return latest, err
+}
+
+func CheckChannelName(channel string) error {
+	if !ValidName(channel) || strings.HasPrefix(channel, snapshotPrefix) || channel == "latest" || isNumber(channel) {
+		return fmt.Errorf("channel names use lowercase letters, digits, dots, dashes and underscores, and cannot be a number, \"latest\" or start with %q", snapshotPrefix)
+	}
+	return nil
 }
 
 func isNumber(s string) bool {

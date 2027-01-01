@@ -342,6 +342,38 @@ Schlägt ein Schritt fehl, loggt Bootimus den Fehler und beendet sich ohne zu st
 
 Die Settings-Seite zeigt bis zum Neustart den Hinweis **Restore staged**. `GET /api/backup/import` meldet dasselbe, und `DELETE /api/backup/import` verwirft sie.
 
+### Konfiguration in der Versionsverwaltung
+
+Ein Backup ist eine vollständige, aber binäre Kopie des Servers. Um deine Einstellungen als Text aufzubewahren, zum Beispiel in Git, exportiere sie als eine YAML-Datei:
+
+```bash
+bootimus config export /srv/bootimus-config/bootimus-export.yaml
+```
+
+Der Befehl speichert die Datei unter dem angegebenen Pfad und ersetzt eine vorhandene. Der Server kann dabei weiterlaufen. In der Admin-Oberfläche lädt **Settings → Konfigurationsdatei → Konfiguration exportieren** dieselbe Datei als `bootimus-export.yaml` herunter, ebenso `GET /api/config/export`. Die Datei hat eine feste Reihenfolge und keine Zeitstempel, zwei Exporte unterscheiden sich also nur dort, wo sich die Konfiguration unterscheidet. Bootimus führt Git nicht selbst aus: Committe die Datei so, wie du möchtest.
+
+**In der Datei**: das Bootmenü und seine Untermenüs, Images, SAN-Ziele, Bereitstellungsprofile, Client-Gruppen, statische Clients, Registrierungsregeln, Zeitpläne, Tools, eigene Distro-Profile, Paketspiegel und Housekeeping.
+
+**Nie in der Datei**: Benutzer, Zwei-Faktor-Geheimnisse, API-Token, BMC-, CHAP- und Boot-Passwörter, die Kontopasswörter und Produktschlüssel von Bereitstellungsprofilen und der Webhook. Die Liste `secrets_omitted` am Ende nennt, was weggelassen wurde. Kubernetes-Cluster, Node-Images, ISOs, hochgeladene Dateien und automatisch erkannte Clients sind ebenfalls nicht enthalten.
+
+> [!WARNING]
+> Text, den du selbst geschrieben hast, wird unverändert exportiert. Steht ein Passwort in einem Boot-Parameter, einem Boot-Skript, einer Variable, einem abschließenden Befehl oder einer URL, dann steht es auch in der Datei. Auto-Install-Dateien enthalten oft Passwörter und fehlen deshalb, außer du gibst `--include-auto-install` an oder setzt das Häkchen.
+
+Zum Einlesen nimmst du **Settings → Konfigurationsdatei → Import prüfen** oder:
+
+```bash
+bootimus config import bootimus-export.yaml --dry-run
+bootimus config import bootimus-export.yaml
+```
+
+- Du siehst jede Änderung, bevor sie angewendet wird. Ist etwas in der Datei falsch, wird nichts geändert.
+- Auf dem Server gespeicherte Passwörter bleiben erhalten. Danach listet Bootimus auf, welche du noch eingeben musst und welche ISOs und anderen Dateien fehlen. Bis dahin bleiben Images und Menüs mit Boot-Passwort gesperrt, und Profile installieren keine Rechner.
+- Einträge, die nicht in der Datei sind, bleiben, außer du gibst `--prune` an oder setzt das Häkchen zum Löschen. Ein Abschnitt, der in der Datei fehlt, wird gar nicht angetastet. Paketspiegel, eingebaute und heruntergeladene Tools, Rechner in einem Kubernetes-Cluster und Images, deren ISO auf dem Server liegt, werden nie gelöscht.
+- In einem Skript wendet `--yes` die Änderungen ohne Rückfrage an.
+- Starte einen laufenden Server nach einem Import auf der Kommandozeile neu, damit Zeitpläne und Spiegel die neuen Einstellungen verwenden. Ein Import in der Admin-Oberfläche braucht keinen Neustart.
+
+Auf einem neuen Server startest du Bootimus einmal, fügst die ISOs hinzu, extrahierst sie und importierst die Datei zuletzt, denn das Extrahieren setzt die Boot-Einstellungen eines ISOs zurück.
+
 ## Admin-Oberfläche absichern
 
 Die Admin-Oberfläche spricht standardmäßig unverschlüsseltes HTTP, Login-Token, BMC-Passwörter und Backups gehen also unverschlüsselt übers Netz. Schalte TLS für alles ein, was über ein Labor auf deinem Schreibtisch hinausgeht.

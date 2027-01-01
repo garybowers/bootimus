@@ -13,6 +13,8 @@ type Snapshotter interface {
 
 type Storage interface {
 	AutoMigrate() error
+	CheckSchema() error
+	Transaction(run func(tx Storage) error) error
 	Close() error
 	Snapshotter
 

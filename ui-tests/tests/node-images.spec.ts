@@ -212,6 +212,7 @@ test('a slow factory keeps the dialog usable and accepts one request', async ({ 
     expect(factory.linkRequests()).toBe(1);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.locator('#node-image-modal')).not.toHaveClass(/active/);
+    await expect.poll(factory.abandonedRequests).toBe(1);
     factory.building(false);
 
     factory.building(true);

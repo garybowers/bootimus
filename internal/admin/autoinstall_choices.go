@@ -4,7 +4,6 @@ import (
 	"bootimus/internal/autoinstall"
 	"bootimus/internal/models"
 	"fmt"
-	"strings"
 )
 
 func (h *Handler) autoInstallChoicesFromPayload(raw interface{}) (models.StringSlice, error) {
@@ -24,18 +23,10 @@ func (h *Handler) autoInstallChoicesFromPayload(raw interface{}) (models.StringS
 }
 
 func (h *Handler) validateAutoInstallChoices(choices []string) error {
-	if len(choices) > 32 {
-		return fmt.Errorf("select at most 32 Windows answer files")
+	if err := autoinstall.CheckChoices(choices); err != nil {
+		return err
 	}
-	seen := make(map[string]bool)
 	for _, path := range choices {
-		if path == "" || len(path) > 512 || strings.TrimSpace(path) != path || autoinstall.PathType(path) != autoinstall.TypeAutounattend {
-			return fmt.Errorf("invalid Windows answer file: %q", path)
-		}
-		if seen[path] {
-			return fmt.Errorf("duplicate answer file: %q", path)
-		}
-		seen[path] = true
 		if h.autoInstallLib == nil {
 			return fmt.Errorf("auto-install file library is unavailable")
 		}

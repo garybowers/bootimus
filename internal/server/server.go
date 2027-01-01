@@ -1948,6 +1948,9 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/backup/export", adminWrap(adminHandler.ExportBackup))
 	mux.HandleFunc("/api/audit", adminWrap(s.handleAuditList))
 	mux.HandleFunc("/api/backup/import", adminWrap(adminHandler.ImportBackup))
+	mux.HandleFunc("/api/config/export", adminWrap(adminHandler.ExportConfiguration))
+	mux.HandleFunc("/api/config/import/preview", adminWrap(adminHandler.PreviewConfigurationImport))
+	mux.HandleFunc("/api/config/import", adminWrap(adminHandler.ImportConfiguration))
 
 	mux.HandleFunc("/api/webhook", adminWrap(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {

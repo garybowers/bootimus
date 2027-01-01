@@ -1120,6 +1120,18 @@ async function runHousekeeping() {
     }
 }
 
+async function saveResponse(res, fallbackName) {
+    const blob = await res.blob();
+    const match = (res.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)"?/);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = match ? match[1] : fallbackName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+}
+
 async function downloadBackup() {
     try {
         const res = await authFetch(`${API_BASE}/backup/export`);
@@ -1127,18 +1139,7 @@ async function downloadBackup() {
             showAlert('Backup download failed', 'error');
             return;
         }
-        const blob = await res.blob();
-        const cd = res.headers.get('Content-Disposition') || '';
-        let filename = 'bootimus-backup.tar.gz';
-        const m = cd.match(/filename="?([^";]+)"?/);
-        if (m) filename = m[1];
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(a.href);
+        await saveResponse(res, 'bootimus-backup.tar.gz');
     } catch (err) {
         showAlert('Backup download failed: ' + err.message, 'error');
     }

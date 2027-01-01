@@ -9,6 +9,7 @@ type Factory = {
   hold: (held: boolean) => void;
   building: (value: boolean) => void;
   linkRequests: () => number;
+  abandonedRequests: () => number;
   failing: (status: number) => void;
   close: () => Promise<void>;
 };
@@ -24,6 +25,7 @@ export async function startFactory(): Promise<Factory> {
   let failure = 0;
   let building = false;
   let linkRequests = 0;
+  let abandonedRequests = 0;
   let unbuilt: Array<() => void> = [];
   let waiting: ServerResponse[] = [];
   const release = () => {
@@ -43,6 +45,9 @@ export async function startFactory(): Promise<Factory> {
       const args = ['talos.platform=metal', 'console=tty0'];
       if (schematic === joining) args.push(`siderolink.api=https://omni.example.test?jointoken=${token}`, 'talos.logging.kernel=tcp://[fdae:41e4:649b:9303::1]:8092');
       linkRequests++;
+      res.on('close', () => {
+        if (!res.writableEnded) abandonedRequests++;
+      });
       if (building) await new Promise<void>((resolve) => unbuilt.push(resolve));
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.end(`#!ipxe\n\nimgfree\nkernel ${base}/image/${schematic}/${version}/kernel-${arch} ${args.join(' ')}\ninitrd ${base}/image/${schematic}/${version}/initramfs-${arch}.xz\nboot\n`);
@@ -80,6 +85,7 @@ export async function startFactory(): Promise<Factory> {
       if (!value) unbuilt.splice(0).forEach((finish) => finish());
     },
     linkRequests: () => linkRequests,
+    abandonedRequests: () => abandonedRequests,
     failing: (status) => {
       failure = status;
     },
