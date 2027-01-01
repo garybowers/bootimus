@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -22,8 +23,27 @@ type SQLiteStore struct {
 	db *gorm.DB
 }
 
+func limitDatabaseAccess(path string) error {
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.Chmod(path+suffix, 0o600); err != nil && !errors.Is(err, os.ErrNotExist) {
+			log.Printf("Cannot limit access to the database file %s: %v", path+suffix, err)
+		}
+	}
+	return nil
+}
+
 func NewSQLiteStore(dataDir string) (*SQLiteStore, error) {
 	dbPath := filepath.Join(dataDir, "bootimus.db")
+	if err := limitDatabaseAccess(dbPath); err != nil {
+		return nil, fmt.Errorf("failed to create SQLite database: %w", err)
+	}
 
 	db, err := gorm.Open(sqlite.Open(dbPath+sqliteOptions), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),

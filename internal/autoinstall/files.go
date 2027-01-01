@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -21,8 +22,11 @@ type Library struct {
 
 func New(dataDir string) (*Library, error) {
 	root := filepath.Join(dataDir, "autoinstall")
-	if err := os.MkdirAll(root, 0755); err != nil {
+	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, fmt.Errorf("create autoinstall dir: %w", err)
+	}
+	if err := os.Chmod(root, 0o700); err != nil {
+		log.Printf("Auto-install: cannot limit access to %s: %v", root, err)
 	}
 	return &Library{root: root}, nil
 }
@@ -127,10 +131,14 @@ func (l *Library) Write(distro, filename, content string) error {
 		return err
 	}
 	dir := filepath.Join(l.root, distro)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create distro dir: %w", err)
 	}
-	return os.WriteFile(filepath.Join(dir, filename), []byte(content), 0644)
+	path := filepath.Join(dir, filename)
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600)
 }
 
 func (l *Library) Delete(distro, filename string) error {

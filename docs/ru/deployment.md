@@ -45,14 +45,16 @@ open http://localhost:8081
 
 ```bash
 # Скачать бинарник
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
-chmod +x bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x bootimus-linux-amd64
 
 # Создать data-директорию
 mkdir -p data
 
 # Запуск (режим SQLite — база не требуется)
-./bootimus-amd64 serve
+./bootimus-linux-amd64 serve
 
 # Админ-панель: http://localhost:8081
 # Пароль администратора показывается в логах запуска
@@ -209,13 +211,15 @@ curl http://192.168.1.100:8081
 
 ```bash
 # Скачать бинарник под вашу архитектуру
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
 
 # Сделать исполняемым
-chmod +x bootimus-amd64
+chmod +x bootimus-linux-amd64
 
 # Переместить в системную локацию
-sudo mv bootimus-amd64 /usr/local/bin/bootimus
+sudo mv bootimus-linux-amd64 /usr/local/bin/bootimus
 
 # Создать data-директорию
 sudo mkdir -p /opt/bootimus/data

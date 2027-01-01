@@ -3,6 +3,7 @@ package replica
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"strings"
 	"time"
@@ -42,6 +43,15 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("replica sync interval %s is shorter than the minimum of %s", c.Interval, MinInterval)
 	}
 	return nil
+}
+
+func (c *Config) Unencrypted() bool {
+	u, err := url.Parse(strings.TrimSpace(c.PrimaryURL))
+	if err != nil || u.Scheme != "http" {
+		return false
+	}
+	ip := net.ParseIP(u.Hostname())
+	return u.Hostname() != "localhost" && (ip == nil || !ip.IsLoopback())
 }
 
 func (c *Config) DisplayURL() string {

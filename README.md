@@ -134,6 +134,8 @@ On Unraid you can find an App/Template called "bootimus" for easy installation. 
 ```bash
 # Download binary
 wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
 chmod +x bootimus-linux-amd64
 
 # Run (SQLite mode - no database required)

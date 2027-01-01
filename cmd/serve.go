@@ -284,6 +284,9 @@ func runServe(cmd *cobra.Command, args []string) {
 	}
 	if replicaCfg.Enabled() {
 		cfg.Replica = replicaCfg
+		if replicaCfg.Unencrypted() {
+			log.Printf("WARNING: the replica connects to %s over plain HTTP, so its API token and the synced data can be read on the network. Use an https address.", replicaCfg.DisplayURL())
+		}
 	}
 	cfg.InstallTimeoutHours = viper.GetInt("install_timeout_hours")
 

@@ -82,10 +82,15 @@ function renderSSOButtons(backends) {
     container.innerHTML = backends.map(b =>
         `<a class="login-sso-button" href="${escapeHtml(safeHref(b.url))}">${escapeHtml(t('login.signin_with', { name: b.name }))}</a>`
     ).join('');
+    container.querySelectorAll('a').forEach(link => {
+        ['pointerdown', 'click'].forEach(event => link.addEventListener(event, () => localStorage.setItem(SSO_STARTED, Date.now())));
+    });
     document.getElementById('login-sso').style.display = backends.length ? 'block' : 'none';
 }
 
 let pendingLoginError = null;
+const SSO_STARTED = 'bootimus_sso_started';
+const SSO_LIFETIME = 10 * 60 * 1000;
 
 function decodeTokenClaims(token) {
     try {
@@ -101,6 +106,12 @@ function consumeOIDCRedirect() {
     const params = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, '', location.pathname + location.search);
     const token = params.get('oidc_token');
+    const started = Number(localStorage.getItem(SSO_STARTED));
+    localStorage.removeItem(SSO_STARTED);
+    if (token && !(Date.now() - started < SSO_LIFETIME)) {
+        pendingLoginError = t('login.sso_expired');
+        return;
+    }
     if (token) {
         const claims = decodeTokenClaims(token);
         setToken(token);

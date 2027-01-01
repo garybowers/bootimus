@@ -2688,35 +2688,26 @@ func (s *Server) handleCustomFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var fullPath string
+	var content *os.File
+	var fileInfo os.FileInfo
 	if file.Public {
-		fullPath = filepath.Join(s.config.DataDir, "files", cleanFilename)
+		content, fileInfo, err = pathsafe.Open(filepath.Join(s.config.DataDir, "files"), cleanFilename)
 	} else if file.ImageID != nil && file.Image != nil {
 		imageName := strings.TrimSuffix(file.Image.Filename, filepath.Ext(file.Image.Filename))
-		fullPath = filepath.Join(s.config.ISODir, imageName, "files", cleanFilename)
+		content, fileInfo, err = pathsafe.OpenImage(s.config.ISODir, filepath.Join(imageName, "files", cleanFilename))
 	} else {
 		log.Printf("CustomFile: Invalid file configuration for %s", cleanFilename)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-
-	cleanPath := filepath.Clean(fullPath)
-	dataDir := filepath.Clean(s.config.DataDir)
-	if !strings.HasPrefix(cleanPath, dataDir) {
-		log.Printf("CustomFile: Path traversal attempt: %s from %s", cleanFilename, r.RemoteAddr)
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
-
-	fileInfo, err := os.Stat(fullPath)
 	if err != nil {
-		log.Printf("CustomFile: File not found on disk: %s", fullPath)
+		log.Printf("CustomFile: Cannot open %s: %v", cleanFilename, err)
 		http.NotFound(w, r)
 		return
 	}
-
+	defer content.Close()
 	if fileInfo.IsDir() {
-		log.Printf("CustomFile: Path is a directory: %s", fullPath)
+		log.Printf("CustomFile: %s is a directory", cleanFilename)
 		http.Error(w, "Not a file", http.StatusBadRequest)
 		return
 	}
@@ -2741,7 +2732,7 @@ func (s *Server) handleCustomFile(w http.ResponseWriter, r *http.Request) {
 			}
 			return "none"
 		}())
-	http.ServeFile(w, r, fullPath)
+	http.ServeContent(w, r, "", fileInfo.ModTime(), content)
 }
 
 func (s *Server) handleAutoInstallScript(w http.ResponseWriter, r *http.Request) {

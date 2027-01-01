@@ -4,7 +4,7 @@ services:
     container_name: bootimus-db
     environment:
       POSTGRES_USER: bootimus
-      POSTGRES_PASSWORD: bootimus
+      POSTGRES_PASSWORD: ${BOOTIMUS_DB_PASSWORD:-bootimus}
       POSTGRES_DB: bootimus
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -28,7 +28,7 @@ services:
       BOOTIMUS_DB_HOST: bootimus-db
       BOOTIMUS_DB_PORT: 5432
       BOOTIMUS_DB_USER: bootimus
-      BOOTIMUS_DB_PASSWORD: bootimus
+      BOOTIMUS_DB_PASSWORD: ${BOOTIMUS_DB_PASSWORD:-bootimus}
       BOOTIMUS_DB_NAME: bootimus
       BOOTIMUS_DB_SSLMODE: disable
       BOOTIMUS_TFTP_PORT: 69

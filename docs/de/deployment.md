@@ -45,14 +45,16 @@ open http://localhost:8081
 
 ```bash
 # Binary herunterladen
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
-chmod +x bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x bootimus-linux-amd64
 
 # Daten-Verzeichnis anlegen
 mkdir -p data
 
 # Starten (SQLite-Modus — keine Datenbank nötig)
-./bootimus-amd64 serve
+./bootimus-linux-amd64 serve
 
 # Admin-Panel: http://localhost:8081
 # Admin-Passwort steht in den Startup-Logs
@@ -209,13 +211,15 @@ curl http://192.168.1.100:8081
 
 ```bash
 # Binary für deine Architektur herunterladen
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
 
 # Ausführbar machen
-chmod +x bootimus-amd64
+chmod +x bootimus-linux-amd64
 
 # An Systemort verschieben
-sudo mv bootimus-amd64 /usr/local/bin/bootimus
+sudo mv bootimus-linux-amd64 /usr/local/bin/bootimus
 
 # Daten-Verzeichnis anlegen
 sudo mkdir -p /opt/bootimus/data
