@@ -132,12 +132,12 @@ function showConfigurationOutcome({ result, problems }) {
         element('summary').textContent = summary;
         element('changes').innerHTML = renderConfigChanges(result.changes);
         element('notes').innerHTML = renderConfigNotes(result.notes);
-        element('kept').textContent = open && prune && result.kept.length
+        element('kept').textContent = open && result.kept.length
             ? t('config.kept', { names: result.kept.map(item => item.name).join(', ') }) : '';
         element('prune-label').textContent = t('config.prune', { n: result.extra.length });
     }
 
-    element('prune-group').hidden = !open || !(result.extra.length || result.kept.length);
+    element('prune-group').hidden = !open || !result.extra.length;
     const apply = element('apply');
     apply.hidden = !open || !result.changes.length;
     apply.disabled = false;

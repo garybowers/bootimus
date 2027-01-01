@@ -368,7 +368,7 @@ bootimus config import bootimus-export.yaml
 
 - Ves cada cambio antes de aplicarlo. Si algo del archivo está mal, no se cambia nada.
 - Las contraseñas guardadas en el servidor se conservan. Después, Bootimus enumera las que aún debes introducir y las ISO y otros archivos que faltan. Hasta entonces, las imágenes y los menús con contraseña de arranque siguen bloqueados y los perfiles no instalan equipos.
-- Los elementos que no están en el archivo se mantienen, salvo que añadas `--prune` o marques la casilla para eliminarlos. Una sección que falta en el archivo no se toca. Las réplicas de paquetes, las herramientas integradas y las imágenes cuya ISO está en el servidor nunca se eliminan.
+- Los elementos que no están en el archivo se mantienen, salvo que añadas `--prune` o marques la casilla para eliminarlos. Una sección que falta en el archivo no se toca. Las réplicas de paquetes, las herramientas integradas o descargadas, los equipos de un clúster de Kubernetes y las imágenes cuya ISO está en el servidor nunca se eliminan.
 - En un script, añade `--yes` para aplicar los cambios sin preguntar.
 - Tras importar desde la línea de comandos, reinicia el servidor si está en marcha para que las programaciones y las réplicas usen los nuevos ajustes. Importar desde la interfaz de administración no requiere reinicio.
 

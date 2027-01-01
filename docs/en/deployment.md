@@ -368,7 +368,7 @@ bootimus config import bootimus-export.yaml
 
 - You see every change before it is applied. If anything in the file is wrong, nothing is changed.
 - Passwords that are saved on the server are kept. Afterwards, Bootimus lists the ones you still have to enter, and the ISOs and other files that are missing. Until you enter them, images and menus with a boot password stay locked, and profiles do not install machines.
-- Items that are not in the file stay, unless you add `--prune` or tick the box to delete them. A section that is missing from the file is left alone altogether. Package mirrors, built-in tools and images whose ISO is on the server are never deleted.
+- Items that are not in the file stay, unless you add `--prune` or tick the box to delete them. A section that is missing from the file is left alone altogether. Package mirrors, built-in and downloaded tools, machines in a Kubernetes cluster and images whose ISO is on the server are never deleted.
 - In a script, add `--yes` to apply the changes without a question.
 - After an import on the command line, restart a running server so that schedules and mirrors use the new settings. An import in the admin interface needs no restart.
 

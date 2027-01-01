@@ -368,7 +368,7 @@ bootimus config import bootimus-export.yaml
 
 - Du siehst jede Änderung, bevor sie angewendet wird. Ist etwas in der Datei falsch, wird nichts geändert.
 - Auf dem Server gespeicherte Passwörter bleiben erhalten. Danach listet Bootimus auf, welche du noch eingeben musst und welche ISOs und anderen Dateien fehlen. Bis dahin bleiben Images und Menüs mit Boot-Passwort gesperrt, und Profile installieren keine Rechner.
-- Einträge, die nicht in der Datei sind, bleiben, außer du gibst `--prune` an oder setzt das Häkchen zum Löschen. Ein Abschnitt, der in der Datei fehlt, wird gar nicht angetastet. Paketspiegel, eingebaute Tools und Images, deren ISO auf dem Server liegt, werden nie gelöscht.
+- Einträge, die nicht in der Datei sind, bleiben, außer du gibst `--prune` an oder setzt das Häkchen zum Löschen. Ein Abschnitt, der in der Datei fehlt, wird gar nicht angetastet. Paketspiegel, eingebaute und heruntergeladene Tools, Rechner in einem Kubernetes-Cluster und Images, deren ISO auf dem Server liegt, werden nie gelöscht.
 - In einem Skript wendet `--yes` die Änderungen ohne Rückfrage an.
 - Starte einen laufenden Server nach einem Import auf der Kommandozeile neu, damit Zeitpläne und Spiegel die neuen Einstellungen verwenden. Ein Import in der Admin-Oberfläche braucht keinen Neustart.
 

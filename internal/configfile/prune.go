@@ -28,6 +28,13 @@ func (im *importer) findExtra() error {
 	if err != nil {
 		return err
 	}
+	clients, err := im.store.ListClients()
+	if err != nil {
+		return err
+	}
+	node := func(e entry) bool {
+		return slices.ContainsFunc(clients, func(c *models.Client) bool { return c.MACAddress == e.Key && c.ClusterID != nil })
+	}
 	ruleNames := func(r *models.EnrolmentRule) string { return r.Name }
 	scheduleNames := func(t *models.ScheduledTask) string { return t.Name }
 	tool := func(e entry) *models.BootTool {
@@ -41,7 +48,7 @@ func (im *importer) findExtra() error {
 		{"schedules", d.Schedules != nil, nil, func(e entry) error {
 			return im.store.DeleteScheduledTask(nth(schedules, scheduleNames, e).ID)
 		}},
-		{"clients", d.Clients != nil, nil, func(e entry) error { return im.store.DeleteClient(e.Key) }},
+		{"clients", d.Clients != nil, node, func(e entry) error { return im.store.DeleteClient(e.Key) }},
 		{"client_groups", d.ClientGroups != nil, nil, func(e entry) error { return im.store.DeleteClientGroup(im.clientGroups[e.Key]) }},
 		{"deployment_profiles", d.DeploymentProfiles != nil, nil, func(e entry) error { return im.store.DeleteDeploymentProfile(im.profiles[e.Key]) }},
 		{"images", d.Images != nil, func(e entry) bool { return im.onDisk(e.Key) }, func(e entry) error { return im.store.DeleteImage(e.Key) }},

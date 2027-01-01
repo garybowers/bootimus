@@ -368,7 +368,7 @@ bootimus config import bootimus-export.yaml
 
 - Tu vois chaque modification avant qu'elle soit appliquée. Si quelque chose est faux dans le fichier, rien n'est modifié.
 - Les mots de passe enregistrés sur le serveur sont conservés. Ensuite, Bootimus liste ceux qu'il te reste à saisir, ainsi que les ISO et autres fichiers manquants. D'ici là, les images et menus avec mot de passe de démarrage restent verrouillés et les profils n'installent aucune machine.
-- Les éléments absents du fichier sont conservés, sauf si tu ajoutes `--prune` ou coches la case pour les supprimer. Une section absente du fichier n'est pas touchée du tout. Les miroirs de paquets, les outils intégrés et les images dont l'ISO est sur le serveur ne sont jamais supprimés.
+- Les éléments absents du fichier sont conservés, sauf si tu ajoutes `--prune` ou coches la case pour les supprimer. Une section absente du fichier n'est pas touchée du tout. Les miroirs de paquets, les outils intégrés ou téléchargés, les machines d'un cluster Kubernetes et les images dont l'ISO est sur le serveur ne sont jamais supprimés.
 - Dans un script, ajoute `--yes` pour appliquer les modifications sans question.
 - Après une importation en ligne de commande, redémarre le serveur s'il tourne, pour que les planifications et les miroirs utilisent les nouveaux réglages. Une importation dans l'interface d'administration ne demande pas de redémarrage.
 

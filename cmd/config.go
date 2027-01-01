@@ -262,7 +262,7 @@ func printImport(out io.Writer, result *configfile.Result, prune bool) {
 		}
 	}
 	if len(result.Kept) > 0 {
-		fmt.Fprintln(out, "\nNot in the file, but never deleted by an import because their files are on this server:")
+		fmt.Fprintln(out, "\nNot in the file, but never deleted by an import:")
 		for _, item := range result.Kept {
 			fmt.Fprintf(out, "  %s: %s\n", item.Section, itemName(item))
 		}

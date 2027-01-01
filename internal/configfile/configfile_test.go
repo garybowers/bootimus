@@ -377,6 +377,20 @@ func TestPrune(t *testing.T) {
 	}
 }
 
+func TestPruneKeepsClusterNodes(t *testing.T) {
+	s := newSite(t)
+	cluster := &models.Cluster{Name: "prod"}
+	must(t, s.store.CreateCluster(cluster))
+	must(t, s.store.CreateClient(&models.Client{MACAddress: testMAC, Name: "node-1", Enabled: true, Static: true, ClusterID: &cluster.ID}))
+	result := s.apply(t, parse(t, "version: 1\nclients: []\n"), func(o *ImportOptions) { o.Prune = true })
+	if len(result.Changes) != 0 || len(result.Kept) != 1 || result.Kept[0].Name != "node-1" {
+		t.Errorf("result = %+v", result)
+	}
+	if _, err := s.store.GetClient(testMAC); err != nil {
+		t.Errorf("the cluster node was deleted: %v", err)
+	}
+}
+
 func TestAbsentSectionsAreLeftAlone(t *testing.T) {
 	s := newSite(t)
 	fill(t, s)
