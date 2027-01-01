@@ -10,12 +10,15 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"bootimus/internal/checksums"
 	"bootimus/internal/download"
 	"bootimus/internal/extractor"
 	"bootimus/internal/models"
@@ -39,6 +42,8 @@ type ToolDefinition struct {
 	BootParams      string `json:"boot_params"`
 	BootMethod      string `json:"boot_method,omitempty"`
 	ArchiveType     string `json:"archive_type,omitempty"`
+	SHA256          string `json:"sha256,omitempty"`
+	ChecksumURL     string `json:"checksum_url,omitempty"`
 	DownloadURLBIOS string `json:"download_url_bios,omitempty"`
 	KernelPathBIOS  string `json:"kernel_path_bios,omitempty"`
 }
@@ -411,15 +416,26 @@ func (m *Manager) download(ctx context.Context, name string, report Report) (int
 		return 0, fmt.Errorf("failed to create tool directory: %w", err)
 	}
 
+	expected, err := expectedChecksum(ctx, name, downloadURL)
+	if err != nil {
+		return 0, err
+	}
 	log.Printf("Tools: Downloading %s from %s", displayName, downloadURL)
 	workFile := download.WorkFile(m.ToolsDir())
 	defer os.Remove(workFile)
 	result, err := download.ToFile(ctx, downloadURL, workFile, download.Options{
 		UserAgent: userAgent,
+		Redirect:  download.SafeRedirect,
 		Progress:  func(done, total int64) { report("downloading", done, total) },
 	})
 	if err != nil {
 		return 0, fmt.Errorf("download failed: %w", err)
+	}
+	if expected != "" && result.SHA256 != expected {
+		return 0, fmt.Errorf("SHA-256 mismatch: expected %s but the download hashed to %s", expected, result.SHA256)
+	}
+	if expected == "" {
+		log.Printf("Tools: No published checksum is known for %s; it was not verified", displayName)
 	}
 	log.Printf("Tools: Downloaded %s (%d bytes)", displayName, result.Bytes)
 	report("extracting", result.Bytes, result.Bytes)
@@ -469,10 +485,32 @@ func (m *Manager) download(ctx context.Context, name string, report Report) (int
 	return result.Bytes, nil
 }
 
+func expectedChecksum(ctx context.Context, name, address string) (string, error) {
+	def := GetDefinition(name)
+	if def == nil || def.DownloadURL != address {
+		return "", nil
+	}
+	if def.SHA256 != "" {
+		return checksums.NormaliseSHA256(def.SHA256)
+	}
+	if def.ChecksumURL == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(address)
+	if err != nil {
+		return "", err
+	}
+	sum, err := checksums.FetchChecksum(ctx, def.ChecksumURL, path.Base(parsed.Path))
+	if err != nil {
+		return "", fmt.Errorf("the checksum could not be fetched: %w", err)
+	}
+	return sum, nil
+}
+
 func (m *Manager) fetchToFile(ctx context.Context, address, destPath string) error {
 	workFile := download.WorkFile(m.ToolsDir())
 	defer os.Remove(workFile)
-	if _, err := download.ToFile(ctx, address, workFile, download.Options{UserAgent: userAgent}); err != nil {
+	if _, err := download.ToFile(ctx, address, workFile, download.Options{UserAgent: userAgent, Redirect: download.SafeRedirect}); err != nil {
 		return err
 	}
 	return replaceFile(workFile, destPath)
@@ -568,6 +606,8 @@ type EnabledTool struct {
 	BootMethod    string
 }
 
+const unpackedLimit = 32 << 30
+
 func extractZip(ctx context.Context, zipPath, destDir string) error {
 	r, err := zip.OpenReader(zipPath)
 	if err != nil {
@@ -575,6 +615,7 @@ func extractZip(ctx context.Context, zipPath, destDir string) error {
 	}
 	defer r.Close()
 
+	allowance := int64(unpackedLimit)
 	for _, f := range r.File {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -594,7 +635,10 @@ func extractZip(ctx context.Context, zipPath, destDir string) error {
 			return err
 		}
 
-		outFile, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, f.Mode())
+		if !f.Mode().IsRegular() {
+			continue
+		}
+		outFile, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, f.Mode().Perm())
 		if err != nil {
 			return err
 		}
@@ -605,11 +649,14 @@ func extractZip(ctx context.Context, zipPath, destDir string) error {
 			return err
 		}
 
-		_, err = io.Copy(outFile, rc)
+		written, err := io.Copy(outFile, io.LimitReader(rc, allowance+1))
 		rc.Close()
 		outFile.Close()
 		if err != nil {
 			return err
+		}
+		if allowance -= written; allowance < 0 {
+			return errors.New("the archive is larger than allowed once unpacked")
 		}
 	}
 	return nil

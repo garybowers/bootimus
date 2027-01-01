@@ -27,6 +27,7 @@ import (
 	_ "bootimus/internal/bmc/amt"
 	_ "bootimus/internal/bmc/redfish"
 	"bootimus/internal/catalogue"
+	"bootimus/internal/checksums"
 	"bootimus/internal/diskimage"
 	"bootimus/internal/download"
 	"bootimus/internal/extractor"
@@ -3437,7 +3438,7 @@ func (h *Handler) VerifyImage(w http.ResponseWriter, r *http.Request) {
 		expected := ""
 		switch {
 		case body.SHA256 != "":
-			sum, err := catalogue.NormaliseSHA256(body.SHA256)
+			sum, err := checksums.NormaliseSHA256(body.SHA256)
 			if err != nil {
 				h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
 				return
@@ -3446,7 +3447,7 @@ func (h *Handler) VerifyImage(w http.ResponseWriter, r *http.Request) {
 		case body.ChecksumURL != "":
 			ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 			defer cancel()
-			sum, err := catalogue.FetchChecksum(ctx, body.ChecksumURL, filename)
+			sum, err := checksums.FetchChecksum(ctx, body.ChecksumURL, filename)
 			if err != nil {
 				h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Checksum file did not list " + filename + ": " + err.Error()})
 				return

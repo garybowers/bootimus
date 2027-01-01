@@ -149,10 +149,16 @@ func extractTreeViaISO9660(ctx context.Context, isoPath, destDir string) error {
 		return err
 	}
 	defer dest.Close()
-	return extractTreeNode(ctx, root, dest, ".")
+	return extractTreeNode(ctx, root, dest, ".", 0)
 }
 
-func extractTreeNode(ctx context.Context, node *iso9660.File, dest *os.Root, destRel string) error {
+func extractTreeNode(ctx context.Context, node *iso9660.File, dest *os.Root, destRel string, depth int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if depth > maxFolderDepth {
+		return fmt.Errorf("%w: folders are nested too deeply", ErrUnsafeEntry)
+	}
 	if node.IsDir() {
 		if err := dest.MkdirAll(destRel, 0755); err != nil {
 			return err
@@ -169,7 +175,7 @@ func extractTreeNode(ctx context.Context, node *iso9660.File, dest *os.Root, des
 			if !pathsafe.EntryName(name) {
 				return fmt.Errorf("%w: %q", ErrUnsafeEntry, name)
 			}
-			if err := extractTreeNode(ctx, child, dest, filepath.Join(destRel, name)); err != nil {
+			if err := extractTreeNode(ctx, child, dest, filepath.Join(destRel, name), depth+1); err != nil {
 				return err
 			}
 		}
