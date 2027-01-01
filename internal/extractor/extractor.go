@@ -7,7 +7,6 @@ import (
 	"io"
 	"log"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -168,11 +167,6 @@ func relativeISOBase(dataDir, isoPath string) string {
 }
 
 func (e *Extractor) extractViaBsdtar(isoPath string) (*BootFiles, error) {
-	bsdtarPath, err := exec.LookPath("bsdtar")
-	if err != nil {
-		return nil, fmt.Errorf("bsdtar not available: %w", err)
-	}
-
 	filename := filepath.Base(isoPath)
 	isoBase := relativeISOBase(e.dataDir, isoPath)
 	extractDir := filepath.Join(e.dataDir, isoBase, "iso")
@@ -182,9 +176,8 @@ func (e *Extractor) extractViaBsdtar(isoPath string) (*BootFiles, error) {
 	}
 
 	log.Printf("bsdtar: Extracting %s to %s", filename, extractDir)
-	cmd := exec.CommandContext(e.ctx, bsdtarPath, "-xf", isoPath, "-C", extractDir)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("bsdtar failed: %w (%s)", err, strings.TrimSpace(string(output)))
+	if err := extractWithBsdtar(e.ctx, isoPath, extractDir, nil); err != nil {
+		return nil, err
 	}
 
 	bootPaths := []struct{ kernel, initrd, squashfs string }{

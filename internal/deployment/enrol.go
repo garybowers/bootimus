@@ -167,7 +167,13 @@ func Eligible(client *models.Client) bool {
 	return !client.Static && client.ClientGroupID == nil && client.ProfileID == nil && client.EnrolledByRuleID == nil
 }
 
-var hostnameUnsafe = regexp.MustCompile(`[^a-z0-9]+`)
+const maxFactInName = 64
+
+var (
+	hostnameUnsafe = regexp.MustCompile(`[^a-z0-9]+`)
+	nameUnsafe     = regexp.MustCompile(`[^\p{L}\p{N}\s._+-]+`)
+	macUnsafe      = regexp.MustCompile(`[^0-9a-f:]+`)
+)
 
 func HostnameSafe(s string) string {
 	s = hostnameUnsafe.ReplaceAllString(strings.ToLower(s), "-")
@@ -186,6 +192,21 @@ func macSuffix(mac string) string {
 	return h
 }
 
+func macText(mac string) string {
+	return macUnsafe.ReplaceAllString(strings.ToLower(mac), "")
+}
+
+func nameText(s string) string {
+	words := []string{}
+	for _, word := range strings.Fields(nameUnsafe.ReplaceAllString(s, "-")) {
+		if word = strings.Trim(word, "-"); word != "" {
+			words = append(words, word)
+		}
+	}
+	runes := []rune(strings.Join(words, " "))
+	return strings.TrimSpace(string(runes[:min(len(runes), maxFactInName)]))
+}
+
 func RenderName(pattern string, f Facts) string {
 	if pattern == "" {
 		return ""
@@ -195,11 +216,11 @@ func RenderName(pattern string, f Facts) string {
 		safe = macSuffix(f.MAC)
 	}
 	r := strings.NewReplacer(
-		"{{MAC}}", f.MAC,
+		"{{MAC}}", macText(f.MAC),
 		"{{MAC_SUFFIX}}", macSuffix(f.MAC),
-		"{{SERIAL}}", f.Serial,
-		"{{PRODUCT}}", f.Product,
-		"{{MANUFACTURER}}", f.Manufacturer,
+		"{{SERIAL}}", nameText(f.Serial),
+		"{{PRODUCT}}", nameText(f.Product),
+		"{{MANUFACTURER}}", nameText(f.Manufacturer),
 		"{{HOSTNAME_SAFE}}", safe,
 	)
 	return strings.TrimSpace(r.Replace(pattern))

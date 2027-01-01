@@ -219,14 +219,18 @@ func (h *Handler) patchWindowsBootWimAt(isoFilename, target string) bool {
 // by /autoinstall and injected by wimboot into the WinPE RAM disk.
 func (h *Handler) stageWindowsAutoInstall(sharePath string, img *models.Image) (bool, error) {
 	content := h.staticWindowsAutoInstallContent(img)
-	xmlPath := filepath.Join(sharePath, "AutoUnattend.xml")
+	share, err := os.OpenRoot(sharePath)
+	if err != nil {
+		return false, fmt.Errorf("open the extracted image: %w", err)
+	}
+	defer share.Close()
 	if content == "" {
-		if err := os.Remove(xmlPath); err != nil && !os.IsNotExist(err) {
+		if err := share.Remove("AutoUnattend.xml"); err != nil && !os.IsNotExist(err) {
 			return false, fmt.Errorf("remove stale AutoUnattend.xml: %w", err)
 		}
 		return false, nil
 	}
-	if err := os.WriteFile(xmlPath, []byte(content), 0644); err != nil {
+	if err := share.WriteFile("AutoUnattend.xml", []byte(content), 0644); err != nil {
 		return false, fmt.Errorf("stage AutoUnattend.xml: %w", err)
 	}
 	return true, nil
@@ -255,9 +259,9 @@ func (h *Handler) resolveImageAutoInstallContent(img *models.Image) string {
 
 func findExtractedBootWim(extractedISODir string) string {
 	for _, rel := range []string{"sources/boot.wim", "SOURCES/BOOT.WIM"} {
-		p := filepath.Join(extractedISODir, rel)
-		if _, err := os.Stat(p); err == nil {
-			return p
+		if file, _, err := pathsafe.Open(extractedISODir, rel); err == nil {
+			file.Close()
+			return filepath.Join(extractedISODir, rel)
 		}
 	}
 	return ""

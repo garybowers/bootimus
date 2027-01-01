@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/url"
 	"os"
@@ -559,9 +560,13 @@ func (m *Manager) finishCapture(job *models.DiskJob) error {
 		return fmt.Errorf("image record missing")
 	}
 	src := filepath.Join(m.stagingPath(job.Token), image.Name)
-	if _, err := os.Stat(src); err != nil {
+	if info, err := os.Lstat(src); err != nil || !info.IsDir() {
 		os.RemoveAll(m.stagingPath(job.Token))
 		return fmt.Errorf("captured image directory %s not found in staging area", image.Name)
+	}
+	if err := onlyPlainFiles(src); err != nil {
+		os.RemoveAll(m.stagingPath(job.Token))
+		return err
 	}
 	dest := m.imagePath(image.Name)
 	os.RemoveAll(dest)
@@ -573,6 +578,18 @@ func (m *Manager) finishCapture(job *models.DiskJob) error {
 	image.Disk = job.Disk
 	image.State = models.DiskImageStateReady
 	return m.store.UpdateDiskImage(image)
+}
+
+func onlyPlainFiles(root string) error {
+	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.IsDir() && !entry.Type().IsRegular() {
+			return fmt.Errorf("captured image contains %s, which is not a plain file", entry.Name())
+		}
+		return nil
+	})
 }
 
 func dirSize(root string) int64 {

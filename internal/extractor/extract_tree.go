@@ -74,11 +74,26 @@ func extractWithBsdtar(ctx context.Context, isoPath, destDir string, progress *P
 
 	waitErr := cmd.Wait()
 	makeTreeWritable(destDir)
+	if err := dropUnsafeEntries(destDir); err != nil {
+		return err
+	}
 	if waitErr != nil {
 		return fmt.Errorf("bsdtar failed: %w (%s)", waitErr, strings.Join(messages, "; "))
 	}
 	if entries == 0 {
 		return fmt.Errorf("bsdtar extracted nothing from %s", isoPath)
+	}
+	return nil
+}
+
+func dropUnsafeEntries(destDir string) error {
+	removed, err := pathsafe.RemoveUnsafeEntries(destDir)
+	if len(removed) > 0 {
+		shown := removed[:min(len(removed), 5)]
+		log.Printf("Warning: removed %d link(s) or special file(s) that lead outside %s: %s", len(removed), destDir, strings.Join(shown, ", "))
+	}
+	if err != nil {
+		return fmt.Errorf("check the extracted files: %w", err)
 	}
 	return nil
 }

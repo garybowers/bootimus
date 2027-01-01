@@ -43,6 +43,7 @@ import (
 	"bootimus/internal/nbd"
 	"bootimus/internal/netbind"
 	"bootimus/internal/nfs"
+	"bootimus/internal/pathsafe"
 	"bootimus/internal/profiles"
 	"bootimus/internal/proxydhcp"
 	"bootimus/internal/replica"
@@ -1288,6 +1289,20 @@ func pathWithin(root, rel string) (string, bool) {
 	return full, true
 }
 
+type toolFiles string
+
+func (dir toolFiles) Open(name string) (http.File, error) {
+	tool, rest, _ := strings.Cut(strings.Trim(path.Clean("/"+name), "/"), "/")
+	if tool == "" {
+		return http.Dir(dir).Open("/")
+	}
+	if !pathsafe.Segment(tool) {
+		return nil, fs.ErrNotExist
+	}
+	file, _, err := pathsafe.Open(filepath.Join(string(dir), tool), rest)
+	return file, err
+}
+
 func (s *Server) startHTTPServer(listener net.Listener) error {
 	defer listener.Close()
 	log.Printf("Starting HTTP server on port %d...", s.config.HTTPPort)
@@ -1335,7 +1350,7 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 	mux.HandleFunc("/boot-menu-image", s.handleBootMenuImage)
 
 	toolsDir := filepath.Join(s.config.DataDir, "tools")
-	mux.Handle("/tools/", http.StripPrefix("/tools/", http.FileServer(http.Dir(toolsDir))))
+	mux.Handle("/tools/", http.StripPrefix("/tools/", http.FileServer(toolFiles(toolsDir))))
 
 	mux.HandleFunc("/autoexec.ipxe", s.handleAutoexec)
 
@@ -1355,22 +1370,22 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 			macAddress = strings.ToLower(strings.ReplaceAll(macAddress, "-", ":"))
 		}
 
-		fullPath, contained := pathWithin(s.config.ISODir, decodedFilename)
-		if !contained {
+		if _, contained := pathWithin(s.config.ISODir, decodedFilename); !contained {
 			s.logAndBroadcast("ISO: Path traversal attempt from MAC %s (IP: %s): %s", macAddress, r.RemoteAddr, decodedFilename)
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
 
-		fileInfo, err := os.Stat(fullPath)
+		file, fileInfo, err := pathsafe.OpenImage(s.config.ISODir, decodedFilename)
 		if err != nil {
 			s.logAndBroadcast("ISO: File not found (MAC: %s, IP: %s): %s", macAddress, r.RemoteAddr, decodedFilename)
 			http.NotFound(w, r)
 			return
 		}
+		defer file.Close()
 
 		if fileInfo.IsDir() {
-			log.Printf("ISO: Path is a directory: %s", fullPath)
+			log.Printf("ISO: Path is a directory: %s", decodedFilename)
 			http.Error(w, "Not a file", http.StatusBadRequest)
 			return
 		}
@@ -1393,7 +1408,7 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 		}
 
 		w.Header().Set("Content-Type", "application/octet-stream")
-		http.ServeFile(wrappedWriter, r, fullPath)
+		http.ServeContent(wrappedWriter, r, "", fileInfo.ModTime(), file)
 
 		if rangeHeader == "" {
 			s.activeSessions.Remove(r.RemoteAddr)
@@ -1416,22 +1431,22 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 			macAddress = strings.ToLower(strings.ReplaceAll(macAddress, "-", ":"))
 		}
 
-		fullPath, contained := pathWithin(s.config.ISODir, decodedPath)
-		if !contained {
+		if _, contained := pathWithin(s.config.ISODir, decodedPath); !contained {
 			s.logAndBroadcast("Boot: Path traversal attempt from MAC %s (IP: %s): %s", macAddress, r.RemoteAddr, decodedPath)
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
 
-		fileInfo, err := os.Stat(fullPath)
+		file, fileInfo, err := pathsafe.OpenImage(s.config.ISODir, decodedPath)
 		if err != nil {
 			s.logAndBroadcast("Boot: File not found (MAC: %s, IP: %s): %s", macAddress, r.RemoteAddr, decodedPath)
 			http.NotFound(w, r)
 			return
 		}
+		defer file.Close()
 
 		if fileInfo.IsDir() {
-			log.Printf("Boot: Path is a directory: %s", fullPath)
+			log.Printf("Boot: Path is a directory: %s", decodedPath)
 			http.Error(w, "Not a file", http.StatusBadRequest)
 			return
 		}
@@ -1442,7 +1457,7 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 			metrics.HTTPBootRequests.Inc()
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		http.ServeFile(w, r, fullPath)
+		http.ServeContent(w, r, "", fileInfo.ModTime(), file)
 	})
 
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -2348,6 +2363,8 @@ func (s *Server) recordBoot(mac, imageName string, bootImage *models.Image, remo
 	})
 }
 
+const maxInventoryText = 255
+
 func (s *Server) handleInventoryReport(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 
@@ -2366,19 +2383,23 @@ func (s *Server) handleInventoryReport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	report := func(field string) string {
+		value := []rune(models.SingleLine(r.FormValue(field)))
+		return string(value[:min(len(value), maxInventoryText)])
+	}
 	inv := &models.HardwareInventory{
 		MACAddress:   mac,
 		IPAddress:    r.RemoteAddr,
-		CPU:          r.FormValue("cpu"),
+		CPU:          report("cpu"),
 		Memory:       memBytes,
-		Platform:     r.FormValue("platform"),
-		BuildArch:    r.FormValue("buildarch"),
-		Product:      r.FormValue("product"),
-		Manufacturer: r.FormValue("manufacturer"),
-		Serial:       r.FormValue("serial"),
-		Asset:        r.FormValue("asset"),
-		UUID:         r.FormValue("uuid"),
-		NICChip:      r.FormValue("nic_chip"),
+		Platform:     report("platform"),
+		BuildArch:    report("buildarch"),
+		Product:      report("product"),
+		Manufacturer: report("manufacturer"),
+		Serial:       report("serial"),
+		Asset:        report("asset"),
+		UUID:         report("uuid"),
+		NICChip:      report("nic_chip"),
 	}
 
 	isNewClient := false
@@ -2769,7 +2790,7 @@ func (s *Server) handleAutoInstallScript(w http.ResponseWriter, r *http.Request)
 		}
 		md := fmt.Sprintf("instance-id: iid-%s\n", instanceID)
 		if client != nil && client.Name != "" {
-			md += fmt.Sprintf("local-hostname: %s\n", client.Name)
+			md += fmt.Sprintf("local-hostname: %s\n", models.SingleLine(client.Name))
 		}
 		w.Header().Set("Content-Type", "text/yaml; charset=utf-8")
 		w.Write([]byte(md))

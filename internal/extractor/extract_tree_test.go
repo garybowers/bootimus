@@ -1,7 +1,9 @@
 package extractor
 
 import (
+	"archive/tar"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -52,5 +54,56 @@ func TestExtractTree(t *testing.T) {
 		if string(data) != content {
 			t.Errorf("%s content = %q, want %q", path, data, content)
 		}
+	}
+}
+
+func TestExtractTreeDropsLinksThatLeaveTheImage(t *testing.T) {
+	if _, err := exec.LookPath("bsdtar"); err != nil {
+		t.Skip("bsdtar is not installed")
+	}
+	secret := filepath.Join(t.TempDir(), "secret")
+	if err := os.WriteFile(secret, []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	isoPath := filepath.Join(t.TempDir(), "evil.iso")
+	isoFile, err := os.Create(isoPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := tar.NewWriter(isoFile)
+	for _, header := range []*tar.Header{
+		{Name: "casper/vmlinuz", Typeflag: tar.TypeSymlink, Linkname: secret, Mode: 0o777},
+		{Name: "casper/initrd", Typeflag: tar.TypeReg, Size: 6, Mode: 0o644},
+		{Name: "ubuntu", Typeflag: tar.TypeSymlink, Linkname: ".", Mode: 0o777},
+	} {
+		if err := archive.WriteHeader(header); err != nil {
+			t.Fatal(err)
+		}
+		if header.Typeflag == tar.TypeReg {
+			archive.Write([]byte("initrd"))
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	isoFile.Close()
+
+	destDir := t.TempDir()
+	if err := ExtractTree(t.Context(), isoPath, destDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(destDir, "casper", "vmlinuz")); !os.IsNotExist(err) {
+		t.Errorf("the link to a file on the server was kept: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(destDir, "ubuntu", "casper", "initrd")); err != nil || string(data) != "initrd" {
+		t.Errorf("a link inside the image should be kept: %q, %v", data, err)
+	}
+
+	extract, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files, err := extract.extractViaBsdtar(isoPath); err == nil {
+		t.Errorf("a linked kernel was accepted: %+v", files)
 	}
 }

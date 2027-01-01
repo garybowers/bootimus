@@ -70,8 +70,9 @@ func (c Context) Variables() map[string]string {
 		"CLIENT_GROUP": "",
 	}
 	if c.Client != nil {
-		vars["CLIENT_NAME"] = c.Client.Name
-		vars["HOSTNAME"] = c.Client.Name
+		name := models.SingleLine(c.Client.Name)
+		vars["CLIENT_NAME"] = name
+		vars["HOSTNAME"] = name
 	}
 	if c.Group != nil {
 		vars["CLIENT_GROUP"] = c.Group.Name
