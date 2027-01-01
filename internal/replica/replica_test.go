@@ -426,3 +426,42 @@ func TestConfigValidate(t *testing.T) {
 		t.Fatalf("display url = %q", cfg.DisplayURL())
 	}
 }
+
+func TestSyncKeepsTheLocalScriptWhenThePrimaryWithholdsIt(t *testing.T) {
+	e := newEnv(t, false)
+	set := func(script string) {
+		e.primary.mu.Lock()
+		defer e.primary.mu.Unlock()
+		e.primary.admin = script != ""
+		images := e.primary.data["/api/images"].([]models.Image)
+		images[0].AutoInstallEnabled = true
+		images[0].AutoInstallScript = script
+		images[0].AutoInstallScriptType = "preseed"
+	}
+	for _, script := range []string{"d-i locale en_GB", ""} {
+		set(script)
+		status := e.syncer.RunNow(t.Context())
+		img, err := e.store.GetImage("debian-12.iso")
+		if err != nil || img.AutoInstallScript != "d-i locale en_GB" || !img.AutoInstallEnabled {
+			t.Fatalf("image = %+v, %v", img, err)
+		}
+		if note := kind(status, "images").Note; (script == "") != strings.Contains(note, "admin") {
+			t.Fatalf("with script %q the note is %q", script, note)
+		}
+	}
+}
+
+func TestUnencryptedPrimaries(t *testing.T) {
+	for address, want := range map[string]bool{
+		"http://bootimus.example.com:8081":  true,
+		"HTTP://192.0.2.1:8081":             true,
+		"https://bootimus.example.com:8081": false,
+		"http://127.0.0.1:8081":             false,
+		"http://[::1]:8081":                 false,
+		"http://localhost:8081":             false,
+	} {
+		if got := (&Config{PrimaryURL: address}).Unencrypted(); got != want {
+			t.Errorf("%s: unencrypted = %v", address, got)
+		}
+	}
+}

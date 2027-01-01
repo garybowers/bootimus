@@ -348,6 +348,8 @@ Bootimus автоматически определяет дистрибутив 
 
 Некоторые ISO-установщики (Debian, Ubuntu Server) не содержат полную ОС — они спроектированы качать пакеты во время установки. Для них Bootimus поддерживает скачивание официальных netboot-файлов.
 
+Файлы netboot для Debian и Kali загружаются по HTTPS и сверяются с файлом `SHA256SUMS`, который публикует дистрибутив. Если его не удалось получить или контрольная сумма не совпала, ничего не распаковывается. Встроенные загрузочные инструменты проверяются так же, если их проект публикует контрольную сумму; инструменты, которые проверить не удалось, указаны в логе сервера.
+
 ### Определение требования netboot
 
 Когда вы извлекаете ISO установщика Debian или Ubuntu Server, Bootimus определяет, что нужен netboot:
@@ -381,7 +383,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download
 Netboot-файлы — это официальные минимальные загрузочные файлы дистрибутивов:
 
 **Debian netboot**:
-- Источник: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+- Источник: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 - Размер: ~30 МБ
 - Содержит: `vmlinuz`, `initrd.gz`, файлы установщика
 
@@ -417,7 +419,7 @@ Netboot-файлы — это официальные минимальные за
 │   └── initrd.gz
 ```
 
-**Netboot URL**: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+**Netboot URL**: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 
 **Параметры загрузки**: `priority=critical ip=dhcp`
 
@@ -679,7 +681,7 @@ sudo umount /mnt
 **Решения**:
 ```bash
 # Тест связности с зеркалом
-curl -I http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
+curl -I https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
 
 # Проверить логи сервера
 docker logs bootimus | grep -i netboot

@@ -38,8 +38,10 @@ Auf dem Primary ändert sich nichts, außer dass du für jede Replik ein Token a
 1. Öffne **Users** → **API Tokens** und lege ein Token an, das nach dem Standort benannt ist.
 2. Wähle den Scope:
    - `read` reicht für Clients, Images, Gruppen, SAN-Ziele, das Theme, eigene Profile, Tools und eigene Dateien.
-   - `admin` synchronisiert zusätzlich **Auto-Install-Dateien** sowie die BMC- und CHAP-Passwörter. Mit einem `read`-Token kommen diese Passwörter geschwärzt an, und die Replik behält, was sie bereits hat.
+   - `admin` synchronisiert zusätzlich **Auto-Install-Dateien**, an Images gespeicherte Skripte sowie die BMC- und CHAP-Passwörter. Mit einem `read`-Token kommen diese Passwörter geschwärzt an, und die Replik behält, was sie bereits hat.
 3. Kopiere das `btk_...`-Secret; es wird nur einmal angezeigt.
+
+Verwende für den Primary eine `https`-Adresse. Über unverschlüsseltes HTTP lassen sich das Token und alle synchronisierten Daten im Netz mitlesen; die Replik schreibt dann beim Start eine Warnung ins Log.
 
 Liefere die Admin-Oberfläche des Primary über HTTPS aus (`--admin-tls`, siehe den [Deployment-Leitfaden](deployment.md#admin-oberfläche-absichern)), damit das Token nicht im Klartext übertragen wird.
 

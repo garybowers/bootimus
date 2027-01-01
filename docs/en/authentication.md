@@ -109,8 +109,11 @@ Password logins (local and LDAP) are rate limited in memory:
 - After **5 failed attempts** for the same username within 15 minutes, that username is locked for 1 minute. Each further failure while the recent failures are still within the window doubles the lock, up to 15 minutes.
 - After **20 failed attempts** from the same client address within 15 minutes, that address is locked on the same schedule. The higher threshold means a shared reverse-proxy address is not locked by one person's typos.
 - A successful login clears the username's failure count.
+- An address that has signed in as a user before is counted separately for that user, so wrong guesses from elsewhere don't lock them out of their usual computer.
 
 While locked, the API answers `429 Too Many Requests` with a `Retry-After` header and the login page shows how long to wait. Wrong credentials still return the usual `401`, so the response does not reveal whether a username exists. Failed attempts are written to the server log with the username and client address. Restarting Bootimus clears the counters. OIDC sign-ins go through the identity provider and are not counted.
+
+**Password changes.** Changing or resetting a local user's password ends that user's other sessions, so they have to sign in again. API tokens keep working; delete them under **API Tokens** if they may have leaked.
 
 ## Roles
 
@@ -130,7 +133,7 @@ Read-only users:
 A user is an administrator if:
 
 - **Local**: the **Administrator** box is ticked on their account
-- **LDAP**: they match `BOOTIMUS_LDAP_GROUP_FILTER` (or no group filter is set)
+- **LDAP**: they match `BOOTIMUS_LDAP_GROUP_FILTER`
 - **OIDC**: they are in one of `BOOTIMUS_OIDC_ADMIN_GROUPS` or listed in `BOOTIMUS_OIDC_ADMIN_USERS`
 
 Everyone else who can sign in is read-only. `GET /api/me` returns the signed-in user's role.
@@ -290,7 +293,11 @@ If `BOOTIMUS_LDAP_GROUP_FILTER` is set, only users who are members of the matchi
 1. The `memberOf` attribute on the user object
 2. A group search query if `memberOf` is not available
 
-If `BOOTIMUS_LDAP_GROUP_FILTER` is **not set**, all LDAP users are granted admin access.
+If `BOOTIMUS_LDAP_GROUP_FILTER` is **not set**, LDAP users get read-only access and only local administrators can change anything.
+
+The group name must match exactly: `bootimus-admins` or `cn=bootimus-admins` matches that group and not `bootimus-admins-test`. Use the whole DN, such as `cn=bootimus-admins,ou=Groups,dc=example,dc=com`, if groups in different places share a name.
+
+> **Upgrading from 0.2.1 or earlier:** every LDAP user used to be an administrator when no group filter was set. Set the filter before you upgrade if you sign in with LDAP, or use a local administrator account afterwards.
 
 Admin rights are re-evaluated at every login, so removing someone from the group demotes them the next time they sign in.
 

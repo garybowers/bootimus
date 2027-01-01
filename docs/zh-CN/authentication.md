@@ -107,8 +107,11 @@ bootimus user reset-totp admin
 - 同一用户名在 15 分钟内 **失败 5 次** 后,该用户名被锁定 1 分钟。只要近期的失败仍在窗口内,之后每再失败一次,锁定时间就翻倍,最长 15 分钟。
 - 同一客户端地址在 15 分钟内 **失败 20 次** 后,该地址按同样的规则被锁定。更高的阈值意味着共享的反向代理地址不会因为某一个人的输错而被锁定。
 - 登录成功会清除该用户名的失败计数。
+- 用户曾经成功登录过的地址会为该用户单独计数,因此来自其他地方的错误尝试不会让该用户在常用电脑上被锁定。
 
 锁定期间,API 返回 `429 Too Many Requests` 并带有 `Retry-After` 头,登录页会显示需要等待的时间。错误的凭据仍然返回通常的 `401`,因此响应不会泄露用户名是否存在。失败的尝试会连同用户名和客户端地址写入服务器日志。重启 Bootimus 会清除计数器。OIDC 登录经由身份提供商完成,不计入其中。
+
+**更改密码。** 更改或重置本地用户的密码会结束该用户的其他会话,需要重新登录。API 令牌继续有效;如果令牌可能已泄露,请在 **API Tokens** 下将其删除。
 
 ## 角色
 
@@ -128,7 +131,7 @@ Bootimus 有两种角色:
 满足以下条件的用户是管理员:
 
 - **Local**:其账号勾选了 **Administrator** 复选框
-- **LDAP**:匹配 `BOOTIMUS_LDAP_GROUP_FILTER`(或未设置组过滤器)
+- **LDAP**:匹配 `BOOTIMUS_LDAP_GROUP_FILTER`
 - **OIDC**:属于 `BOOTIMUS_OIDC_ADMIN_GROUPS` 中的某个组,或列在 `BOOTIMUS_OIDC_ADMIN_USERS` 中
 
 其他所有能够登录的用户都是只读的。`GET /api/me` 会返回当前登录用户的角色。
@@ -288,7 +291,11 @@ services:
 1. 用户对象上的 `memberOf` 属性
 2. 如果没有 `memberOf`,则进行一次组搜索查询
 
-如果**未设置** `BOOTIMUS_LDAP_GROUP_FILTER`,所有 LDAP 用户都获得管理员权限。
+如果**未设置** `BOOTIMUS_LDAP_GROUP_FILTER`,LDAP 用户只有只读权限,只有本地管理员可以进行更改。
+
+组名必须完全匹配:`bootimus-admins` 或 `cn=bootimus-admins` 匹配该组,但不匹配 `bootimus-admins-test`。如果不同位置的组同名,请使用完整的 DN,例如 `cn=bootimus-admins,ou=Groups,dc=example,dc=com`。
+
+> **从 0.2.1 或更早版本升级:** 以前未设置组过滤器时,每个 LDAP 用户都是管理员。如果使用 LDAP 登录,请在升级前设置过滤器,或在升级后使用本地管理员账号。
 
 管理员权限会在每次登录时重新评估,因此把某人移出该组后,其下次登录时就会被降级。
 

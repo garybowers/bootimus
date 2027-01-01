@@ -1,11 +1,14 @@
 package tools
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -197,5 +200,26 @@ func TestEmbeddedManifestPassesValidation(t *testing.T) {
 		if !def.valid() {
 			t.Errorf("built-in tool %q has an invalid name or path", def.Name)
 		}
+	}
+}
+
+func TestDownloadChecksTheBuiltInChecksum(t *testing.T) {
+	e := newManagerEnv(t)
+	saved := BuiltInTools
+	t.Cleanup(func() { BuiltInTools = saved })
+	right := fmt.Sprintf("%x", sha256.Sum256([]byte("tool-binary")))
+	if err := e.store.SaveBootTool(&models.BootTool{Name: "demo", DisplayName: "Demo", DownloadURL: e.origin.URL + "/demo.bin"}); err != nil {
+		t.Fatal(err)
+	}
+	for sum, want := range map[string]string{strings.Repeat("0", 64): "SHA-256 mismatch", right: ""} {
+		BuiltInTools = []ToolDefinition{{Name: "demo", DisplayName: "Demo", DownloadURL: e.origin.URL + "/demo.bin", KernelPath: "demo.bin", ArchiveType: "bin", SHA256: sum}}
+		err := e.manager.Download(t.Context(), "demo", nil)
+		if (err == nil) != (want == "") || (err != nil && !strings.Contains(err.Error(), want)) {
+			t.Errorf("with checksum %s: %v", sum, err)
+		}
+		if got := e.manager.IsDownloaded("demo"); got != (want == "") {
+			t.Errorf("with checksum %s the tool is downloaded = %v", sum, got)
+		}
+		os.RemoveAll(filepath.Join(e.dataDir, "tools", "demo"))
 	}
 }

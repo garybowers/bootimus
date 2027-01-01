@@ -109,8 +109,11 @@ Los logins con contraseña (local y LDAP) están limitados en memoria:
 - Tras **5 intentos fallidos** para el mismo usuario en 15 minutos, ese usuario queda bloqueado 1 minuto. Cada fallo adicional mientras los fallos recientes sigan dentro de la ventana duplica el bloqueo, hasta 15 minutos.
 - Tras **20 intentos fallidos** desde la misma dirección cliente en 15 minutos, esa dirección queda bloqueada con el mismo esquema. El umbral más alto evita que la dirección compartida de un reverse proxy quede bloqueada por los errores de una sola persona.
 - Un login correcto borra el contador de fallos del usuario.
+- Una dirección desde la que un usuario ya ha iniciado sesión se cuenta por separado para ese usuario, así que los intentos fallidos desde otros sitios no lo bloquean en su equipo habitual.
 
 Mientras dura el bloqueo, la API responde `429 Too Many Requests` con una cabecera `Retry-After` y la página de login muestra cuánto hay que esperar. Las credenciales incorrectas siguen devolviendo el `401` habitual, así que la respuesta no revela si un usuario existe. Los intentos fallidos se escriben en el log del servidor con el usuario y la dirección cliente. Reiniciar Bootimus borra los contadores. Los inicios de sesión OIDC pasan por el proveedor de identidad y no se cuentan.
+
+**Cambios de contraseña.** Al cambiar o restablecer la contraseña de un usuario local se cierran sus demás sesiones y debe iniciar sesión de nuevo. Los tokens de API siguen funcionando; elimínalos en **API Tokens** si pueden haberse filtrado.
 
 ## Roles
 
@@ -130,7 +133,7 @@ Los usuarios de solo lectura:
 Un usuario es administrador si:
 
 - **Local**: la casilla **Administrator** está marcada en su cuenta
-- **LDAP**: coincide con `BOOTIMUS_LDAP_GROUP_FILTER` (o no hay filtro de grupo definido)
+- **LDAP**: coincide con `BOOTIMUS_LDAP_GROUP_FILTER`
 - **OIDC**: está en alguno de los grupos de `BOOTIMUS_OIDC_ADMIN_GROUPS` o figura en `BOOTIMUS_OIDC_ADMIN_USERS`
 
 Todos los demás que pueden iniciar sesión son de solo lectura. `GET /api/me` devuelve el rol del usuario con la sesión iniciada.
@@ -290,7 +293,11 @@ Si `BOOTIMUS_LDAP_GROUP_FILTER` está definido, solo los usuarios miembros del g
 1. El atributo `memberOf` en el objeto de usuario
 2. Una búsqueda de grupo si `memberOf` no está disponible
 
-Si `BOOTIMUS_LDAP_GROUP_FILTER` **no está definido**, todos los usuarios LDAP obtienen acceso admin.
+Si `BOOTIMUS_LDAP_GROUP_FILTER` **no está definido**, los usuarios LDAP tienen acceso de solo lectura y solo los administradores locales pueden cambiar algo.
+
+El nombre del grupo debe coincidir exactamente: `bootimus-admins` o `cn=bootimus-admins` coincide con ese grupo y no con `bootimus-admins-test`. Usa el DN completo, como `cn=bootimus-admins,ou=Groups,dc=example,dc=com`, si hay grupos con el mismo nombre en sitios distintos.
+
+> **Al actualizar desde 0.2.1 o anterior:** antes, sin filtro de grupo, todos los usuarios LDAP eran administradores. Define el filtro antes de actualizar si inicias sesión con LDAP, o usa después una cuenta de administrador local.
 
 Los derechos de admin se reevalúan en cada login, así que si quitas a alguien del grupo, pierde el rol de admin la próxima vez que inicie sesión.
 

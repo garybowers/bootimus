@@ -37,7 +37,7 @@ func serve(h http.HandlerFunc, method, token string) *httptest.ResponseRecorder 
 	return rec
 }
 
-const clientJSON = `{"success":true,"data":[{"mac_address":"aa:bb","ipmi_host":"10.0.0.9","ipmi_password":"hunter2","config_patch":"secret: x","size":9007199254740993,"client_group":{"name":"rack","ipmi_password":"grouppw","clients":[{"ipmi_password":"nested"}]}}]}`
+const clientJSON = `{"success":true,"data":[{"mac_address":"aa:bb","ipmi_host":"10.0.0.9","ipmi_password":"hunter2","config_patch":"secret: x","auto_install_script":"rootpw unattended","size":9007199254740993,"client_group":{"name":"rack","ipmi_password":"grouppw","clients":[{"ipmi_password":"nested"}]}}]}`
 
 func TestReadMiddlewareMethods(t *testing.T) {
 	m, admin, viewer := newRoleManager(t)
@@ -87,7 +87,7 @@ func TestReadMiddlewareRedactsForViewers(t *testing.T) {
 		t.Fatalf("status not preserved: %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, secret := range []string{"hunter2", "grouppw", "nested", "secret: x", "ipmi_password", "config_patch"} {
+	for _, secret := range []string{"hunter2", "grouppw", "nested", "secret: x", "ipmi_password", "config_patch", "unattended"} {
 		if strings.Contains(body, secret) {
 			t.Errorf("viewer response still contains %q: %s", secret, body)
 		}

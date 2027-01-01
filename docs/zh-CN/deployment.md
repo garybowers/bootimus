@@ -339,7 +339,7 @@ curl -H "Authorization: Bearer $TOKEN" -F backup=@bootimus-backup.tar.gz \
 归档会先经过校验(gzip tar、没有绝对路径或 `..` 路径、没有符号链接、顶层有一个数据库、2 GiB 上限),然后解压到 `<data_dir>/.restore-pending/`。Bootimus 运行期间不会有任何改变:正在使用的数据库无法在运行中的服务器下被替换。恢复会在 Bootimus 下一次启动、打开数据库之前执行:
 
 1. **SQLite**:当前的 `bootimus.db` 被重命名为 `bootimus.db.pre-restore`(替换任何更早的副本),删除 WAL 和日志文件,然后由恢复的数据库取而代之。
-2. **PostgreSQL**:用 `psql` 把转储回放到所配置的数据库。`psql` 必须在 `PATH` 中;Docker 镜像自带 `postgresql-client`,独立安装需要在 `pg_dump` 之外一并安装。备份类型必须与所配置的数据库一致,因此 SQLite 备份无法恢复到 PostgreSQL 部署中。
+2. **PostgreSQL**:用 `psql` 把转储回放到所配置的数据库。`psql` 必须在 `PATH` 中;Docker 镜像自带 `postgresql-client`,独立安装需要在 `pg_dump` 之外一并安装。备份类型必须与所配置的数据库一致,因此 SQLite 备份无法恢复到 PostgreSQL 部署中。上传时和恢复前都会检查转储;如果其中包含 `pg_dump` 写入的表、数据和设置以外的内容(例如 `psql` 命令或函数),则会被拒绝。
 3. 其余文件(引导加载程序集、自动安装文件、自定义文件、驱动包)会复制到数据目录上。同名的现有文件会被替换;备份中没有的文件保持不变。
 
 如果任何一步失败,Bootimus 会记录错误并退出而不启动,暂存的恢复会原地保留,以便你修复原因(例如缺少 `psql`)后重新启动。要放弃恢复,请手动删除 `<data_dir>/.restore-pending/`,或在重启前使用 Settings 页面中的 **Cancel**。

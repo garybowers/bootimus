@@ -109,8 +109,11 @@ Passwort-Logins (lokal und LDAP) werden im Speicher ratenbegrenzt:
 - Nach **5 Fehlversuchen** für denselben Benutzernamen innerhalb von 15 Minuten wird dieser Benutzername für 1 Minute gesperrt. Jeder weitere Fehlversuch, solange die letzten Fehlversuche noch im Zeitfenster liegen, verdoppelt die Sperre, bis zu 15 Minuten.
 - Nach **20 Fehlversuchen** von derselben Client-Adresse innerhalb von 15 Minuten wird diese Adresse nach demselben Schema gesperrt. Die höhere Schwelle sorgt dafür, dass eine gemeinsam genutzte Reverse-Proxy-Adresse nicht durch die Tippfehler einer einzelnen Person gesperrt wird.
 - Ein erfolgreicher Login setzt den Fehlerzähler des Benutzernamens zurück.
+- Eine Adresse, von der sich ein Nutzer schon einmal angemeldet hat, wird für diesen Nutzer getrennt gezählt. Falsche Versuche von anderswo sperren ihn also nicht an seinem üblichen Rechner aus.
 
 Während der Sperre antwortet die API mit `429 Too Many Requests` und einem `Retry-After`-Header, und die Login-Seite zeigt an, wie lange zu warten ist. Falsche Zugangsdaten liefern weiterhin das übliche `401`, die Antwort verrät also nicht, ob ein Benutzername existiert. Fehlversuche werden mit Benutzername und Client-Adresse ins Server-Log geschrieben. Ein Neustart von Bootimus setzt die Zähler zurück. OIDC-Anmeldungen laufen über den Identity-Provider und werden nicht gezählt.
+
+**Passwortänderungen.** Wird das Passwort eines lokalen Nutzers geändert oder zurückgesetzt, enden seine übrigen Sitzungen, und er muss sich neu anmelden. API-Tokens funktionieren weiter; lösche sie unter **API Tokens**, falls sie bekannt geworden sein könnten.
 
 ## Rollen
 
@@ -130,7 +133,7 @@ Schreibgeschützte Nutzer:
 Ein Nutzer ist Administrator, wenn:
 
 - **Lokal**: bei seinem Konto die Checkbox **Administrator** angehakt ist
-- **LDAP**: er auf `BOOTIMUS_LDAP_GROUP_FILTER` passt (oder kein Gruppenfilter gesetzt ist)
+- **LDAP**: er auf `BOOTIMUS_LDAP_GROUP_FILTER` passt
 - **OIDC**: er in einer der `BOOTIMUS_OIDC_ADMIN_GROUPS` ist oder in `BOOTIMUS_OIDC_ADMIN_USERS` aufgeführt wird
 
 Alle anderen, die sich anmelden können, sind schreibgeschützt. `GET /api/me` liefert die Rolle des angemeldeten Nutzers.
@@ -290,7 +293,11 @@ Wenn `BOOTIMUS_LDAP_GROUP_FILTER` gesetzt ist, bekommen nur Nutzer, die Mitglied
 1. Das `memberOf`-Attribut am User-Objekt
 2. Eine Gruppen-Suchanfrage, falls `memberOf` nicht verfügbar ist
 
-Wenn `BOOTIMUS_LDAP_GROUP_FILTER` **nicht gesetzt** ist, bekommen alle LDAP-Nutzer Admin-Zugriff.
+Wenn `BOOTIMUS_LDAP_GROUP_FILTER` **nicht gesetzt** ist, bekommen LDAP-Nutzer nur Lesezugriff, und nur lokale Administratoren können etwas ändern.
+
+Der Gruppenname muss genau übereinstimmen: `bootimus-admins` oder `cn=bootimus-admins` passt auf diese Gruppe und nicht auf `bootimus-admins-test`. Gib den vollständigen DN an, etwa `cn=bootimus-admins,ou=Groups,dc=example,dc=com`, wenn Gruppen an verschiedenen Stellen gleich heißen.
+
+> **Upgrade von 0.2.1 oder älter:** Bisher war ohne Gruppenfilter jeder LDAP-Nutzer Administrator. Setze den Filter vor dem Upgrade, wenn du dich per LDAP anmeldest, oder nutze danach ein lokales Administratorkonto.
 
 Admin-Rechte werden bei jedem Login neu bewertet. Wird jemand aus der Gruppe entfernt, verliert er sie also beim nächsten Login.
 

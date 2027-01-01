@@ -38,8 +38,10 @@ Rien ne change sur le primaire à part la création d'un token pour chaque répl
 1. Ouvre **Users** → **API Tokens** et crée un token nommé d'après le site.
 2. Choisis la portée :
    - `read` suffit pour les clients, images, groupes, cibles SAN, le thème, les profils personnalisés, les outils et les fichiers personnalisés.
-   - `admin` synchronise en plus les **fichiers d'auto-installation** et les mots de passe BMC et CHAP. Avec un token `read`, ces mots de passe arrivent masqués et la réplique garde ce qu'elle a déjà.
+   - `admin` synchronise en plus les **fichiers d'auto-installation**, les scripts enregistrés sur les images et les mots de passe BMC et CHAP. Avec un token `read`, ces mots de passe arrivent masqués et la réplique garde ce qu'elle a déjà.
 3. Copie le secret `btk_...` ; il n'est affiché qu'une fois.
+
+Utilise une adresse `https` pour le primaire. En HTTP simple, le token et tout ce qui est synchronisé peuvent être lus sur le réseau, et la réplique écrit un avertissement dans le log au démarrage.
 
 Sers l'interface d'administration du primaire en HTTPS (`--admin-tls`, voir le [guide de déploiement](deployment.md#sécuriser-linterface-dadministration)) pour que le token ne circule pas en clair.
 

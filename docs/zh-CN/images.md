@@ -348,6 +348,8 @@ Bootimus 自动检测发行版并提取:
 
 某些安装器 ISO(Debian、Ubuntu Server)不包含完整的操作系统 — 它们设计成在安装期间下载软件包。对它们,Bootimus 支持下载官方 netboot 文件。
 
+Debian 和 Kali 的 netboot 文件通过 HTTPS 下载,并与发行版发布的 `SHA256SUMS` 文件核对。如果无法获取该文件或校验和不一致,则不会解压任何内容。内置启动工具在其项目发布校验和时也会以同样方式核对;无法核对的工具会记录在服务器日志中。
+
 ###  检测 Netboot 需求
 
 当你提取 Debian 或 Ubuntu Server 安装器 ISO 时,Bootimus 会检测到它需要 netboot:
@@ -381,7 +383,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download
 Netboot 文件是发行版提供的官方、最小化引导文件:
 
 **Debian netboot**:
-- 来源:`http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+- 来源:`https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 - 大小:~30MB
 - 包含:`vmlinuz`、`initrd.gz`、安装器文件
 
@@ -417,7 +419,7 @@ ISO structure:
 │   └── initrd.gz
 ```
 
-**Netboot URL**:`http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+**Netboot URL**:`https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 
 **引导参数**:`priority=critical ip=dhcp`
 
@@ -679,7 +681,7 @@ sudo umount /mnt
 **解决方案**:
 ```bash
 # Test mirror connectivity
-curl -I http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
+curl -I https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
 
 # Check server logs
 docker logs bootimus | grep -i netboot
