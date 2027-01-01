@@ -156,7 +156,7 @@ jobs:
       - name: Test against PostgreSQL
         env:
           BOOTIMUS_TEST_POSTGRES_DSN: postgres://bootimus:bootimus@localhost:5432/bootimus?sslmode=disable
-        run: go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/ ./internal/mirror/ ./internal/jobs/
+        run: go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/ ./internal/mirror/ ./internal/jobs/ ./internal/configfile/ ./cmd/
 
   docker:
     name: Docker build (no push)
