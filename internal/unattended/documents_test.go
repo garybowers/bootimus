@@ -264,3 +264,15 @@ func TestReadMedia(t *testing.T) {
 		t.Errorf("without a key, Setup asks which edition to install:\n%s", answer)
 	}
 }
+
+func TestInstallNeedsThePasswordsLeftOutOfAConfigurationFile(t *testing.T) {
+	m := testMachine(t, "debian")
+	m.Setup.Accounts[0].PasswordHash, m.Setup.Accounts[0].SealedPassword, m.Setup.Accounts[0].PasswordMissing = "", "", true
+	if _, err := m.Document(DocumentAnswer); err == nil || !strings.Contains(err.Error(), "enter it in the deployment profile") {
+		t.Errorf("Document without the password = %v", err)
+	}
+	m.Masked = true
+	if _, err := m.Document(DocumentAnswer); err != nil {
+		t.Errorf("preview without the password: %v", err)
+	}
+}

@@ -83,6 +83,13 @@ func (m Machine) Document(name string) (string, error) {
 	if m.Setup == nil || m.Setup.System != g.system {
 		return "", fmt.Errorf("this profile is not for %s", m.Distro)
 	}
+	if !m.Masked {
+		for _, account := range m.Setup.Accounts {
+			if account.PasswordMissing {
+				return "", fmt.Errorf("the password for %s is not on this server; enter it in the deployment profile", account.Username)
+			}
+		}
+	}
 	m.expand()
 	if name == DocumentAnswer {
 		return m.answer(g.answerType)

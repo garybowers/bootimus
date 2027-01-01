@@ -1309,3 +1309,20 @@ p.setup-help { margin: 0 0 12px; }
 #node-machines-results li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 #node-machines-results .node-problem { flex-basis: 100%; }
 #node-machines-next { display: block; margin: 0 0 16px; }
+
+.config-file-part { display: grid; gap: 8px; padding: 0 12px 16px; }
+.config-file-part small, .config-note { color: var(--text-secondary); font-size: 13px; margin: 0; }
+.config-file-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.config-summary { font-weight: 600; margin: 0 0 12px; }
+.config-section { margin: 0 0 16px; }
+.config-section h3 { font-size: 15px; margin: 0 0 6px; }
+.config-section ul { list-style: none; margin: 0; padding: 0; }
+.config-section li { padding: 6px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.config-section li ul { padding: 4px 0 0 22px; }
+.config-section li li { border: 0; padding: 2px 0; font-size: 13px; }
+.config-action { font-weight: 600; margin-right: 6px; }
+.config-action.add { color: var(--success); }
+.config-action.change { color: var(--warning); }
+.config-action.delete { color: var(--danger); }
+#config-import-notes:not(:empty), #config-import-prune-group { margin: 12px 0; }
+#config-import-modal [hidden] { display: none; }

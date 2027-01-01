@@ -36,6 +36,8 @@ type InstallAccount struct {
 	SSHKeys        []string `json:"ssh_keys,omitempty"`
 	PasswordHash   string   `json:"password_hash,omitempty"`
 	SealedPassword string   `json:"sealed_password,omitempty"`
+
+	PasswordMissing bool `json:"password_missing,omitempty"`
 }
 
 func (a InstallAccount) HasPassword() bool {

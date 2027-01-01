@@ -227,7 +227,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 227
+        "x-bootimus-order": 230
       }
     },
     "/api/auth-info": {
@@ -933,7 +933,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 217
+        "x-bootimus-order": 220
       }
     },
     "/api/client-groups": {
@@ -2471,6 +2471,148 @@
         "x-bootimus-order": 173
       }
     },
+    "/api/config/export": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Download the configuration as one YAML file, without accounts, tokens and saved passwords.",
+        "operationId": "getApiConfigExport",
+        "parameters": [
+          {
+            "name": "auto_install",
+            "in": "query",
+            "description": "true includes the auto-install files, which can contain passwords",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 214
+      }
+    },
+    "/api/config/import": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Import a configuration file. Saved passwords are kept, and nothing is deleted unless prune is true.",
+        "operationId": "postApiConfigImport",
+        "parameters": [
+          {
+            "name": "prune",
+            "in": "query",
+            "description": "true also deletes the items that are not in the file",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "Revision from the preview; the import is refused with 409 if the configuration has changed since",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "config=@bootimus-export.yaml",
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "config=@bootimus-export.yaml": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 216
+      }
+    },
+    "/api/config/import/preview": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Show what importing a configuration file would change, without changing anything.",
+        "operationId": "postApiConfigImportPreview",
+        "parameters": [
+          {
+            "name": "prune",
+            "in": "query",
+            "description": "true also deletes the items that are not in the file",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "config=@bootimus-export.yaml",
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "config=@bootimus-export.yaml": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "x-bootimus-public": false,
+        "x-bootimus-readonly": false,
+        "x-bootimus-order": 215
+      }
+    },
     "/api/deployment-profiles": {
       "delete": {
         "tags": [
@@ -3659,7 +3801,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 214
+        "x-bootimus-order": 217
       },
       "put": {
         "tags": [
@@ -3692,7 +3834,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 215
+        "x-bootimus-order": 218
       }
     },
     "/api/housekeeping/run": {
@@ -3716,7 +3858,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 216
+        "x-bootimus-order": 219
       }
     },
     "/api/images": {
@@ -4912,7 +5054,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 224
+        "x-bootimus-order": 227
       }
     },
     "/api/logs/buffer": {
@@ -4936,7 +5078,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 226
+        "x-bootimus-order": 229
       }
     },
     "/api/logs/stream": {
@@ -4960,7 +5102,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 225
+        "x-bootimus-order": 228
       }
     },
     "/api/me": {
@@ -6611,7 +6753,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 228
+        "x-bootimus-order": 231
       }
     },
     "/api/proxydhcp/events/clear": {
@@ -6635,7 +6777,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 230
+        "x-bootimus-order": 233
       }
     },
     "/api/proxydhcp/stream": {
@@ -6659,7 +6801,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 229
+        "x-bootimus-order": 232
       }
     },
     "/api/replica/status": {
@@ -6683,7 +6825,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 222
+        "x-bootimus-order": 225
       }
     },
     "/api/replica/sync": {
@@ -6707,7 +6849,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 223
+        "x-bootimus-order": 226
       }
     },
     "/api/san-targets": {
@@ -7153,7 +7295,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 221
+        "x-bootimus-order": 224
       }
     },
     "/api/sync/boot-verifiers": {
@@ -7177,7 +7319,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": false,
-        "x-bootimus-order": 219
+        "x-bootimus-order": 222
       }
     },
     "/api/sync/manifest": {
@@ -7201,7 +7343,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 218
+        "x-bootimus-order": 221
       }
     },
     "/api/sync/tool-files": {
@@ -7236,7 +7378,7 @@
         },
         "x-bootimus-public": false,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 220
+        "x-bootimus-order": 223
       }
     },
     "/api/theme": {
@@ -8077,7 +8219,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 233
+        "x-bootimus-order": 236
       }
     },
     "/autoinstall/{filename}": {
@@ -8112,7 +8254,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 238
+        "x-bootimus-order": 241
       }
     },
     "/boot-auth": {
@@ -8147,7 +8289,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 247
+        "x-bootimus-order": 250
       }
     },
     "/boot-event": {
@@ -8214,7 +8356,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 235
+        "x-bootimus-order": 238
       }
     },
     "/boot-menu-image": {
@@ -8264,7 +8406,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 232
+        "x-bootimus-order": 235
       }
     },
     "/boot/{cache_dir}/{path}": {
@@ -8308,7 +8450,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 237
+        "x-bootimus-order": 240
       }
     },
     "/bootenv/{filename}": {
@@ -8343,7 +8485,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 241
+        "x-bootimus-order": 244
       }
     },
     "/diskimage/callback": {
@@ -8403,7 +8545,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 245
+        "x-bootimus-order": 248
       }
     },
     "/diskimage/job": {
@@ -8438,7 +8580,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 244
+        "x-bootimus-order": 247
       }
     },
     "/files/{filename}": {
@@ -8473,7 +8615,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 240
+        "x-bootimus-order": 243
       }
     },
     "/health": {
@@ -8548,7 +8690,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 239
+        "x-bootimus-order": 242
       }
     },
     "/inventory": {
@@ -8583,7 +8725,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 234
+        "x-bootimus-order": 237
       }
     },
     "/isos/{filename}": {
@@ -8618,7 +8760,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 236
+        "x-bootimus-order": 239
       }
     },
     "/logout": {
@@ -8694,7 +8836,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 246
+        "x-bootimus-order": 249
       }
     },
     "/menu.ipxe": {
@@ -8728,7 +8870,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 231
+        "x-bootimus-order": 234
       }
     },
     "/metrics": {
@@ -8787,7 +8929,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 243
+        "x-bootimus-order": 246
       }
     },
     "/tools/{path}": {
@@ -8822,7 +8964,7 @@
         },
         "x-bootimus-public": true,
         "x-bootimus-readonly": true,
-        "x-bootimus-order": 242
+        "x-bootimus-order": 245
       }
     }
   },

@@ -63,6 +63,7 @@ export const dialogs: Array<[string, string]> = [
   ['mirror-pin-modal', `mirrorDetail = { name: 'a', format: 'pacman', channels: [{ name: 'testing' }, { name: 'stable' }], snapshots: [] }; openMirrorPinForm('hold', { packages: [{ name: 'curl', version: '8.1-1' }] }); mirrorDetail = null`],
   ['mirror-location-modal', 'showMirrorLocationForm()'],
   ['mirror-move-modal', "document.getElementById('mirror-move-title').textContent = 'Move example'; showModal('mirror-move-modal')"],
+  ['config-import-modal', `configImport = { request: 0 }; showConfigurationOutcome({ result: { applied: false, changes: [{ section: 'clients', key: 'aa:bb:cc:dd:ee:ff', name: 'lab-01', action: 'change', fields: [{ field: 'name', from: 'a', to: 'b' }] }, { section: 'schedules', key: 'Nightly', name: 'Nightly', action: 'add' }, { section: 'images', key: 'a.iso', name: 'a.iso', action: 'delete' }], extra: [{ name: 'a.iso' }], kept: [], notes: [{ code: 'bmc_password', section: 'clients', name: 'lab-01' }] } }); openModal('config-import-modal')`],
   ['about-modal', 'showAbout()'],
 ];
 
