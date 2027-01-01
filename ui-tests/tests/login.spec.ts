@@ -26,3 +26,23 @@ test('logout returns to the login page', async ({ page }) => {
   await expect(page.locator('#login-screen')).toBeVisible();
   await expect(page.locator('#login-form')).toBeVisible();
 });
+
+test('a sign-in link only works after single sign-on was started here', async ({ page }) => {
+  await loginAsAdmin(page);
+  const token = await page.evaluate(() => localStorage.getItem('bootimus_token'));
+  expect(token).toBeTruthy();
+  await page.evaluate(() => localStorage.clear());
+  await page.route('**/api/auth-info', route => route.fulfill({
+    json: { success: true, data: [{ id: 'local', name: 'Local' }, { id: 'oidc', name: 'SSO', type: 'redirect', url: '/api/oidc/login' }] },
+  }));
+  await page.route('**/api/oidc/login', route => route.fulfill({ status: 302, headers: { location: `/#oidc_token=${token}` } }));
+
+  await page.goto('about:blank');
+  await page.goto(`/#oidc_token=${token}`);
+  await expect(page.locator('#login-error')).toContainText('not started in this browser');
+  await expect(page.locator('#main-app')).toBeHidden();
+
+  await page.getByRole('link', { name: 'Sign in with SSO' }).click();
+  await expect(page.locator('#main-app')).toBeVisible();
+  await expect(page.locator('#current-username')).toHaveText(credentials.adminUser);
+});
