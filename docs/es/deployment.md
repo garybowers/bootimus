@@ -376,7 +376,21 @@ bootimus config import bootimus-export.yaml
 - En un script, añade `--yes` para aplicar los cambios sin preguntar.
 - Tras importar desde la línea de comandos, reinicia el servidor si está en marcha para que las programaciones y las réplicas usen los nuevos ajustes. Importar desde la interfaz de administración no requiere reinicio.
 
-En un servidor nuevo, inicia Bootimus una vez, añade las ISO, extráelas e importa el archivo al final, porque extraer una ISO restablece sus ajustes de arranque.
+#### Las ISO en un servidor nuevo
+
+Las ISO son demasiado grandes para el archivo, así que este solo las describe: nombre, ajustes de arranque, suma SHA-256 y dirección de descarga. Bootimus recuerda la dirección de cada ISO que descarga. Para una que subiste o copiaste, introdúcela en **Dirección de descarga**, en las propiedades de la imagen. Los nombres de usuario, las contraseñas y todo lo que sigue a un `?` se quitan de la dirección antes de guardarla.
+
+Después de importar, el diálogo y la página **Images** muestran las ISO que faltan. Para cada una puedes:
+
+- pulsar **Descargar**, tras cambiar la dirección si ya no funciona
+- o copiar el archivo en la ruta indicada, pulsar **Volver a mirar** y después **Comprobar y extraer**
+
+**Preparar todas** lo hace con todas las imágenes que tienen una dirección o un archivo copiado. En la línea de comandos, añade `--download-isos`: el servidor en marcha empieza en menos de 15 segundos, o la próxima vez que se inicie.
+
+Bootimus compara cada archivo con la suma, extrae sus archivos de arranque y conserva los ajustes de arranque importados. Los archivos netboot de Debian y Kali se descargan de nuevo si el servidor anterior los tenía. Hasta que una imagen está lista, no aparece en el menú de arranque y un escaneo no la elimina.
+
+> [!NOTE]
+> Las distribuciones retiran las versiones antiguas y los enlaces de descarga de Windows caducan, así que algunas direcciones dejan de funcionar. Si el archivo no es el mismo, Bootimus no lo usa salvo que pulses **Usarla de todos modos**. Las ISO subidas o copiadas antes de la versión 0.2.2 no tienen suma en el archivo, salvo que las hayas verificado. Las que se descargaron antes de esa versión no tienen dirección, así que introdúcela tú.
 
 ## Proteger la interfaz admin
 

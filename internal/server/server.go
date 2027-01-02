@@ -172,6 +172,7 @@ type Server struct {
 	replica               *replica.Syncer
 	mirrors               *mirror.Manager
 	jobs                  *jobs.Manager
+	stopImageRequests     context.CancelFunc
 	catalogue             *catalogue.Checker
 	bootLogDedup          map[string]time.Time
 	newMachines           machineLimit
@@ -979,6 +980,7 @@ func (s *Server) Shutdown() error {
 	}
 
 	if s.jobs != nil {
+		s.stopImageRequests()
 		s.jobs.Stop()
 		log.Println("Background jobs stopped")
 	}
@@ -1905,6 +1907,7 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/users/totp/reset", adminWrap(adminHandler.ResetUserTOTP))
 
 	mux.HandleFunc("/api/images/download", adminWrap(adminHandler.DownloadISO))
+	mux.HandleFunc("/api/images/prepare", adminWrap(adminHandler.PrepareImages))
 	mux.HandleFunc("/api/images/verify", adminWrap(adminHandler.VerifyImage))
 	mux.HandleFunc("/api/jobs", readWrap(adminHandler.ListJobs))
 	mux.HandleFunc("/api/jobs/cancel", adminWrap(adminHandler.CancelJob))
@@ -3068,6 +3071,9 @@ func (s *Server) startJobs(adminHandler *admin.Handler) {
 	if err := adminHandler.StartJobs(); err != nil {
 		log.Printf("Jobs: failed to read earlier jobs: %v", err)
 	}
+	ctx, stop := context.WithCancel(context.Background())
+	s.stopImageRequests = stop
+	go adminHandler.WatchRequestedImages(ctx)
 }
 
 func (s *Server) startReplica(adminHandler *admin.Handler) {

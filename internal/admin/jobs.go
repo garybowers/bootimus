@@ -22,6 +22,7 @@ const (
 	jobNetbootFiles  = "netboot_files"
 	jobToolDownload  = "tool_download"
 	jobNodeImage     = "node_image_download"
+	jobImportedImage = "imported_image"
 
 	queueImages     = "images"
 	queueAssets     = "assets"
@@ -55,11 +56,13 @@ func (h *Handler) StartJobs() error {
 	h.Jobs.Register(jobNetbootFiles, jobs.Definition{Queue: queueAssets, Run: h.runNetbootDownload, Interrupted: removeWorkFile})
 	h.Jobs.Register(jobToolDownload, jobs.Definition{Queue: queueAssets, Run: h.runToolDownload})
 	h.Jobs.Register(jobNodeImage, jobs.Definition{Queue: queueAssets, Run: h.runNodeImageDownload})
-	h.Jobs.Register(jobBootFiles, jobs.Definition{Queue: queueExtraction, Run: h.runExtraction, Interrupted: func(job *models.Job) {
+	discardExtraction := func(job *models.Job) {
 		if job.WorkPath != "" {
 			h.discardPartialExtraction(job.Target, job.WorkPath)
 		}
-	}})
+	}
+	h.Jobs.Register(jobBootFiles, jobs.Definition{Queue: queueExtraction, Run: h.runExtraction, Interrupted: discardExtraction})
+	h.Jobs.Register(jobImportedImage, jobs.Definition{Queue: queueExtraction, Run: h.runImportedImage, Interrupted: discardExtraction})
 	if h.Mirrors != nil {
 		h.Jobs.AddSource("mirror", MirrorJobs{h.Mirrors})
 	}
@@ -249,7 +252,7 @@ func (h *Handler) discardPartialExtraction(filename, workPath string) {
 	if err != nil {
 		return
 	}
-	if image.BootMethod == "kernel" {
+	if image.BootMethod == "kernel" && !image.Unfinished() {
 		image.BootMethod = "sanboot"
 	}
 	image.Extracted = false

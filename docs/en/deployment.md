@@ -376,7 +376,21 @@ bootimus config import bootimus-export.yaml
 - In a script, add `--yes` to apply the changes without a question.
 - After an import on the command line, restart a running server so that schedules and mirrors use the new settings. An import in the admin interface needs no restart.
 
-On a new server, start Bootimus once, add the ISOs and extract them, and import the file last, because extracting an ISO resets its boot settings.
+#### ISOs on a new server
+
+ISOs are too large for the file, so it only describes them: name, boot settings, SHA-256 checksum and download address. Bootimus remembers the address of every ISO it downloads. For one that you uploaded or copied, enter it under **Download address** in the image properties. User names, passwords and everything after a `?` are removed from the address before it is saved.
+
+After an import, the dialog and the **Images** page list the ISOs that are missing. For each one you can:
+
+- click **Download**, after changing the address if it no longer works
+- or copy the file to the path shown, click **Look Again** and then **Check and Extract**
+
+**Prepare All** does this for every image that has an address or a copied file. On the command line, add `--download-isos`: the running server picks up the work within 15 seconds, or when it next starts.
+
+Bootimus compares each file with the checksum, extracts its boot files and keeps the imported boot settings. Debian and Kali netboot files are downloaded again if the old server had them. Until an image is ready, it stays out of the boot menu, and a scan does not remove it.
+
+> [!NOTE]
+> Distributions remove old releases, and Windows download links expire, so some addresses stop working. If the file you get is not the same one, Bootimus does not use it unless you click **Use It Anyway**. ISOs that were uploaded or copied before version 0.2.2 have no checksum in the file unless you verified them. ISOs downloaded before that version have no address in it, so enter it yourself.
 
 ## Securing the Admin Interface
 

@@ -1326,3 +1326,15 @@ p.setup-help { margin: 0 0 12px; }
 .config-action.delete { color: var(--danger); }
 #config-import-notes:not(:empty), #config-import-prune-group { margin: 12px 0; }
 #config-import-modal [hidden] { display: none; }
+.waiting-images { margin: 0 12px 16px; padding: 12px 16px; border: 1px solid var(--border); border-left: 4px solid var(--warning); border-radius: 6px; }
+.waiting-images[hidden], .waiting-images [hidden] { display: none; }
+#config-import-modal .waiting-images { margin: 0 0 16px; }
+.waiting-images h3 { font-size: 15px; margin: 0 0 4px; }
+.waiting-images p { color: var(--text-secondary); font-size: 13px; margin: 0; }
+.waiting-images ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.waiting-images li { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 14px; overflow-wrap: anywhere; }
+.waiting-images small, .waiting-sum { color: var(--text-secondary); font-size: 12px; }
+.waiting-address { display: grid; gap: 4px; font-size: 13px; }
+.waiting-status, .waiting-buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.waiting-status .job-bar { flex: 1 1 160px; }
+.waiting-error { flex-basis: 100%; color: var(--danger); }

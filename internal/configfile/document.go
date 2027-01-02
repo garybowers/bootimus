@@ -79,6 +79,12 @@ type Image struct {
 	AutoInstallChoices   []string `yaml:"auto_install_choices,omitempty"`
 	AutoInstallScript    *string  `yaml:"auto_install_script,omitempty"`
 	AutoInstallType      string   `yaml:"auto_install_script_type,omitempty"`
+	SourceURL            string   `yaml:"source_url,omitempty"`
+	SHA256               string   `yaml:"sha256,omitempty"`
+	CatalogueID          string   `yaml:"catalogue_id,omitempty"`
+	CatalogueRelease     string   `yaml:"catalogue_release,omitempty"`
+	Extracted            bool     `yaml:"extracted,omitempty"`
+	NetbootFiles         bool     `yaml:"netboot_files,omitempty"`
 }
 
 type SANTarget struct {

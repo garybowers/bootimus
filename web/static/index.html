@@ -634,6 +634,12 @@
                             Clear
                         </button>
                     </div>
+                    <section class="waiting-images" data-waiting-images="now" hidden>
+                        <h3 tabindex="-1"></h3>
+                        <p data-i18n="waiting.intro"></p>
+                        <ul></ul>
+                        <button type="button" class="btn" data-waiting-all data-waiting-action="all" data-i18n="waiting.all"></button>
+                    </section>
                     <div id="images-table" class="loading">
                         <div class="spinner"></div>
                         Loading images...
@@ -3012,6 +3018,12 @@
                 </div>
 
                 <div class="form-group">
+                    <label for="image-props-source-url" data-i18n="waiting.address">Download address</label>
+                    <input type="url" id="image-props-source-url" class="form-control" placeholder="https://" aria-describedby="image-props-source-url-help">
+                    <small id="image-props-source-url-help" style="color: var(--text-muted);" data-i18n="waiting.address_help"></small>
+                </div>
+
+                <div class="form-group">
                     <label for="image-props-group" data-i18n="props.field.group">Group Assignment</label>
                     <select id="image-props-group" class="form-control">
                         <option value="" data-i18n="props.field.group_unassigned">Unassigned</option>
@@ -3872,6 +3884,12 @@
             </div>
             <p id="config-import-kept" class="config-note"></p>
             <div id="config-import-notes"></div>
+            <section id="config-import-isos" class="waiting-images" data-waiting-images="later" hidden>
+                <h3 tabindex="-1"></h3>
+                <p data-i18n="waiting.intro"></p>
+                <ul></ul>
+                <button type="button" class="btn" data-waiting-all data-waiting-action="all" data-i18n="waiting.all"></button>
+            </section>
             <div class="config-file-row">
                 <button type="button" class="btn btn-primary" id="config-import-apply" onclick="applyConfigurationImport()" data-i18n="config.apply">Apply Changes</button>
                 <button type="button" class="btn" id="config-import-close" onclick="closeModal('config-import-modal')" data-i18n="common.cancel">Cancel</button>
@@ -3903,6 +3921,7 @@
     <script src="installs.js"></script>
     <script src="answer-files.js"></script>
     <script src="config-file.js"></script>
+    <script src="waiting-images.js"></script>
     <script src="boot-menu-emulator.js"></script>
     <script src="boot-menu-layout.js"></script>
     <script src="boot-menu.js"></script>

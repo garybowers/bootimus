@@ -376,7 +376,21 @@ bootimus config import bootimus-export.yaml
 - In einem Skript wendet `--yes` die Änderungen ohne Rückfrage an.
 - Starte einen laufenden Server nach einem Import auf der Kommandozeile neu, damit Zeitpläne und Spiegel die neuen Einstellungen verwenden. Ein Import in der Admin-Oberfläche braucht keinen Neustart.
 
-Auf einem neuen Server startest du Bootimus einmal, fügst die ISOs hinzu, extrahierst sie und importierst die Datei zuletzt, denn das Extrahieren setzt die Boot-Einstellungen eines ISOs zurück.
+#### ISOs auf einem neuen Server
+
+ISOs sind zu groß für die Datei, deshalb beschreibt sie diese nur: Name, Boot-Einstellungen, SHA-256-Prüfsumme und Download-Adresse. Bootimus merkt sich die Adresse jeder ISO, die es herunterlädt. Bei hochgeladenen oder kopierten ISOs trägst du sie in den Image-Eigenschaften unter **Download-Adresse** ein. Benutzernamen, Passwörter und alles nach einem `?` werden vor dem Speichern aus der Adresse entfernt.
+
+Nach einem Import zeigen der Dialog und die Seite **Images**, welche ISOs fehlen. Für jede kannst du:
+
+- auf **Herunterladen** klicken und vorher die Adresse ändern, falls sie nicht mehr funktioniert
+- oder die Datei an den angezeigten Pfad kopieren, auf **Erneut nachsehen** und dann auf **Prüfen und entpacken** klicken
+
+**Alle vorbereiten** erledigt das für jedes Image mit einer Adresse oder einer kopierten Datei. Auf der Kommandozeile gibst du `--download-isos` an: Der laufende Server beginnt innerhalb von 15 Sekunden damit, sonst beim nächsten Start.
+
+Bootimus vergleicht jede Datei mit der Prüfsumme, entpackt die Startdateien und behält die importierten Boot-Einstellungen. Netboot-Dateien für Debian und Kali werden erneut heruntergeladen, wenn der alte Server sie hatte. Bis ein Image bereit ist, fehlt es im Bootmenü, und ein Scan entfernt es nicht.
+
+> [!NOTE]
+> Distributionen entfernen alte Versionen, und Download-Links für Windows laufen ab. Manche Adressen funktionieren deshalb irgendwann nicht mehr. Ist die Datei nicht dieselbe, verwendet Bootimus sie nur, wenn du auf **Trotzdem verwenden** klickst. ISOs, die vor Version 0.2.2 hochgeladen oder kopiert wurden, haben in der Datei nur dann eine Prüfsumme, wenn du sie geprüft hast. Bei ISOs, die vor dieser Version heruntergeladen wurden, fehlt die Adresse; trage sie selbst ein.
 
 ## Admin-Oberfläche absichern
 

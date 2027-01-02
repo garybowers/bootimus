@@ -233,6 +233,13 @@ func (s *state) readImages(store storage.Storage) error {
 			Distro: i.Distro, BootMethod: i.BootMethod, BootParams: i.BootParams, KernelOverride: i.KernelOverride, InitrdOverride: i.InitrdOverride,
 			BootScript: i.BootScript, AutoInstallFile: i.AutoInstallFile, AutoInstallChoices: i.AutoInstallChoices,
 			AutoInstallType: i.AutoInstallScriptType,
+			SourceURL:       i.SourceURL, SHA256: i.Checksum, CatalogueID: i.CatalogueID, CatalogueRelease: i.CatalogueRelease,
+			Extracted: i.Extracted || usesBootFiles(i.BootMethod), NetbootFiles: i.NetbootAvailable,
+		}
+		if p := i.Pending; p != nil {
+			image.SHA256 = orText(p.SHA256, image.SHA256)
+			image.Extracted = image.Extracted || p.Extract
+			image.NetbootFiles = image.NetbootFiles || p.Netboot
 		}
 		if i.GroupID != nil {
 			image.Group = s.imageGroups[*i.GroupID]
@@ -256,6 +263,8 @@ func (s *state) readImages(store storage.Storage) error {
 	sortBy(s.document.Images, func(i Image) string { return i.Filename })
 	return nil
 }
+
+func usesBootFiles(method string) bool { return method == "kernel" || method == "nfs" }
 
 func (s *state) readDeploymentProfiles(store storage.Storage) error {
 	disks, err := store.ListDiskImages()

@@ -2716,6 +2716,7 @@ async function loadImages() {
                 groups = groupsData.data || [];
             }
 
+            renderWaitingImages();
             renderImagesTable();
         }
     } catch (err) {
@@ -6250,6 +6251,7 @@ async function showImagePropertiesModal(filename, opts) {
     logoEl.onerror = () => { logoEl.onerror = null; logoEl.src = DISTRO_LOGO_FALLBACK; };
     document.getElementById('image-props-display-name').value = img.name || '';
     document.getElementById('image-props-description').value = img.description || '';
+    document.getElementById('image-props-source-url').value = img.source_url || '';
     document.getElementById('image-props-order').value = img.order || 0;
     const bootMethodSelect = document.getElementById('image-props-boot-method');
     const isUKI = img.boot_method === 'uki';
@@ -6759,6 +6761,7 @@ async function saveImageProperties(opts) {
     const updates = {
         name: displayName,
         description: description,
+        source_url: document.getElementById('image-props-source-url').value.trim(),
         group_id: groupId ? parseInt(groupId) : null,
         order: order,
         boot_method: bootMethod,

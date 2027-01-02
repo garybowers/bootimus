@@ -131,19 +131,22 @@ function showConfigurationOutcome({ result, problems }) {
         else if (!result.changes.length) summary = t('config.no_changes');
         element('summary').textContent = summary;
         element('changes').innerHTML = renderConfigChanges(result.changes);
-        element('notes').innerHTML = renderConfigNotes(result.notes);
+        element('notes').innerHTML = renderConfigNotes(result.applied ? result.notes.filter(note => !WAITING_NOTES.includes(note.code)) : result.notes);
         element('kept').textContent = open && result.kept.length
             ? t('config.kept', { names: result.kept.map(item => item.name).join(', ') }) : '';
         element('prune-label').textContent = t('config.prune', { n: result.extra.length });
     }
 
+    element('isos').dataset.waitingImages = result?.applied ? 'now' : 'later';
+    renderWaitingImages();
     element('prune-group').hidden = !open || !result.extra.length;
     const apply = element('apply');
-    apply.hidden = !open || !result.changes.length;
+    apply.hidden = !open || !result.changes.length && !result.waiting;
     apply.disabled = false;
     if (!apply.hidden) {
         const deletes = count('delete');
-        apply.textContent = deletes ? t('config.apply_delete', { n: deletes }) : t('config.apply');
+        const label = result.changes.length ? 'config.apply' : 'config.apply_isos';
+        apply.textContent = deletes ? t('config.apply_delete', { n: deletes }) : t(label);
         apply.classList.toggle('btn-danger', deletes > 0);
         apply.classList.toggle('btn-primary', deletes === 0);
     }

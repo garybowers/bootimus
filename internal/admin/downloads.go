@@ -235,6 +235,9 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 	}
 
 	run.Stage(stageSaving)
+	if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
+		return err
+	}
 	if err := download.Commit(workFile, destPath); err != nil {
 		return err
 	}
@@ -242,7 +245,7 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 	if err := h.registerDownload(req, syncFile, result.SHA256, expected != ""); err != nil {
 		return fmt.Errorf("the file was saved but could not be added to the library: %w", err)
 	}
-	return nil
+	return h.continueImportedImage(req.Filename)
 }
 
 func (h *Handler) registerDownload(req imageDownload, file models.SyncFile, checksum string, verified bool) error {
@@ -263,6 +266,13 @@ func (h *Handler) registerDownload(req imageDownload, file models.SyncFile, chec
 	image.UpdateVersion = ""
 	image.UpdateFilename = ""
 	image.UpdateURL = ""
+	if source, err := models.SourceAddress(req.URL); err == nil {
+		image.SourceURL = source
+	}
+	if image.Pending != nil {
+		image.Pending.SHA256, image.Pending.Missing, image.Pending.Requested = "", false, false
+		image.SettlePending()
+	}
 	if req.Description != "" {
 		image.Description = req.Description
 	}
