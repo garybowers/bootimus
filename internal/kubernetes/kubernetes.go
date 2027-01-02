@@ -76,8 +76,8 @@ func ProvidersInfo() []ProviderInfo {
 }
 
 func Hostname(client *models.Client) string {
-	if client.Name != "" {
-		return client.Name
+	if name := models.SingleLine(client.Name); name != "" {
+		return name
 	}
 	suffix := strings.ReplaceAll(client.MACAddress, ":", "")
 	if len(suffix) > 6 {

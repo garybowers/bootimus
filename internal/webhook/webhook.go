@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"time"
 
@@ -100,20 +102,36 @@ func (n *Notifier) deliver(url string, ev Event) {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	if err != nil {
-		log.Printf("webhook: build request failed: %v", err)
+		log.Printf("webhook: build request failed: %v", withoutAddress(err))
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "bootimus-webhook/1")
 	resp, err := n.client.Do(req)
 	if err != nil {
-		log.Printf("webhook: POST %s failed: %v", url, err)
+		log.Printf("webhook: POST to %s failed: %v", hostOf(url), withoutAddress(err))
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		log.Printf("webhook: POST %s returned HTTP %d", url, resp.StatusCode)
+		log.Printf("webhook: POST to %s returned HTTP %d", hostOf(url), resp.StatusCode)
 		return
 	}
-	log.Printf("webhook: delivered %s to %s", ev.Event, url)
+	log.Printf("webhook: delivered %s to %s", ev.Event, hostOf(url))
+}
+
+func hostOf(address string) string {
+	parsed, err := neturl.Parse(address)
+	if err != nil || parsed.Host == "" {
+		return "the webhook address"
+	}
+	return parsed.Host
+}
+
+func withoutAddress(err error) error {
+	var failed *neturl.Error
+	if errors.As(err, &failed) {
+		return failed.Err
+	}
+	return err
 }

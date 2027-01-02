@@ -74,11 +74,26 @@ func extractWithBsdtar(ctx context.Context, isoPath, destDir string, progress *P
 
 	waitErr := cmd.Wait()
 	makeTreeWritable(destDir)
+	if err := dropUnsafeEntries(destDir); err != nil {
+		return err
+	}
 	if waitErr != nil {
 		return fmt.Errorf("bsdtar failed: %w (%s)", waitErr, strings.Join(messages, "; "))
 	}
 	if entries == 0 {
 		return fmt.Errorf("bsdtar extracted nothing from %s", isoPath)
+	}
+	return nil
+}
+
+func dropUnsafeEntries(destDir string) error {
+	removed, err := pathsafe.RemoveUnsafeEntries(destDir)
+	if len(removed) > 0 {
+		shown := removed[:min(len(removed), 5)]
+		log.Printf("Warning: removed %d link(s) or special file(s) that lead outside %s: %s", len(removed), destDir, strings.Join(shown, ", "))
+	}
+	if err != nil {
+		return fmt.Errorf("check the extracted files: %w", err)
 	}
 	return nil
 }
@@ -134,10 +149,16 @@ func extractTreeViaISO9660(ctx context.Context, isoPath, destDir string) error {
 		return err
 	}
 	defer dest.Close()
-	return extractTreeNode(ctx, root, dest, ".")
+	return extractTreeNode(ctx, root, dest, ".", 0)
 }
 
-func extractTreeNode(ctx context.Context, node *iso9660.File, dest *os.Root, destRel string) error {
+func extractTreeNode(ctx context.Context, node *iso9660.File, dest *os.Root, destRel string, depth int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if depth > maxFolderDepth {
+		return fmt.Errorf("%w: folders are nested too deeply", ErrUnsafeEntry)
+	}
 	if node.IsDir() {
 		if err := dest.MkdirAll(destRel, 0755); err != nil {
 			return err
@@ -154,7 +175,7 @@ func extractTreeNode(ctx context.Context, node *iso9660.File, dest *os.Root, des
 			if !pathsafe.EntryName(name) {
 				return fmt.Errorf("%w: %q", ErrUnsafeEntry, name)
 			}
-			if err := extractTreeNode(ctx, child, dest, filepath.Join(destRel, name)); err != nil {
+			if err := extractTreeNode(ctx, child, dest, filepath.Join(destRel, name), depth+1); err != nil {
 				return err
 			}
 		}

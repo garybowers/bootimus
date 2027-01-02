@@ -38,8 +38,10 @@ En el primario no cambia nada más allá de crear un token para cada réplica:
 1. Abre **Users** → **API Tokens** y crea un token con el nombre de la sede.
 2. Elige el ámbito:
    - `read` basta para clientes, imágenes, grupos, destinos SAN, el tema, los perfiles personalizados, las herramientas y los archivos personalizados.
-   - `admin` sincroniza además los **archivos de auto-instalación** y las contraseñas BMC y CHAP. Con un token `read` esas contraseñas llegan redactadas y la réplica conserva lo que ya tiene.
+   - `admin` sincroniza además los **archivos de auto-instalación**, los scripts guardados en imágenes y las contraseñas BMC y CHAP. Con un token `read` esas contraseñas llegan redactadas y la réplica conserva lo que ya tiene.
 3. Copia el secreto `btk_...`; se muestra una sola vez.
+
+Usa una dirección `https` para el primario. Con HTTP sin cifrar, el token y todo lo que se sincroniza se puede leer en la red, y la réplica escribe un aviso en el log al arrancar.
 
 Sirve la interfaz de administración del primario por HTTPS (`--admin-tls`, consulta la [guía de despliegue](deployment.md#proteger-la-interfaz-admin)) para que el token no viaje en texto claro.
 

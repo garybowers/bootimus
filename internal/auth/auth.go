@@ -2,7 +2,9 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -41,8 +43,9 @@ func (m *Manager) limiter() *loginLimiter {
 }
 
 type Claims struct {
-	Username string `json:"username"`
-	IsAdmin  bool   `json:"is_admin"`
+	Username   string `json:"username"`
+	IsAdmin    bool   `json:"is_admin"`
+	Credential string `json:"credential,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -77,6 +80,9 @@ func NewManager(userStore database.UserStore, ldapConfig *LDAPConfig, oidcConfig
 	if ldapConfig != nil && ldapConfig.IsConfigured() {
 		m.ldapConfig = ldapConfig
 		log.Printf("LDAP authentication enabled (server: %s)", m.ldapConfig.serverURL())
+		if strings.TrimSpace(m.ldapConfig.GroupFilter) == "" {
+			log.Println("LDAP: No admin group configured; LDAP users have read-only access until BOOTIMUS_LDAP_GROUP_FILTER names one")
+		}
 	}
 
 	if oidcConfig != nil && oidcConfig.IsConfigured() {
@@ -115,9 +121,14 @@ func NewManager(userStore database.UserStore, ldapConfig *LDAPConfig, oidcConfig
 }
 
 func (m *Manager) GenerateToken(username string, isAdmin bool) (string, error) {
+	credential := ""
+	if user, err := m.userStore.GetUser(username); err == nil {
+		credential = m.credentialMark(user)
+	}
 	claims := &Claims{
-		Username: username,
-		IsAdmin:  isAdmin,
+		Username:   username,
+		IsAdmin:    isAdmin,
+		Credential: credential,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -127,6 +138,12 @@ func (m *Manager) GenerateToken(username string, isAdmin bool) (string, error) {
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString(m.jwtSecret)
+}
+
+func (m *Manager) credentialMark(user *models.User) string {
+	mac := hmac.New(sha256.New, m.jwtSecret)
+	mac.Write([]byte(user.Username + "\x00" + user.AuthSource() + "\x00" + user.Password))
+	return hex.EncodeToString(mac.Sum(nil)[:16])
 }
 
 func (m *Manager) ValidateToken(tokenString string) (*Claims, error) {
@@ -147,13 +164,18 @@ func (m *Manager) ValidateToken(tokenString string) (*Claims, error) {
 	return nil, fmt.Errorf("invalid token")
 }
 
+var absentUser = sync.OnceValue(func() *models.User {
+	user := &models.User{}
+	if err := user.SetPassword(randomSecret()); err != nil {
+		log.Printf("Auth: cannot prepare the check for unknown users: %v", err)
+	}
+	return user
+})
+
 func (m *Manager) ValidateCredentials(username, password string) bool {
 	user, err := m.userStore.GetUser(username)
-	if err != nil {
-		return false
-	}
-
-	if !user.Enabled || user.AuthSource() != models.UserSourceLocal {
+	if err != nil || !user.Enabled || user.AuthSource() != models.UserSourceLocal {
+		absentUser().CheckPassword(password)
 		return false
 	}
 
@@ -222,7 +244,8 @@ func (m *Manager) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	limiterKey := strings.ToLower(strings.TrimSpace(req.Username))
 	addr := clientAddr(r)
 
-	if wait, locked := m.limiter().check(limiterKey, addr); locked {
+	attempt, wait := m.limiter().begin(limiterKey, addr)
+	if attempt == nil {
 		seconds := retrySeconds(wait)
 		log.Printf("Auth: Login for '%s' from %s refused, locked out for %ds", req.Username, addr, seconds)
 		w.Header().Set("Content-Type", "application/json")
@@ -231,6 +254,7 @@ func (m *Manager) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": fmt.Sprintf("Too many failed login attempts. Try again in %d seconds.", seconds)})
 		return
 	}
+	defer attempt.cancel()
 
 	switch method {
 	case "ldap":
@@ -283,7 +307,7 @@ func (m *Manager) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !authenticated {
-		m.limiter().fail(limiterKey, addr)
+		attempt.fail()
 		log.Printf("Auth: Failed login for '%s' from %s", req.Username, addr)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
@@ -291,7 +315,7 @@ func (m *Manager) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	m.limiter().succeed(limiterKey)
+	attempt.succeed()
 
 	token, err := m.GenerateToken(username, isAdmin)
 	if err != nil {
@@ -349,6 +373,9 @@ func (m *Manager) AuthenticateToken(tokenString string) (*Claims, error) {
 	user, err := m.userStore.GetUser(claims.Username)
 	if err != nil || !user.Enabled {
 		return nil, ErrUserDisabled
+	}
+	if !hmac.Equal([]byte(claims.Credential), []byte(m.credentialMark(user))) {
+		return nil, ErrInvalidToken
 	}
 	claims.IsAdmin = user.IsAdmin
 	return claims, nil

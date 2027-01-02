@@ -364,6 +364,8 @@ After extraction, Bootimus automatically selects the optimal boot method:
 
 Some installer ISOs (Debian, Ubuntu Server) don't contain a full OS - they're designed to download packages during installation. For these, Bootimus supports downloading official netboot files.
 
+Debian and Kali netboot files are downloaded over HTTPS and compared with the `SHA256SUMS` file the distribution publishes. If that file can't be fetched or the checksum is different, nothing is unpacked. Built-in boot tools are checked the same way when their project publishes a checksum; the server log names the ones that could not be checked.
+
 ###  Detecting Netboot Requirement
 
 When you extract a Debian or Ubuntu Server installer ISO, Bootimus detects it requires netboot:
@@ -397,7 +399,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download
 Netboot files are official, minimal boot files provided by distributions:
 
 **Debian netboot**:
-- Source: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+- Source: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 - Size: ~30MB
 - Contains: `vmlinuz`, `initrd.gz`, installer files
 
@@ -433,7 +435,7 @@ ISO structure:
 │   └── initrd.gz
 ```
 
-**Netboot URL**: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+**Netboot URL**: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 
 **Boot parameters**: `priority=critical ip=dhcp`
 
@@ -695,7 +697,7 @@ sudo umount /mnt
 **Solutions**:
 ```bash
 # Test mirror connectivity
-curl -I http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
+curl -I https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
 
 # Check server logs
 docker logs bootimus | grep -i netboot

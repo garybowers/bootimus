@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"bootimus/internal/models"
+	"bootimus/internal/pathsafe"
 	"bootimus/internal/replica"
 
 	"golang.org/x/crypto/bcrypt"
@@ -248,15 +249,16 @@ func (h *Handler) SyncAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	var path string
+	var file *os.File
+	var info os.FileInfo
+	var openErr error
 	switch q.Get("kind") {
 	case "iso":
-		full, ok := containedPath(h.isoDir, q.Get("filename"))
-		if !ok {
+		if _, ok := containedPath(h.isoDir, q.Get("filename")); !ok {
 			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid filename"})
 			return
 		}
-		path = full
+		file, info, openErr = pathsafe.OpenImage(h.isoDir, q.Get("filename"))
 	case "tool":
 		name := q.Get("name")
 		if !validPathSegment(name) {
@@ -272,39 +274,41 @@ func (h *Handler) SyncAsset(w http.ResponseWriter, r *http.Request) {
 			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid tool name"})
 			return
 		}
-		full, ok := containedPath(toolDir, q.Get("path"))
-		if !ok {
+		if _, ok := containedPath(toolDir, q.Get("path")); !ok {
 			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid path"})
 			return
 		}
-		path = full
+		file, info, openErr = pathsafe.Open(toolDir, q.Get("path"))
 	case "file":
 		id, err := strconv.ParseUint(q.Get("id"), 10, 32)
 		if err != nil {
 			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid file ID"})
 			return
 		}
-		file, err := h.storage.GetCustomFileByID(uint(id))
+		custom, err := h.storage.GetCustomFileByID(uint(id))
 		if err != nil {
 			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "File not found"})
 			return
 		}
-		path = h.customFilePath(file)
+		path := h.customFilePath(custom)
 		if path == "" {
 			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "File has no storage path"})
 			return
 		}
+		file, info, openErr = pathsafe.Open(filepath.Dir(path), filepath.Base(path))
 	default:
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "kind must be iso, tool or file"})
 		return
 	}
-	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
+	if openErr == nil {
+		defer file.Close()
+	}
+	if openErr != nil || info.IsDir() {
 		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Asset not found"})
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	http.ServeFile(w, r, path)
+	http.ServeContent(w, r, "", info.ModTime(), file)
 }
 
 func (h *Handler) customFilePath(file *models.CustomFile) string {

@@ -109,8 +109,11 @@ Les connexions par mot de passe (locales et LDAP) sont limitées en mémoire :
 - Après **5 tentatives échouées** pour le même nom d'utilisateur en 15 minutes, ce nom d'utilisateur est verrouillé 1 minute. Chaque échec supplémentaire tant que les échecs récents sont encore dans la fenêtre double le verrouillage, jusqu'à 15 minutes.
 - Après **20 tentatives échouées** depuis la même adresse cliente en 15 minutes, cette adresse est verrouillée selon le même barème. Le seuil plus élevé évite qu'une adresse de reverse proxy partagée soit verrouillée par les fautes de frappe d'une seule personne.
 - Une connexion réussie remet à zéro le compteur d'échecs du nom d'utilisateur.
+- Une adresse depuis laquelle un utilisateur s'est déjà connecté est comptée à part pour lui : des essais erronés venus d'ailleurs ne le bloquent donc pas sur son poste habituel.
 
 Pendant le verrouillage, l'API répond `429 Too Many Requests` avec un en-tête `Retry-After` et la page de login indique combien de temps attendre. Des identifiants erronés renvoient toujours le `401` habituel, la réponse ne révèle donc pas si un nom d'utilisateur existe. Les tentatives échouées sont écrites dans le log du serveur avec le nom d'utilisateur et l'adresse cliente. Redémarrer Bootimus remet les compteurs à zéro. Les connexions OIDC passent par le fournisseur d'identité et ne sont pas comptées.
+
+**Changements de mot de passe.** Changer ou réinitialiser le mot de passe d'un utilisateur local met fin à ses autres sessions ; il doit se reconnecter. Les tokens d'API continuent de fonctionner ; supprime-les dans **API Tokens** s'ils ont pu fuiter.
 
 ## Rôles
 
@@ -130,7 +133,7 @@ Les utilisateurs en lecture seule :
 Un utilisateur est administrateur si :
 
 - **Local** : la case **Administrator** est cochée sur son compte
-- **LDAP** : il correspond à `BOOTIMUS_LDAP_GROUP_FILTER` (ou aucun filtre de groupe n'est défini)
+- **LDAP** : il correspond à `BOOTIMUS_LDAP_GROUP_FILTER`
 - **OIDC** : il appartient à l'un des `BOOTIMUS_OIDC_ADMIN_GROUPS` ou figure dans `BOOTIMUS_OIDC_ADMIN_USERS`
 
 Tous les autres utilisateurs qui peuvent se connecter sont en lecture seule. `GET /api/me` renvoie le rôle de l'utilisateur connecté.
@@ -290,7 +293,11 @@ Si `BOOTIMUS_LDAP_GROUP_FILTER` est défini, seuls les utilisateurs membres du g
 1. L'attribut `memberOf` sur l'objet utilisateur
 2. Une requête de recherche de groupe si `memberOf` n'est pas disponible
 
-Si `BOOTIMUS_LDAP_GROUP_FILTER` n'est **pas défini**, tous les utilisateurs LDAP obtiennent l'accès admin.
+Si `BOOTIMUS_LDAP_GROUP_FILTER` n'est **pas défini**, les utilisateurs LDAP ont un accès en lecture seule et seuls les administrateurs locaux peuvent modifier quelque chose.
+
+Le nom du groupe doit correspondre exactement : `bootimus-admins` ou `cn=bootimus-admins` correspond à ce groupe et pas à `bootimus-admins-test`. Indique le DN complet, par exemple `cn=bootimus-admins,ou=Groups,dc=example,dc=com`, si des groupes portent le même nom à différents endroits.
+
+> **Mise à niveau depuis la version 0.2.1 ou antérieure :** sans filtre de groupe, tous les utilisateurs LDAP étaient administrateurs. Définis le filtre avant la mise à niveau si tu te connectes via LDAP, ou utilise ensuite un compte administrateur local.
 
 Les droits admin sont réévalués à chaque connexion : retirer quelqu'un du groupe le rétrograde à sa prochaine connexion.
 

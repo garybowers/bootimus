@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"bootimus/internal/checksums"
 	"bootimus/internal/download"
 	"bootimus/internal/jobs"
 )
@@ -95,15 +96,25 @@ func (h *Handler) runNetbootDownload(ctx context.Context, run *jobs.Run) error {
 		return errors.New("No netboot URL configured for this image")
 	}
 
+	source := secureNetbootURL(image.NetbootURL)
+	expected, err := netbootChecksum(ctx, source)
+	if err != nil {
+		return fmt.Errorf("Failed to fetch the checksum of the netboot files: %w", err)
+	}
+
 	run.Stage(stageDownloading)
-	log.Printf("Downloading netboot tarball from: %s", jobs.Redact(image.NetbootURL))
+	log.Printf("Downloading netboot tarball from: %s", jobs.Redact(source))
 	workFile := download.WorkFile(h.isoDir)
 	if err := run.WorkPath(workFile); err != nil {
 		return err
 	}
 	defer download.RemoveWorkFile(workFile)
-	if _, err := download.ToFile(ctx, image.NetbootURL, workFile, download.Options{StallTimeout: h.stallTimeout, Progress: run.Progress}); err != nil {
+	result, err := download.ToFile(ctx, source, workFile, download.Options{StallTimeout: h.stallTimeout, Progress: run.Progress, Limit: netbootArchiveLimit, Redirect: download.SafeRedirect})
+	if err != nil {
 		return fmt.Errorf("Failed to download netboot tarball: %w", err)
+	}
+	if expected != "" && result.SHA256 != expected {
+		return fmt.Errorf("SHA-256 mismatch: expected %s but the netboot files hashed to %s", expected, result.SHA256)
 	}
 
 	run.Stage(stageExtracting)
@@ -122,6 +133,32 @@ func (h *Handler) runNetbootDownload(ctx context.Context, run *jobs.Run) error {
 	return h.installNetbootFiles(filename, imageDir)
 }
 
+const (
+	netbootArchiveLimit  = 2 << 30
+	netbootUnpackedLimit = 4 << 30
+	installerImagesPath  = "/netboot/netboot.tar.gz"
+)
+
+var netbootMirrors = strings.NewReplacer(
+	"http://ftp.debian.org/debian/", "https://deb.debian.org/debian/",
+	"http://http.kali.org/", "https://kali.download/kali/",
+	"http://archive.ubuntu.com/", "https://archive.ubuntu.com/",
+)
+
+func secureNetbootURL(address string) string {
+	return netbootMirrors.Replace(address)
+}
+
+func netbootChecksum(ctx context.Context, address string) (string, error) {
+	images, found := strings.CutSuffix(address, installerImagesPath)
+	if !found || !strings.HasSuffix(images, "images") {
+		return "", nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, checksumTimeout)
+	defer cancel()
+	return checksums.FetchChecksumAt(ctx, images+"/SHA256SUMS", strings.TrimPrefix(installerImagesPath, "/"))
+}
+
 func extractTarball(ctx context.Context, path, destDir string) (int, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -134,11 +171,15 @@ func extractTarball(ctx context.Context, path, destDir string) (int, error) {
 	}
 	defer gzReader.Close()
 
-	tarReader := tar.NewReader(gzReader)
+	unpacked := &io.LimitedReader{R: gzReader, N: netbootUnpackedLimit + 1}
+	tarReader := tar.NewReader(unpacked)
 	extracted := 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return extracted, err
+		}
+		if unpacked.N <= 0 {
+			return extracted, errors.New("The netboot files are larger than allowed once unpacked")
 		}
 		header, err := tarReader.Next()
 		if err == io.EOF {

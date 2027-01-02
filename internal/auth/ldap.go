@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 
 	"github.com/go-ldap/ldap/v3"
@@ -102,48 +103,84 @@ func ldapAuthenticate(config *LDAPConfig, username, password string) (bool, bool
 
 	log.Printf("LDAP: User %s authenticated successfully (DN: %s)", username, userDN)
 
-	isAdmin := false
-	if config.GroupFilter != "" {
-		memberOf := result.Entries[0].GetAttributeValues("memberOf")
-		groupFilter := strings.ToLower(config.GroupFilter)
-		for _, group := range memberOf {
-			if strings.Contains(strings.ToLower(group), groupFilter) {
-				isAdmin = true
-				break
-			}
-		}
-
-		if !isAdmin {
-			groupBaseDN := config.GroupBaseDN
-			if groupBaseDN == "" {
-				groupBaseDN = config.BaseDN
-			}
-
-			if config.BindDN != "" {
-				conn.Bind(config.BindDN, config.BindPassword)
-			}
-
-			groupSearchFilter := fmt.Sprintf("(&(%s)(member=%s))", config.GroupFilter, ldap.EscapeFilter(userDN))
-			groupSearch := ldap.NewSearchRequest(
-				groupBaseDN,
-				ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 1, 0, false,
-				groupSearchFilter,
-				[]string{"dn"},
-				nil,
-			)
-
-			groupResult, err := conn.Search(groupSearch)
-			if err == nil && len(groupResult.Entries) > 0 {
-				isAdmin = true
-			}
-		}
-
-		if isAdmin {
-			log.Printf("LDAP: User %s is a member of admin group", username)
-		}
-	} else {
-		isAdmin = true
+	group := strings.TrimSpace(config.GroupFilter)
+	if group == "" {
+		return true, false, nil
 	}
-
+	isAdmin := slices.ContainsFunc(result.Entries[0].GetAttributeValues("memberOf"), func(membership string) bool {
+		return isGroup(membership, group)
+	})
+	if !isAdmin {
+		isAdmin = searchGroup(conn, config, group, userDN)
+	}
+	if isAdmin {
+		log.Printf("LDAP: User %s is a member of admin group", username)
+	}
 	return true, isAdmin, nil
+}
+
+func isGroup(membership, group string) bool {
+	member, err := ldap.ParseDN(membership)
+	if err != nil || len(member.RDNs) == 0 {
+		return false
+	}
+	if !strings.Contains(group, "=") {
+		first := member.RDNs[0].Attributes
+		return len(first) == 1 && strings.EqualFold(first[0].Value, group)
+	}
+	wanted, err := ldap.ParseDN(strings.TrimSuffix(strings.TrimPrefix(group, "("), ")"))
+	if err != nil || len(wanted.RDNs) == 0 || len(wanted.RDNs) > len(member.RDNs) {
+		return false
+	}
+	for i, part := range wanted.RDNs {
+		if !part.EqualFold(member.RDNs[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func searchGroup(conn *ldap.Conn, config *LDAPConfig, group, userDN string) bool {
+	baseDN := config.GroupBaseDN
+	if baseDN == "" {
+		baseDN = config.BaseDN
+	}
+	filter := group
+	switch {
+	case !strings.Contains(group, "="):
+		filter = "cn=" + ldap.EscapeFilter(group)
+	case isWholeDN(group):
+		return groupHolds(conn, group, ldap.ScopeBaseObject, "(objectClass=*)", config, userDN)
+	}
+	if !strings.HasPrefix(filter, "(") {
+		filter = "(" + filter + ")"
+	}
+	return groupHolds(conn, baseDN, ldap.ScopeWholeSubtree, filter, config, userDN)
+}
+
+func isWholeDN(group string) bool {
+	if strings.HasPrefix(group, "(") {
+		return false
+	}
+	dn, err := ldap.ParseDN(group)
+	return err == nil && len(dn.RDNs) > 1
+}
+
+func groupHolds(conn *ldap.Conn, baseDN string, scope int, filter string, config *LDAPConfig, userDN string) bool {
+	if config.BindDN != "" {
+		if err := conn.Bind(config.BindDN, config.BindPassword); err != nil {
+			log.Printf("LDAP: cannot check the admin group: %v", err)
+			return false
+		}
+	}
+	found, err := conn.Search(ldap.NewSearchRequest(
+		baseDN, scope, ldap.NeverDerefAliases, 1, 0, false,
+		fmt.Sprintf("(&%s(member=%s))", filter, ldap.EscapeFilter(userDN)),
+		[]string{"dn"}, nil,
+	))
+	if err != nil {
+		log.Printf("LDAP: cannot check the admin group: %v", err)
+		return false
+	}
+	return len(found.Entries) > 0
 }

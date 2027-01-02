@@ -27,6 +27,7 @@ import (
 	_ "bootimus/internal/bmc/amt"
 	_ "bootimus/internal/bmc/redfish"
 	"bootimus/internal/catalogue"
+	"bootimus/internal/checksums"
 	"bootimus/internal/diskimage"
 	"bootimus/internal/download"
 	"bootimus/internal/extractor"
@@ -219,14 +220,18 @@ func (h *Handler) patchWindowsBootWimAt(isoFilename, target string) bool {
 // by /autoinstall and injected by wimboot into the WinPE RAM disk.
 func (h *Handler) stageWindowsAutoInstall(sharePath string, img *models.Image) (bool, error) {
 	content := h.staticWindowsAutoInstallContent(img)
-	xmlPath := filepath.Join(sharePath, "AutoUnattend.xml")
+	share, err := os.OpenRoot(sharePath)
+	if err != nil {
+		return false, fmt.Errorf("open the extracted image: %w", err)
+	}
+	defer share.Close()
 	if content == "" {
-		if err := os.Remove(xmlPath); err != nil && !os.IsNotExist(err) {
+		if err := share.Remove("AutoUnattend.xml"); err != nil && !os.IsNotExist(err) {
 			return false, fmt.Errorf("remove stale AutoUnattend.xml: %w", err)
 		}
 		return false, nil
 	}
-	if err := os.WriteFile(xmlPath, []byte(content), 0644); err != nil {
+	if err := share.WriteFile("AutoUnattend.xml", []byte(content), 0644); err != nil {
 		return false, fmt.Errorf("stage AutoUnattend.xml: %w", err)
 	}
 	return true, nil
@@ -255,9 +260,9 @@ func (h *Handler) resolveImageAutoInstallContent(img *models.Image) string {
 
 func findExtractedBootWim(extractedISODir string) string {
 	for _, rel := range []string{"sources/boot.wim", "SOURCES/BOOT.WIM"} {
-		p := filepath.Join(extractedISODir, rel)
-		if _, err := os.Stat(p); err == nil {
-			return p
+		if file, _, err := pathsafe.Open(extractedISODir, rel); err == nil {
+			file.Close()
+			return filepath.Join(extractedISODir, rel)
 		}
 	}
 	return ""
@@ -968,7 +973,12 @@ func (h *Handler) detectManualExtractions() {
 		image.Extracted = true
 		image.KernelPath = kernelPath
 		image.InitrdPath = initrdPath
-		image.BootMethod = "kernel"
+		if image.Pending != nil && image.Pending.Extract {
+			image.Pending.Extract = false
+			image.SettlePending()
+		} else {
+			image.BootMethod = "kernel"
+		}
 		image.ExtractedAt = &now
 
 		if image.Distro == "" {
@@ -1039,6 +1049,8 @@ func (h *Handler) ListImages(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	h.showWantedPaths(images)
+
 	log.Printf("ListImages returning %d images", len(images))
 	for i, img := range images {
 		log.Printf("  [%d] %s (filename: %s, size: %d)", i, img.Name, img.Filename, img.Size)
@@ -1103,6 +1115,12 @@ func (h *Handler) UpdateImage(w http.ResponseWriter, r *http.Request) {
 	}
 	if desc, ok := updates["description"].(string); ok {
 		image.Description = desc
+	}
+	if address, ok := updates["source_url"].(string); ok {
+		if image.SourceURL, err = models.SourceAddress(address); err != nil {
+			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
+			return
+		}
 	}
 	if enabled, ok := updates["enabled"].(bool); ok {
 		image.Enabled = enabled
@@ -1377,6 +1395,7 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		fileSaved   bool
 		publicValue string
 		description string
+		checksum    string
 	)
 
 	cleanup := func() {
@@ -1425,7 +1444,9 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 			}
 
 			log.Printf("Starting ISO upload: %s", filename)
-			size, err = io.Copy(dst, &progressReader{r: part, name: filename})
+			sum := sha256.New()
+			size, err = io.Copy(io.MultiWriter(dst, sum), &progressReader{r: part, name: filename})
+			checksum = hex.EncodeToString(sum.Sum(nil))
 			closeErr := dst.Close()
 			part.Close()
 			if err == nil {
@@ -1481,9 +1502,11 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 
 	existingImage, err := h.storage.GetImage(filename)
 	if err == nil && existingImage != nil {
+		waiting := existingImage.Pending != nil
 		existingImage.Size = size
-		existingImage.Enabled = true
-		if publicValue == "on" || publicValue == "true" || publicValue == "false" {
+		existingImage.Checksum, existingImage.ChecksumVerified, existingImage.ChecksumCheckedAt = checksum, false, nil
+		existingImage.Enabled = existingImage.Enabled || !waiting
+		if !waiting && (publicValue == "on" || publicValue == "true" || publicValue == "false") {
 			existingImage.Public = publicValue == "on" || publicValue == "true"
 		}
 		if description != "" {
@@ -1501,6 +1524,12 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if waiting && h.Jobs != nil {
+			if err := h.continueImportedImage(filename); err != nil {
+				log.Printf("Images: %s was not prepared: %v", filename, err)
+			}
+		}
+
 		log.Printf("Admin: Image re-uploaded and database updated - %s (%d MB)", existingImage.Filename, existingImage.Size/1024/1024)
 		h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Image re-uploaded successfully", Data: existingImage})
 		return
@@ -1516,6 +1545,7 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		Enabled:     true,
 		Public:      isPublic,
 		Description: description,
+		Checksum:    checksum,
 	}
 
 	if ukiImage != nil {
@@ -1721,6 +1751,7 @@ func (h *Handler) extractImageFiles(ctx context.Context, run *jobs.Run, filename
 	}
 
 	sanbootCompatible, sanbootHint := checkSanbootCompatibility(bootFiles.Distro, image.Filename)
+	imported := *image
 
 	now := time.Now()
 	image.Extracted = true
@@ -1773,10 +1804,14 @@ func (h *Handler) extractImageFiles(ctx context.Context, run *jobs.Run, filename
 		}
 	}
 
-	log.Printf("Setting boot_method to 'kernel' for image ID=%d, filename=%s", image.ID, image.Filename)
+	netboot := keepImportedSettings(image, imported)
+	log.Printf("Setting boot_method to '%s' for image ID=%d, filename=%s", image.BootMethod, image.ID, image.Filename)
 
 	if err := h.storage.UpdateImage(filename, image); err != nil {
 		return err
+	}
+	if netboot {
+		h.fetchNetbootFiles(image)
 	}
 
 	log.Printf("Admin: Image extraction completed - %s (distro: %s, kernel: %s, initrd: %s)",
@@ -2464,7 +2499,7 @@ func (h *Handler) ScanImages(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		log.Printf("Checking %d database images against %d filesystem ISOs", len(allImages), len(existingFiles))
 		for _, image := range allImages {
-			if !existingFiles[image.Filename] {
+			if !existingFiles[image.Filename] && image.Pending == nil {
 				log.Printf("Deleting missing image from database: %s (ID: %d)", image.Filename, image.ID)
 				if err := h.storage.DeleteImage(image.Filename); err == nil {
 					deletedImages = append(deletedImages, image.Filename)
@@ -3433,7 +3468,7 @@ func (h *Handler) VerifyImage(w http.ResponseWriter, r *http.Request) {
 		expected := ""
 		switch {
 		case body.SHA256 != "":
-			sum, err := catalogue.NormaliseSHA256(body.SHA256)
+			sum, err := checksums.NormaliseSHA256(body.SHA256)
 			if err != nil {
 				h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
 				return
@@ -3442,7 +3477,7 @@ func (h *Handler) VerifyImage(w http.ResponseWriter, r *http.Request) {
 		case body.ChecksumURL != "":
 			ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 			defer cancel()
-			sum, err := catalogue.FetchChecksum(ctx, body.ChecksumURL, filename)
+			sum, err := checksums.FetchChecksum(ctx, body.ChecksumURL, filename)
 			if err != nil {
 				h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Checksum file did not list " + filename + ": " + err.Error()})
 				return

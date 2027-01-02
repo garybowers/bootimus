@@ -78,7 +78,7 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Audit log**: Every change made through the admin API is recorded with user, action and result, and can be forwarded as a webhook
 - **Housekeeping**: Configurable retention for boot logs, inventory history, audit entries and stale discovered clients, with a data directory usage view
 - **Backup and restore**: Download a backup of the database and settings, and restore one from the UI
-- **Configuration as a file**: Export clients, groups, images, profiles and the menu as one readable YAML file without passwords, for example for Git, and import it again
+- **Configuration as a file**: Export clients, groups, images, profiles and the menu as one readable YAML file without passwords, for example for Git, and import it again. Missing ISOs can be downloaded and checked afterwards
 - **Multi-site**: Read-only replicas at branch sites mirror a primary and boot local clients from local copies
 - **Swappable bootloaders**: Ship with embedded iPXE, or bring your own custom bootloader sets
 - **UEFI Secure Boot**: A built-in Microsoft-signed shim bootloader set boots clients with Secure Boot enabled, with no certificate enrolment
@@ -134,6 +134,8 @@ On Unraid you can find an App/Template called "bootimus" for easy installation. 
 ```bash
 # Download binary
 wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
 chmod +x bootimus-linux-amd64
 
 # Run (SQLite mode - no database required)

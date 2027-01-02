@@ -231,8 +231,8 @@ func (e *Extractor) detectUbuntuDebianUnified(reader FileSystemReader) (*BootFil
 }
 
 var netbootSources = map[string]string{
-	"debian": "http://ftp.debian.org/debian/dists/trixie/main/installer-%s/current/images/netboot/netboot.tar.gz",
-	"kali":   "http://http.kali.org/dists/kali-rolling/main/installer-%s/current/images/netboot/netboot.tar.gz",
+	"debian": "https://deb.debian.org/debian/dists/trixie/main/installer-%s/current/images/netboot/netboot.tar.gz",
+	"kali":   "https://kali.download/kali/dists/kali-rolling/main/installer-%s/current/images/netboot/netboot.tar.gz",
 }
 
 func resolveNetboot(files *BootFiles) {

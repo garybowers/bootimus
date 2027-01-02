@@ -8,9 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"bootimus/internal/netbind"
+	"bootimus/internal/pathsafe"
 
 	billy "github.com/go-git/go-billy/v5"
 	"github.com/go-git/go-billy/v5/osfs"
@@ -66,26 +66,19 @@ func (s *Server) Stop() error {
 type bootHandler struct {
 	gonfs.Handler
 	root     billy.Filesystem
-	diskRoot billy.Filesystem
+	diskRoot string
 }
 
 func newHandler(rootDir, diskImageDir string) *bootHandler {
 	root := osfs.New(rootDir)
-	h := &bootHandler{
-		Handler: nfshelper.NewNullAuthHandler(root),
-		root:    root,
+	return &bootHandler{
+		Handler:  nfshelper.NewNullAuthHandler(root),
+		root:     root,
+		diskRoot: diskImageDir,
 	}
-	if diskImageDir != "" {
-		h.diskRoot = osfs.New(diskImageDir)
-	}
-	return h
 }
 
 type readOnlyFS struct {
-	billy.Filesystem
-}
-
-type writableFS struct {
 	billy.Filesystem
 }
 
@@ -118,14 +111,6 @@ func (fs *readOnlyFS) Chroot(path string) (billy.Filesystem, error) {
 	return &readOnlyFS{sub}, nil
 }
 
-func (fs *writableFS) Chroot(path string) (billy.Filesystem, error) {
-	sub, err := fs.Filesystem.Chroot(path)
-	if err != nil {
-		return nil, err
-	}
-	return &writableFS{sub}, nil
-}
-
 func (h *bootHandler) Mount(ctx context.Context, conn net.Conn, req gonfs.MountRequest) (gonfs.MountStatus, billy.Filesystem, []gonfs.AuthFlavor) {
 	sub := strings.Trim(strings.ReplaceAll(string(req.Dirpath), "\\", "/"), "/")
 	fs, err := h.export(sub)
@@ -143,6 +128,9 @@ func (h *bootHandler) export(sub string) (billy.Filesystem, error) {
 	if sub == "" {
 		return &readOnlyFS{h.root}, nil
 	}
+	if !pathsafe.ImageFolderIsContained(h.root.Root(), sub) {
+		return nil, fmt.Errorf("the folder leads outside the boot files")
+	}
 	fs, err := h.root.Chroot(sub)
 	if err != nil {
 		return nil, err
@@ -151,49 +139,26 @@ func (h *bootHandler) export(sub string) (billy.Filesystem, error) {
 }
 
 func (h *bootHandler) diskImageExport(rest string) (billy.Filesystem, error) {
-	if h.diskRoot == nil {
+	if h.diskRoot == "" {
 		return nil, fmt.Errorf("disk image export is not configured")
 	}
 	if rest == "" {
-		return &readOnlyFS{h.diskRoot}, nil
+		return &rootedFS{dir: h.diskRoot, hidden: DiskImageStaging}, nil
 	}
 	parts := strings.Split(rest, "/")
 	if len(parts) == 2 && parts[0] == DiskImageStaging && parts[1] != "" && !strings.HasPrefix(parts[1], ".") {
-		if _, err := h.diskRoot.Stat(rest); err != nil {
-			return nil, fmt.Errorf("no capture staging area %q", parts[1])
+		staging := filepath.Join(h.diskRoot, DiskImageStaging, parts[1])
+		if info, err := os.Lstat(staging); err != nil || !info.IsDir() {
+			return nil, fmt.Errorf("no such capture staging area")
 		}
-		fs, err := h.diskRoot.Chroot(rest)
-		if err != nil {
-			return nil, err
-		}
-		return &writableFS{fs}, nil
+		return &rootedFS{dir: staging, writable: true}, nil
 	}
 	return nil, fmt.Errorf("disk image path %q is not exported", rest)
 }
 
-func (fs *writableFS) hostPath(name string) string {
-	return filepath.Join(fs.Root(), filepath.Clean("/"+name))
-}
-
-func (fs *writableFS) Chmod(name string, mode os.FileMode) error {
-	return os.Chmod(fs.hostPath(name), mode)
-}
-
-func (fs *writableFS) Lchown(name string, uid, gid int) error {
-	return os.Lchown(fs.hostPath(name), uid, gid)
-}
-
-func (fs *writableFS) Chown(name string, uid, gid int) error {
-	return os.Chown(fs.hostPath(name), uid, gid)
-}
-
-func (fs *writableFS) Chtimes(name string, atime, mtime time.Time) error {
-	return os.Chtimes(fs.hostPath(name), atime, mtime)
-}
-
 func (h *bootHandler) Change(fs billy.Filesystem) billy.Change {
-	if w, ok := fs.(*writableFS); ok {
-		return w
+	if rooted, ok := fs.(*rootedFS); ok && rooted.writable {
+		return rooted
 	}
 	return nil
 }

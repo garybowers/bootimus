@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +26,26 @@ func newTestLimiter() (*loginLimiter, *fakeClock) {
 	l := newLoginLimiter()
 	l.now = clock.now
 	return l, clock
+}
+
+func (l *loginLimiter) check(username, addr string) (time.Duration, bool) {
+	attempt, wait := l.begin(username, addr)
+	if attempt != nil {
+		attempt.cancel()
+	}
+	return wait, attempt == nil
+}
+
+func (l *loginLimiter) fail(username, addr string) {
+	if attempt, _ := l.begin(username, addr); attempt != nil {
+		attempt.fail()
+	}
+}
+
+func (l *loginLimiter) succeed(username, addr string) {
+	if attempt, _ := l.begin(username, addr); attempt != nil {
+		attempt.succeed()
+	}
 }
 
 func TestLimiterLocksUserAfterThreshold(t *testing.T) {
@@ -72,11 +94,12 @@ func TestLimiterEscalatesAndCaps(t *testing.T) {
 }
 
 func TestLimiterSuccessClearsUser(t *testing.T) {
-	l, _ := newTestLimiter()
+	l, clock := newTestLimiter()
 	for i := 0; i < userFailureThreshold; i++ {
 		l.fail("alice", "10.0.0.1")
 	}
-	l.succeed("alice")
+	clock.advance(initialLockout)
+	l.succeed("alice", "10.0.0.1")
 	if _, locked := l.check("alice", "10.0.0.1"); locked {
 		t.Fatal("successful login should clear the lock")
 	}
@@ -184,5 +207,74 @@ func TestHandleLoginIgnoresMalformedBodies(t *testing.T) {
 	}
 	if len(l.addrs) != 0 || len(l.users) != 0 {
 		t.Fatal("malformed bodies must not be counted")
+	}
+}
+
+func TestParallelGuessesCannotPassTheLimit(t *testing.T) {
+	user := &models.User{Username: "alice", Enabled: true, Source: models.UserSourceLocal}
+	if err := user.SetPassword("correct horse"); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := newTestManager(map[string]*models.User{"alice": user})
+	var wg sync.WaitGroup
+	var checked atomic.Int32
+	for range 60 {
+		wg.Go(func() {
+			if postLogin(m, "alice", "wrong", "192.0.2.5:4567").Code == http.StatusUnauthorized {
+				checked.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if got := checked.Load(); got > userFailureThreshold {
+		t.Fatalf("%d guesses were checked, the limit is %d", got, userFailureThreshold)
+	}
+}
+
+func TestStrangerCannotLockOutAKnownAddress(t *testing.T) {
+	l, _ := newTestLimiter()
+	l.succeed("alice", "10.0.0.1")
+	for range userFailureThreshold {
+		l.fail("alice", "10.0.0.66")
+	}
+	if _, locked := l.check("alice", "10.0.0.66"); !locked {
+		t.Fatal("the guessing address should be locked")
+	}
+	if _, locked := l.check("alice", "10.0.0.77"); !locked {
+		t.Fatal("another unknown address should be locked too")
+	}
+	if _, locked := l.check("alice", "10.0.0.1"); locked {
+		t.Fatal("the address alice uses should still work")
+	}
+	for range userFailureThreshold {
+		l.fail("alice", "10.0.0.1")
+	}
+	if _, locked := l.check("alice", "10.0.0.1"); !locked {
+		t.Fatal("a known address has the same limit of its own")
+	}
+}
+
+func TestPasswordChangeEndsSessions(t *testing.T) {
+	user := &models.User{Username: "alice", Enabled: true, Source: models.UserSourceLocal}
+	if err := user.SetPassword("first"); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := newTestManager(map[string]*models.User{"alice": user})
+	token, err := m.GenerateToken("alice", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.AuthenticateToken(token); err != nil {
+		t.Fatalf("a fresh session was refused: %v", err)
+	}
+	if err := user.SetPassword("second"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.AuthenticateToken(token); err == nil {
+		t.Fatal("the session outlived the password")
+	}
+	token, _ = m.GenerateToken("alice", false)
+	if _, err := m.AuthenticateToken(token); err != nil {
+		t.Fatalf("a new session was refused: %v", err)
 	}
 }

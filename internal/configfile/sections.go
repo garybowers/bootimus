@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"bootimus/internal/autoinstall"
+	"bootimus/internal/checksums"
 	"bootimus/internal/deployment"
 	"bootimus/internal/menulayout"
 	"bootimus/internal/mirror"
@@ -301,6 +302,16 @@ func (im *importer) importImages() error {
 			}
 		}
 		im.checkAutoInstall("images", item.Filename, item.AutoInstallFile, item.AutoInstallChoices)
+		source, err := models.SourceAddress(item.SourceURL)
+		if err != nil {
+			im.problem("images", item.Filename, err)
+		}
+		checksum := ""
+		if item.SHA256 != "" {
+			if checksum, err = checksums.NormaliseSHA256(item.SHA256); err != nil {
+				im.problem("images", item.Filename, err)
+			}
+		}
 		group := im.reference("images", item.Filename, "submenu", item.Group, im.imageGroups, im.groupDeclared(item.Group))
 
 		image := im.images[item.Filename]
@@ -326,11 +337,13 @@ func (im *importer) importImages() error {
 		if err := protect(item.BootPasswordRequired, &image.BootPasswordRequired, &image.BootPasswordHash, &image.BootPasswordRevision); err != nil {
 			return err
 		}
-		if !im.onDisk(item.Filename) {
-			im.note(NoteImageMissing, "images", item.Filename, "")
-		} else if image.BootMethod == "kernel" && !image.Extracted {
-			im.note(NoteImageNotExtracted, "images", item.Filename, "")
+		if source != "" {
+			image.SourceURL = source
 		}
+		if item.CatalogueID != "" {
+			image.CatalogueID, image.CatalogueRelease = item.CatalogueID, item.CatalogueRelease
+		}
+		im.expectFile(image, item, checksum)
 		if created {
 			wanted := *image
 			if err := im.store.CreateImage(image); err != nil {
@@ -345,6 +358,44 @@ func (im *importer) importImages() error {
 		im.images[item.Filename] = image
 	}
 	return nil
+}
+
+func (im *importer) expectFile(image *models.Image, item Image, checksum string) {
+	present := im.onDisk(item.Filename)
+	pending := &models.PendingImage{
+		Missing: !present,
+		Extract: !image.Extracted && (item.Extracted || usesBootFiles(item.BootMethod)),
+	}
+	pending.Netboot = pending.Extract && item.NetbootFiles
+	if !present || image.Checksum == "" || image.Pending != nil && image.Pending.SHA256 != "" {
+		pending.SHA256 = checksum
+		if !present {
+			pending.SHA256 = orText(checksum, image.Checksum)
+		}
+	} else if checksum != "" && image.Checksum != checksum {
+		im.note(NoteImageDiffers, "images", item.Filename, "")
+	}
+	before := image.Pending
+	image.Pending = pending
+	image.SettlePending()
+	if image.Pending == nil {
+		return
+	}
+	image.Pending.Requested = im.options.DownloadISOs && (present || image.SourceURL != "") || before != nil && before.Requested
+	if image.Pending.Requested {
+		im.asked++
+	}
+	if before == nil || *before != *image.Pending {
+		im.waiting++
+	}
+	switch {
+	case present:
+		im.note(NoteImageUnfinished, "images", item.Filename, "")
+	case image.SourceURL == "":
+		im.note(NoteImageMissing, "images", item.Filename, "")
+	default:
+		im.note(NoteImageDownload, "images", item.Filename, image.SourceURL)
+	}
 }
 
 func (im *importer) folderGroup(filename string) string {

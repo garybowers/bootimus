@@ -38,8 +38,10 @@ Nothing changes on the primary beyond creating a token for each replica:
 1. Open **Users** → **API Tokens** and create a token named after the site.
 2. Choose the scope:
    - `read` is enough for clients, images, groups, SAN targets, the theme, custom profiles, tools and custom files.
-   - `admin` additionally syncs **auto-install files**, BMC and CHAP passwords, and boot password verifiers. Use this scope if any boot menu or image needs password protection. With a `read` token, existing protected boots keep their last synced policy; new protected boots cannot be unlocked at the replica.
+   - `admin` additionally syncs **auto-install files**, scripts stored on images, BMC and CHAP passwords, and boot password verifiers. Use this scope if any boot menu or image needs password protection. With a `read` token, existing protected boots keep their last synced policy; new protected boots cannot be unlocked at the replica.
 3. Copy the `btk_...` secret; it is shown once.
+
+Use an `https` address for the primary. Over plain HTTP the token and everything that is synced can be read on the network, and the replica logs a warning at start.
 
 Serve the primary's admin interface over HTTPS (`--admin-tls`, see the [deployment guide](deployment.md#securing-the-admin-interface)). A replica only accepts boot password verifiers over HTTPS with normal certificate validation; install a certificate trusted by the replica host. Each replica also needs its own admin HTTPS listener with a certificate trusted by its boot clients, since they submit passwords to that replica.
 

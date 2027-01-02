@@ -82,10 +82,15 @@ function renderSSOButtons(backends) {
     container.innerHTML = backends.map(b =>
         `<a class="login-sso-button" href="${escapeHtml(safeHref(b.url))}">${escapeHtml(t('login.signin_with', { name: b.name }))}</a>`
     ).join('');
+    container.querySelectorAll('a').forEach(link => {
+        ['pointerdown', 'click'].forEach(event => link.addEventListener(event, () => localStorage.setItem(SSO_STARTED, Date.now())));
+    });
     document.getElementById('login-sso').style.display = backends.length ? 'block' : 'none';
 }
 
 let pendingLoginError = null;
+const SSO_STARTED = 'bootimus_sso_started';
+const SSO_LIFETIME = 10 * 60 * 1000;
 
 function decodeTokenClaims(token) {
     try {
@@ -101,6 +106,12 @@ function consumeOIDCRedirect() {
     const params = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, '', location.pathname + location.search);
     const token = params.get('oidc_token');
+    const started = Number(localStorage.getItem(SSO_STARTED));
+    localStorage.removeItem(SSO_STARTED);
+    if (token && !(Date.now() - started < SSO_LIFETIME)) {
+        pendingLoginError = t('login.sso_expired');
+        return;
+    }
     if (token) {
         const claims = decodeTokenClaims(token);
         setToken(token);
@@ -2705,6 +2716,7 @@ async function loadImages() {
                 groups = groupsData.data || [];
             }
 
+            renderWaitingImages();
             renderImagesTable();
         }
     } catch (err) {
@@ -6239,6 +6251,7 @@ async function showImagePropertiesModal(filename, opts) {
     logoEl.onerror = () => { logoEl.onerror = null; logoEl.src = DISTRO_LOGO_FALLBACK; };
     document.getElementById('image-props-display-name').value = img.name || '';
     document.getElementById('image-props-description').value = img.description || '';
+    document.getElementById('image-props-source-url').value = img.source_url || '';
     document.getElementById('image-props-order').value = img.order || 0;
     const bootMethodSelect = document.getElementById('image-props-boot-method');
     const isUKI = img.boot_method === 'uki';
@@ -6748,6 +6761,7 @@ async function saveImageProperties(opts) {
     const updates = {
         name: displayName,
         description: description,
+        source_url: document.getElementById('image-props-source-url').value.trim(),
         group_id: groupId ? parseInt(groupId) : null,
         order: order,
         boot_method: bootMethod,

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"bootimus/internal/catalogue"
+	"bootimus/internal/checksums"
 	"bootimus/internal/download"
 	"bootimus/internal/imagescan"
 	"bootimus/internal/jobs"
@@ -78,9 +78,9 @@ func (h *Handler) DownloadISO(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	req.ChecksumURL = catalogue.ChecksumURLFor(req.URL, req.ChecksumURL)
+	req.ChecksumURL = checksums.ChecksumURLFor(req.URL, req.ChecksumURL)
 	if req.SHA256 != "" {
-		sum, err := catalogue.NormaliseSHA256(req.SHA256)
+		sum, err := checksums.NormaliseSHA256(req.SHA256)
 		if err != nil {
 			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
 			return
@@ -145,29 +145,32 @@ func (h *Handler) DownloadISO(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func resolveExpectedChecksum(ctx context.Context, req imageDownload) (string, string) {
+func resolveExpectedChecksum(ctx context.Context, req imageDownload) (string, string, error) {
 	if req.SHA256 != "" {
-		return req.SHA256, "request"
+		return req.SHA256, "request", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, checksumTimeout)
 	defer cancel()
 	if req.ChecksumURL != "" {
-		sum, err := catalogue.FetchChecksum(ctx, req.ChecksumURL, req.Filename)
+		sum, err := checksums.FetchChecksum(ctx, req.ChecksumURL, req.Filename)
 		if err != nil {
 			log.Printf("Checksum for %s not available from %s: %s", req.Filename, jobs.Redact(req.ChecksumURL), jobs.Redact(err.Error()))
-			return "", ""
+			if checksums.IsChecksumMissing(err) && strings.HasPrefix(strings.ToLower(req.ChecksumURL), "https://") {
+				return "", "", nil
+			}
+			return "", "", fmt.Errorf("the checksum could not be fetched, so the image was not downloaded: %s", jobs.Redact(err.Error()))
 		}
-		return sum, jobs.Redact(req.ChecksumURL)
+		return sum, jobs.Redact(req.ChecksumURL), nil
 	}
 	if req.CatalogueID == "" {
-		return "", ""
+		return "", "", nil
 	}
-	sum, source, err := catalogue.DiscoverChecksum(ctx, req.URL, req.Filename)
+	sum, source, err := checksums.DiscoverChecksum(ctx, req.URL, req.Filename)
 	if err != nil {
 		log.Printf("No published checksum found next to %s: %s", jobs.Redact(req.URL), jobs.Redact(err.Error()))
-		return "", ""
+		return "", "", nil
 	}
-	return sum, jobs.Redact(source)
+	return sum, jobs.Redact(source), nil
 }
 
 func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
@@ -185,8 +188,11 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 	}
 
 	run.Stage(stageChecksum)
-	expected, checksumSource := resolveExpectedChecksum(ctx, req)
-	if err := ctx.Err(); err != nil {
+	expected, checksumSource, err := resolveExpectedChecksum(ctx, req)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
 		return err
 	}
 	run.Detail("verification", "unverified")
@@ -229,6 +235,9 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 	}
 
 	run.Stage(stageSaving)
+	if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
+		return err
+	}
 	if err := download.Commit(workFile, destPath); err != nil {
 		return err
 	}
@@ -236,7 +245,7 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 	if err := h.registerDownload(req, syncFile, result.SHA256, expected != ""); err != nil {
 		return fmt.Errorf("the file was saved but could not be added to the library: %w", err)
 	}
-	return nil
+	return h.continueImportedImage(req.Filename)
 }
 
 func (h *Handler) registerDownload(req imageDownload, file models.SyncFile, checksum string, verified bool) error {
@@ -257,6 +266,13 @@ func (h *Handler) registerDownload(req imageDownload, file models.SyncFile, chec
 	image.UpdateVersion = ""
 	image.UpdateFilename = ""
 	image.UpdateURL = ""
+	if source, err := models.SourceAddress(req.URL); err == nil {
+		image.SourceURL = source
+	}
+	if image.Pending != nil {
+		image.Pending.SHA256, image.Pending.Missing, image.Pending.Requested = "", false, false
+		image.SettlePending()
+	}
 	if req.Description != "" {
 		image.Description = req.Description
 	}

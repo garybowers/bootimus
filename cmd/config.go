@@ -20,7 +20,7 @@ import (
 )
 
 type configImportFlags struct {
-	prune, yes, dryRun bool
+	prune, yes, dryRun, downloadISOs bool
 }
 
 func init() {
@@ -136,7 +136,10 @@ func newConfigImportCmd() *cobra.Command {
 
 Passwords saved on this server are kept. Items that are not in the file stay as
 they are, unless you add --prune. If anything in the file is wrong, nothing is
-changed.`,
+changed.
+
+ISOs are not in the file, only their names, checksums and download addresses.
+Copy them into the ISO folder, or add --download-isos.`,
 		Example: `  bootimus config import bootimus-export.yaml --dry-run
   bootimus config import bootimus-export.yaml`,
 		Args: cobra.ExactArgs(1),
@@ -155,6 +158,7 @@ changed.`,
 		},
 	}
 	cmd.Flags().BoolVar(&flags.prune, "prune", false, "Also delete the items that are not in the file")
+	cmd.Flags().BoolVar(&flags.downloadISOs, "download-isos", false, "Let the server download the missing ISOs that have an address")
 	cmd.Flags().BoolVar(&flags.dryRun, "dry-run", false, "Only show what would change")
 	cmd.Flags().BoolVarP(&flags.yes, "yes", "y", false, "Apply the changes without asking")
 	return cmd
@@ -174,7 +178,7 @@ func importConfig(cmd *cobra.Command, store storage.Storage, path string, flags 
 		return fmt.Errorf("open the auto-install files: %w", err)
 	}
 	options := configfile.ImportOptions{
-		Library: library, Vault: unattended.NewVault(dataDir()), ISODir: resolveISODir(), BootloaderSetKnown: bootloaderSetKnown, Prune: flags.prune,
+		Library: library, Vault: unattended.NewVault(dataDir()), ISODir: resolveISODir(), BootloaderSetKnown: bootloaderSetKnown, Prune: flags.prune, DownloadISOs: flags.downloadISOs,
 	}
 	preview, err := configfile.Import(store, document, options)
 	if err != nil {
@@ -182,7 +186,7 @@ func importConfig(cmd *cobra.Command, store storage.Storage, path string, flags 
 	}
 	out := cmd.OutOrStdout()
 	printImport(out, preview, flags.prune)
-	if len(preview.Changes) == 0 {
+	if len(preview.Changes) == 0 && preview.Waiting == 0 {
 		printNotes(out, preview.Notes)
 		return nil
 	}
@@ -206,6 +210,9 @@ func importConfig(cmd *cobra.Command, store storage.Storage, path string, flags 
 		fmt.Fprintln(out, "If Bootimus is running, restart it so that the schedules and mirrors use the new settings.")
 	}
 	printNotes(out, result.Notes)
+	if flags.downloadISOs && result.Requested > 0 {
+		fmt.Fprintf(out, "\nISOs to prepare: %d. Bootimus does this in the background while it is running; Jobs in the admin interface shows the progress.\n", result.Requested)
+	}
 	return nil
 }
 

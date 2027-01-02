@@ -36,7 +36,7 @@ func TestExtractInstallerLayouts(t *testing.T) {
 			wantKernel:     "installer-kernel",
 			wantInitrd:     "installer-initrd",
 			wantNetboot:    true,
-			wantNetbootURL: "http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz",
+			wantNetbootURL: "https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz",
 		},
 		{
 			isoName: "ubuntu-18.04.6-server-arm64.iso",
@@ -86,7 +86,7 @@ func TestExtractInstallerLayouts(t *testing.T) {
 			wantKernel:     "installer-kernel",
 			wantInitrd:     "installer-initrd",
 			wantNetboot:    true,
-			wantNetbootURL: "http://ftp.debian.org/debian/dists/trixie/main/installer-arm64/current/images/netboot/netboot.tar.gz",
+			wantNetbootURL: "https://deb.debian.org/debian/dists/trixie/main/installer-arm64/current/images/netboot/netboot.tar.gz",
 		},
 		{
 			isoName: "kali-linux-2099.1-installer-amd64.iso",
@@ -99,7 +99,7 @@ func TestExtractInstallerLayouts(t *testing.T) {
 			wantKernel:     "installer-kernel",
 			wantInitrd:     "installer-initrd",
 			wantNetboot:    true,
-			wantNetbootURL: "http://http.kali.org/dists/kali-rolling/main/installer-amd64/current/images/netboot/netboot.tar.gz",
+			wantNetbootURL: "https://kali.download/kali/dists/kali-rolling/main/installer-amd64/current/images/netboot/netboot.tar.gz",
 		},
 	}
 

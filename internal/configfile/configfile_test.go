@@ -93,7 +93,8 @@ func fill(t *testing.T, s *site) {
 	image := &models.Image{Name: "Debian 13", Filename: "debian-13.iso", Description: "Stable", Enabled: true, Public: true, Order: 3, GroupID: &nested.ID, MenuPlaced: true,
 		BootPasswordRequired: true, BootPasswordHash: "image-hash-secret", BootMenuExempt: true, Distro: "debian", BootMethod: "kernel", BootParams: "quiet  splash ",
 		KernelOverride: "a/vmlinuz", InitrdOverride: "a/initrd", BootScript: "#!ipxe\n\techo hi", AutoInstallFile: "debian/web.cfg",
-		AutoInstallScript: "embedded-secret", AutoInstallScriptType: "preseed", AutoInstallChoices: models.StringSlice{"windows/office.xml"}}
+		AutoInstallScript: "embedded-secret", AutoInstallScriptType: "preseed", AutoInstallChoices: models.StringSlice{"windows/office.xml"},
+		SourceURL: "https://cdimage.example.org/debian-13.iso", Checksum: strings.Repeat("ab", 32), CatalogueID: "debian", CatalogueRelease: "13", Extracted: true, NetbootAvailable: true}
 	must(t, store.CreateImage(image))
 
 	theme, err := store.GetMenuTheme()
@@ -197,7 +198,7 @@ func TestRoundTripIntoAnEmptyServer(t *testing.T) {
 	if a, b := marshal(t, want), marshal(t, got); a != b {
 		t.Errorf("the imported configuration differs\nwant:\n%s\ngot:\n%s", a, b)
 	}
-	for _, code := range []string{NoteAccountPassword, NoteBMCPassword, NoteCHAPPassword, NoteReverseCHAP, NoteBootPassword, NoteWebhook, NoteImageMissing, NoteMirrorSync} {
+	for _, code := range []string{NoteAccountPassword, NoteBMCPassword, NoteCHAPPassword, NoteReverseCHAP, NoteBootPassword, NoteWebhook, NoteImageDownload, NoteMirrorSync} {
 		if codes(result)[code] == 0 {
 			t.Errorf("no %s note in %+v", code, result.Notes)
 		}
@@ -305,7 +306,7 @@ func TestImportKeepsSecretsOnTheSameServer(t *testing.T) {
 		t.Errorf("client fields = %+v", got)
 	}
 	for code := range codes(result) {
-		if code != NoteImageMissing {
+		if code != NoteImageDownload {
 			t.Errorf("unexpected note %s: %+v", code, result.Notes)
 		}
 	}

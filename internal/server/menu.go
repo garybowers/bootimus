@@ -70,6 +70,12 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 	var groups []*models.ImageGroup
 	var theme *models.MenuTheme
 	var client *models.Client
+	images = slices.DeleteFunc(slices.Clone(images), func(image models.Image) bool {
+		if image.Unfinished() && image.ID == nbID {
+			nbID = 0
+		}
+		return image.Unfinished()
+	})
 
 	if s.config.Storage != nil {
 		var err error

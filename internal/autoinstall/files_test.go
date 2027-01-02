@@ -128,3 +128,26 @@ func TestLibraryRejectsTraversal(t *testing.T) {
 		t.Errorf("file escaped the library root: %v", err)
 	}
 }
+
+func TestAnswerFilesAreReadableOnlyByTheServer(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "autoinstall", "debian"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "autoinstall", "debian", "web.cfg")
+	if err := os.WriteFile(path, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.Write("debian", "web.cfg", "new"); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]os.FileMode{lib.Root(): 0o700, path: 0o600} {
+		if info, err := os.Stat(name); err != nil || info.Mode().Perm() != want {
+			t.Errorf("%s: %v, %v", name, info.Mode(), err)
+		}
+	}
+}

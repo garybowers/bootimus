@@ -47,6 +47,8 @@ First-boot actions are for new machines. A machine that has booted a [node image
 
 With install settings, the machine shows a ten-second notice before it starts, with a way to skip it. With your own auto-install file, the image is the default menu entry until the installer has fetched the file. A pending next-boot action wins over that default.
 
+> **Anyone on the boot network can ask for an install.** A machine is known only by what it reports about itself, and a program on the same network can report the same thing. With a first-boot install, whatever matches the client, group or enrolment rule is given the install settings, including accounts, password hashes, SSH keys and any secrets in your commands or answer file. Nobody is there to type the image's password, so it isn't asked for. Keep the boot network separate from other machines, give these installs accounts of their own, and change or remove temporary secrets afterwards. To hand settings only to machines you have chosen, leave the first-boot action off and click **Install** for each machine.
+
 **Deploy the disk image.** The first time a client with this profile requests its menu, Bootimus queues a Clonezilla deploy of the chosen [disk image](disk-imaging.md) to the client's first disk and boots it straight into that job. The job is queued once per client and image; cancel it from **Disk Images** if you change your mind. Disk imaging must be ready (NFS enabled and the Clonezilla tool downloaded), otherwise the attempt is logged and the normal menu is served.
 
 ## Creating and assigning profiles
@@ -124,7 +126,7 @@ Every filled-in condition must hold. A rule with no conditions is rejected.
 
 ### Name patterns
 
-The name pattern is applied to unnamed clients and may use `{{MAC}}`, `{{MAC_SUFFIX}}` (the last six hex digits), `{{SERIAL}}`, `{{PRODUCT}}`, `{{MANUFACTURER}}` and `{{HOSTNAME_SAFE}}`, which is the serial number, or the MAC suffix when there is no serial, reduced to lower-case letters, digits and dashes so it can double as a hostname.
+The name pattern is applied to unnamed clients and may use `{{MAC}}`, `{{MAC_SUFFIX}}` (the last six hex digits), `{{SERIAL}}`, `{{PRODUCT}}`, `{{MANUFACTURER}}` and `{{HOSTNAME_SAFE}}`, which is the serial number, or the MAC suffix when there is no serial, reduced to lower-case letters, digits and dashes so it can double as a hostname. Values that come from the machine are cleaned before they are used: anything other than letters, digits, spaces and `. _ + -` is replaced, and each value is cut at 64 characters.
 
 ### Trying rules out
 

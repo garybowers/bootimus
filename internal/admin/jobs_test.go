@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -221,5 +223,67 @@ func TestExtractionRunsAsAJob(t *testing.T) {
 	job, ok := h.Jobs.Latest(jobBootFiles, "demo.iso")
 	if !ok || job.State != jobs.StateFailed || !job.CanRetry {
 		t.Fatalf("job = %+v", job)
+	}
+}
+
+func TestNetbootDownloadChecksThePublishedChecksum(t *testing.T) {
+	body := tarball(t, map[string]string{"pxe/linux": "kernel", "pxe/initrd.gz": "initrd"})
+	sums := ""
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/current/images/SHA256SUMS":
+			if sums == "" {
+				http.Error(w, "unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			w.Write([]byte(sums))
+		default:
+			w.Write(body)
+		}
+	}))
+	defer origin.Close()
+	store := storagetest.New(t)
+	h := newJobsHandler(t, store)
+	if err := store.CreateImage(&models.Image{Name: "demo", Filename: "demo.iso", NetbootRequired: true, NetbootURL: origin.URL + "/current/images/netboot/netboot.tar.gz"}); err != nil {
+		t.Fatal(err)
+	}
+	wrong := strings.Repeat("0", 64) + "  ./netboot/netboot.tar.gz\n"
+	right := fmt.Sprintf("%x  ./netboot/netboot.tar.gz\n", sha256.Sum256(body))
+	for _, step := range []struct {
+		sums, want string
+		code       int
+	}{
+		{"", "checksum", http.StatusInternalServerError},
+		{wrong, "SHA-256 mismatch", http.StatusInternalServerError},
+		{right, `"netboot_available":true`, http.StatusOK},
+	} {
+		sums = step.sums
+		w := httptest.NewRecorder()
+		h.DownloadNetboot(w, httptest.NewRequest(http.MethodPost, "/api/images/netboot/download?filename=demo.iso", nil))
+		if w.Code != step.code || !strings.Contains(w.Body.String(), step.want) {
+			t.Fatalf("with sums %q: %d %s", step.sums, w.Code, w.Body.String())
+		}
+	}
+	if got := secureNetbootURL("http://ftp.debian.org/debian/dists/trixie/x"); got != "https://deb.debian.org/debian/dists/trixie/x" {
+		t.Fatalf("stored address became %s", got)
+	}
+}
+
+func TestAnswerFileIsNotStagedThroughALink(t *testing.T) {
+	store := storagetest.New(t)
+	h := newJobsHandler(t, store)
+	share, outside := t.TempDir(), filepath.Join(t.TempDir(), "target")
+	if err := os.WriteFile(outside, []byte("original"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(share, "AutoUnattend.xml")); err != nil {
+		t.Fatal(err)
+	}
+	image := &models.Image{Name: "win", Filename: "win.iso", AutoInstallEnabled: true, AutoInstallScript: "<unattend/>"}
+	if _, err := h.stageWindowsAutoInstall(share, image); err == nil {
+		t.Error("the answer file was written through a link")
+	}
+	if got, _ := os.ReadFile(outside); string(got) != "original" {
+		t.Errorf("the linked file now holds %q", got)
 	}
 }

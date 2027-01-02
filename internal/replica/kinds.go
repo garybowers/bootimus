@@ -266,6 +266,10 @@ func (s *Syncer) syncImages(ctx context.Context, run *syncRun) (KindResult, erro
 		if !exists {
 			l = &models.Image{Filename: r.Filename, BootMethod: r.BootMethod}
 		}
+		if r.AutoInstallEnabled && r.AutoInstallFile == "" && r.AutoInstallScript == "" {
+			r.AutoInstallScript, r.AutoInstallScriptType = l.AutoInstallScript, l.AutoInstallScriptType
+			notes = append(notes, fmt.Sprintf("%s: its auto-install script needs a token with the admin scope", r.Filename))
+		}
 		downloaded := false
 		haveFile := s.ImageIsLocal(r.Filename)
 		if s.cfg.SyncISOs && r.Enabled {

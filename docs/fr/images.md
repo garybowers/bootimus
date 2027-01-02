@@ -348,6 +348,8 @@ Après l'extraction, Bootimus sélectionne automatiquement la méthode de boot o
 
 Certains ISOs d'installation (Debian, Ubuntu Server) ne contiennent pas un OS complet — ils sont conçus pour télécharger des paquets pendant l'installation. Pour ceux-là, Bootimus supporte le téléchargement des fichiers netboot officiels.
 
+Les fichiers netboot de Debian et de Kali sont téléchargés en HTTPS et comparés au fichier `SHA256SUMS` publié par la distribution. S'il est inaccessible ou si la somme diffère, rien n'est décompressé. Les outils de démarrage intégrés sont vérifiés de la même façon quand leur projet publie une somme de contrôle ; le log du serveur indique ceux qui n'ont pas pu l'être.
+
 ###  Détection du besoin de netboot
 
 Quand tu extrais un ISO d'installeur Debian ou Ubuntu Server, Bootimus détecte qu'il nécessite le netboot :
@@ -381,7 +383,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download
 Les fichiers netboot sont des fichiers de boot minimaux officiels fournis par les distributions :
 
 **Netboot Debian** :
-- Source : `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+- Source : `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 - Taille : ~30 Mo
 - Contient : `vmlinuz`, `initrd.gz`, fichiers d'installeur
 
@@ -417,7 +419,7 @@ ISO structure:
 │   └── initrd.gz
 ```
 
-**URL netboot** : `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+**URL netboot** : `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 
 **Paramètres de boot** : `priority=critical ip=dhcp`
 
@@ -679,7 +681,7 @@ sudo umount /mnt
 **Solutions** :
 ```bash
 # Test mirror connectivity
-curl -I http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
+curl -I https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
 
 # Check server logs
 docker logs bootimus | grep -i netboot

@@ -241,8 +241,18 @@ func (m *Manager) correctState(mirror *models.PackageMirror) {
 	if mirror.Location == "" {
 		mirror.Location = DefaultLocation
 	}
-	if (mirror.Sync.State != StateRunning && mirror.Sync.State != StateMoving) || m.isLocked(mirror.Name) {
+	active := func() bool { return mirror.Sync.State == StateRunning || mirror.Sync.State == StateMoving }
+	if !active() || m.isLocked(mirror.Name) {
 		return
+	}
+	if fresh, err := m.store.GetPackageMirror(mirror.Name); err == nil {
+		mirror.Sync = fresh.Sync
+		if fresh.Location != "" {
+			mirror.Location = fresh.Location
+		}
+		if !active() || m.isLocked(mirror.Name) {
+			return
+		}
 	}
 	message := "The last sync was interrupted. The next one carries on from where it stopped."
 	if mirror.Sync.State == StateMoving {

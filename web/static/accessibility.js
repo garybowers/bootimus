@@ -136,7 +136,8 @@ function headingFor(el) {
     let scope = el;
     while ((scope = scope.parentElement && scope.parentElement.closest('details, [role="tabpanel"], .modal-content, .card, .tab-content'))) {
         const headings = [...scope.querySelectorAll('h2, h3, h4, summary')].filter(heading =>
-            heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+            heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+            && (heading.closest('section')?.contains(el) ?? true));
         if (headings.length) return headings[headings.length - 1].textContent.trim().replace(/\s+/g, ' ');
     }
     return '';

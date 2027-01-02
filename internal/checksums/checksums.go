@@ -1,4 +1,4 @@
-package catalogue
+package checksums
 
 import (
 	"bufio"
@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"bootimus/internal/download"
 )
 
 var ErrChecksumNotFound = errors.New("no checksum found for file")
@@ -33,6 +35,10 @@ func NormaliseSHA256(s string) (string, error) {
 }
 
 func ParseChecksums(r io.Reader) map[string]string {
+	return parseChecksums(r, path.Base)
+}
+
+func parseChecksums(r io.Reader, name func(string) string) map[string]string {
 	out := map[string]string{}
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
@@ -42,7 +48,7 @@ func ParseChecksums(r io.Reader) map[string]string {
 			continue
 		}
 		if m := bsdChecksumLine.FindStringSubmatch(line); m != nil {
-			out[path.Base(strings.TrimSpace(m[1]))] = strings.ToLower(m[2])
+			out[name(strings.TrimSpace(m[1]))] = strings.ToLower(m[2])
 			continue
 		}
 		fields := strings.Fields(line)
@@ -53,8 +59,7 @@ func ParseChecksums(r io.Reader) map[string]string {
 		if err != nil {
 			continue
 		}
-		name := strings.TrimPrefix(strings.Join(fields[1:], " "), "*")
-		out[path.Base(name)] = sum
+		out[name(strings.TrimPrefix(strings.Join(fields[1:], " "), "*"))] = sum
 	}
 	return out
 }
@@ -72,25 +77,54 @@ func LookupChecksum(sums map[string]string, filename string) (string, bool) {
 	return "", false
 }
 
+type checksumStatus int
+
+func (code checksumStatus) Error() string {
+	return fmt.Sprintf("checksum file returned HTTP %d", int(code))
+}
+
+func IsChecksumMissing(err error) bool {
+	var code checksumStatus
+	return errors.Is(err, ErrChecksumNotFound) || (errors.As(err, &code) && (code == http.StatusNotFound || code == http.StatusGone))
+}
+
 func FetchChecksum(ctx context.Context, checksumURL, filename string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, checksumURL, nil)
+	sums, err := fetchChecksums(ctx, checksumURL, path.Base)
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "Bootimus PXE Server")
-	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("checksum file returned HTTP %d", resp.StatusCode)
-	}
-	sums := ParseChecksums(io.LimitReader(resp.Body, 4<<20))
 	if sum, ok := LookupChecksum(sums, filename); ok {
 		return sum, nil
 	}
 	return "", ErrChecksumNotFound
+}
+
+func FetchChecksumAt(ctx context.Context, checksumURL, location string) (string, error) {
+	sums, err := fetchChecksums(ctx, checksumURL, path.Clean)
+	if err != nil {
+		return "", err
+	}
+	if sum, ok := sums[path.Clean(location)]; ok {
+		return sum, nil
+	}
+	return "", ErrChecksumNotFound
+}
+
+func fetchChecksums(ctx context.Context, checksumURL string, name func(string) string) (map[string]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, checksumURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Bootimus PXE Server")
+	resp, err := (&http.Client{Timeout: 30 * time.Second, CheckRedirect: download.SafeRedirect}).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, checksumStatus(resp.StatusCode)
+	}
+	return parseChecksums(io.LimitReader(resp.Body, 4<<20), name), nil
 }
 
 func ChecksumURLFor(isoURL, checksumPath string) string {

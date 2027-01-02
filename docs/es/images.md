@@ -348,6 +348,8 @@ Tras la extracción, Bootimus selecciona automáticamente el método de arranque
 
 Algunos ISOs instaladores (Debian, Ubuntu Server) no contienen un OS completo - están diseñados para descargar paquetes durante la instalación. Para estos, Bootimus soporta descargar archivos netboot oficiales.
 
+Los archivos netboot de Debian y Kali se descargan por HTTPS y se comparan con el archivo `SHA256SUMS` que publica la distribución. Si no se puede obtener o la suma no coincide, no se desempaqueta nada. Las herramientas de arranque integradas se comprueban igual cuando su proyecto publica una suma; el log del servidor indica las que no se pudieron comprobar.
+
 ###  Detectar requisito de netboot
 
 Cuando extraes un ISO instalador de Debian o Ubuntu Server, Bootimus detecta que requiere netboot:
@@ -381,7 +383,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download
 Los archivos netboot son archivos de arranque mínimos oficiales proporcionados por las distribuciones:
 
 **Netboot de Debian**:
-- Fuente: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+- Fuente: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 - Tamaño: ~30 MB
 - Contiene: `vmlinuz`, `initrd.gz`, archivos del instalador
 
@@ -417,7 +419,7 @@ ISO structure:
 │   └── initrd.gz
 ```
 
-**URL netboot**: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+**URL netboot**: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 
 **Parámetros de arranque**: `priority=critical ip=dhcp`
 
@@ -679,7 +681,7 @@ sudo umount /mnt
 **Soluciones**:
 ```bash
 # Test mirror connectivity
-curl -I http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
+curl -I https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
 
 # Check server logs
 docker logs bootimus | grep -i netboot

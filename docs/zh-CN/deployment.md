@@ -45,14 +45,16 @@ open http://localhost:8081
 
 ```bash
 # Download binary
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
-chmod +x bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x bootimus-linux-amd64
 
 # Create data directory
 mkdir -p data
 
 # Run (SQLite mode - no database required)
-./bootimus-amd64 serve
+./bootimus-linux-amd64 serve
 
 # Admin panel: http://localhost:8081
 # Admin password shown in startup logs
@@ -209,13 +211,15 @@ curl http://192.168.1.100:8081
 
 ```bash
 # Download binary for your architecture
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
 
 # Make executable
-chmod +x bootimus-amd64
+chmod +x bootimus-linux-amd64
 
 # Move to system location
-sudo mv bootimus-amd64 /usr/local/bin/bootimus
+sudo mv bootimus-linux-amd64 /usr/local/bin/bootimus
 
 # Create data directory
 sudo mkdir -p /opt/bootimus/data
@@ -335,7 +339,7 @@ curl -H "Authorization: Bearer $TOKEN" -F backup=@bootimus-backup.tar.gz \
 归档会先经过校验(gzip tar、没有绝对路径或 `..` 路径、没有符号链接、顶层有一个数据库、2 GiB 上限),然后解压到 `<data_dir>/.restore-pending/`。Bootimus 运行期间不会有任何改变:正在使用的数据库无法在运行中的服务器下被替换。恢复会在 Bootimus 下一次启动、打开数据库之前执行:
 
 1. **SQLite**:当前的 `bootimus.db` 被重命名为 `bootimus.db.pre-restore`(替换任何更早的副本),删除 WAL 和日志文件,然后由恢复的数据库取而代之。
-2. **PostgreSQL**:用 `psql` 把转储回放到所配置的数据库。`psql` 必须在 `PATH` 中;Docker 镜像自带 `postgresql-client`,独立安装需要在 `pg_dump` 之外一并安装。备份类型必须与所配置的数据库一致,因此 SQLite 备份无法恢复到 PostgreSQL 部署中。
+2. **PostgreSQL**:用 `psql` 把转储回放到所配置的数据库。`psql` 必须在 `PATH` 中;Docker 镜像自带 `postgresql-client`,独立安装需要在 `pg_dump` 之外一并安装。备份类型必须与所配置的数据库一致,因此 SQLite 备份无法恢复到 PostgreSQL 部署中。上传时和恢复前都会检查转储;如果其中包含 `pg_dump` 写入的表、数据和设置以外的内容(例如 `psql` 命令或函数),则会被拒绝。
 3. 其余文件(引导加载程序集、自动安装文件、自定义文件、驱动包)会复制到数据目录上。同名的现有文件会被替换;备份中没有的文件保持不变。
 
 如果任何一步失败,Bootimus 会记录错误并退出而不启动,暂存的恢复会原地保留,以便你修复原因(例如缺少 `psql`)后重新启动。要放弃恢复,请手动删除 `<data_dir>/.restore-pending/`,或在重启前使用 Settings 页面中的 **Cancel**。
@@ -372,7 +376,21 @@ bootimus config import bootimus-export.yaml
 - 在脚本中，添加 `--yes` 可不经询问直接应用更改。
 - 在命令行导入后，如果服务器正在运行，请重新启动它，以便计划任务和镜像源使用新设置。在管理界面中导入无需重新启动。
 
-在新服务器上，请先启动一次 Bootimus，添加并提取 ISO，最后再导入文件，因为提取 ISO 会重置其启动设置。
+#### 新服务器上的 ISO
+
+ISO 太大，无法放入该文件，因此文件中只包含对它们的描述：名称、启动设置、SHA-256 校验和以及下载地址。Bootimus 会记住它下载的每个 ISO 的地址。对于您上传或复制的 ISO，请在镜像属性的**下载地址**中填写。保存之前，地址中的用户名、密码以及 `?` 之后的所有内容都会被移除。
+
+导入后，导入窗口和 **Images** 页面会列出缺少的 ISO。对于每个 ISO，您可以：
+
+- 点击**下载**；如果地址已失效，请先修改地址
+- 或将文件复制到所示路径，点击**重新查找**，然后点击**检查并提取**
+
+**全部准备**会处理所有具有下载地址或已复制文件的镜像。在命令行中，请添加 `--download-isos`：正在运行的服务器会在 15 秒内开始处理，未运行的服务器则在下次启动时处理。
+
+Bootimus 会将每个文件与校验和进行比较，提取启动文件，并保留导入的启动设置。如果旧服务器上有 Debian 和 Kali 的 netboot 文件，它们会重新下载。在镜像准备就绪之前，它不会出现在启动菜单中，扫描也不会将其删除。
+
+> [!NOTE]
+> 发行版会移除旧版本，Windows 下载链接也会过期，因此某些地址会失效。如果获得的文件与原文件不同，除非您点击**仍然使用**，否则 Bootimus 不会使用它。在 0.2.2 版本之前上传或复制的 ISO，除非您验证过，否则文件中没有其校验和。在该版本之前下载的 ISO 没有保存地址，请自行填写。
 
 ## 保护管理界面
 

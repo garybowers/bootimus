@@ -43,6 +43,7 @@ import (
 	"bootimus/internal/nbd"
 	"bootimus/internal/netbind"
 	"bootimus/internal/nfs"
+	"bootimus/internal/pathsafe"
 	"bootimus/internal/profiles"
 	"bootimus/internal/proxydhcp"
 	"bootimus/internal/replica"
@@ -171,8 +172,10 @@ type Server struct {
 	replica               *replica.Syncer
 	mirrors               *mirror.Manager
 	jobs                  *jobs.Manager
+	stopImageRequests     context.CancelFunc
 	catalogue             *catalogue.Checker
 	bootLogDedup          map[string]time.Time
+	newMachines           machineLimit
 	bootLogDedupMu        sync.Mutex
 	installSweepStop      chan struct{}
 	installSweepOnce      sync.Once
@@ -977,6 +980,7 @@ func (s *Server) Shutdown() error {
 	}
 
 	if s.jobs != nil {
+		s.stopImageRequests()
 		s.jobs.Stop()
 		log.Println("Background jobs stopped")
 	}
@@ -1113,7 +1117,13 @@ func (s *Server) serveTFTPFile(filename string, rf io.ReaderFrom) (transferErr e
 	}()
 	log.Printf("TFTP DEBUG: handler entry %s file=%s", remote, filename)
 	log.Printf("TFTP: Client requesting file: %s", filename)
-	metrics.TFTPRequests.WithLabelValues(cleanPath).Inc()
+	defer func() {
+		label := cleanPath
+		if transferErr != nil {
+			label = "not served"
+		}
+		metrics.TFTPRequests.WithLabelValues(label).Inc()
+	}()
 
 	if handled, err := s.serveBSDTFTP(cleanPath, remote, rf); handled {
 		if err != nil {
@@ -1288,6 +1298,20 @@ func pathWithin(root, rel string) (string, bool) {
 	return full, true
 }
 
+type toolFiles string
+
+func (dir toolFiles) Open(name string) (http.File, error) {
+	tool, rest, _ := strings.Cut(strings.Trim(path.Clean("/"+name), "/"), "/")
+	if tool == "" {
+		return http.Dir(dir).Open("/")
+	}
+	if !pathsafe.Segment(tool) {
+		return nil, fs.ErrNotExist
+	}
+	file, _, err := pathsafe.Open(filepath.Join(string(dir), tool), rest)
+	return file, err
+}
+
 func (s *Server) startHTTPServer(listener net.Listener) error {
 	defer listener.Close()
 	log.Printf("Starting HTTP server on port %d...", s.config.HTTPPort)
@@ -1335,7 +1359,7 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 	mux.HandleFunc("/boot-menu-image", s.handleBootMenuImage)
 
 	toolsDir := filepath.Join(s.config.DataDir, "tools")
-	mux.Handle("/tools/", http.StripPrefix("/tools/", http.FileServer(http.Dir(toolsDir))))
+	mux.Handle("/tools/", http.StripPrefix("/tools/", http.FileServer(toolFiles(toolsDir))))
 
 	mux.HandleFunc("/autoexec.ipxe", s.handleAutoexec)
 
@@ -1355,22 +1379,22 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 			macAddress = strings.ToLower(strings.ReplaceAll(macAddress, "-", ":"))
 		}
 
-		fullPath, contained := pathWithin(s.config.ISODir, decodedFilename)
-		if !contained {
+		if _, contained := pathWithin(s.config.ISODir, decodedFilename); !contained {
 			s.logAndBroadcast("ISO: Path traversal attempt from MAC %s (IP: %s): %s", macAddress, r.RemoteAddr, decodedFilename)
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
 
-		fileInfo, err := os.Stat(fullPath)
+		file, fileInfo, err := pathsafe.OpenImage(s.config.ISODir, decodedFilename)
 		if err != nil {
 			s.logAndBroadcast("ISO: File not found (MAC: %s, IP: %s): %s", macAddress, r.RemoteAddr, decodedFilename)
 			http.NotFound(w, r)
 			return
 		}
+		defer file.Close()
 
 		if fileInfo.IsDir() {
-			log.Printf("ISO: Path is a directory: %s", fullPath)
+			log.Printf("ISO: Path is a directory: %s", decodedFilename)
 			http.Error(w, "Not a file", http.StatusBadRequest)
 			return
 		}
@@ -1393,7 +1417,7 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 		}
 
 		w.Header().Set("Content-Type", "application/octet-stream")
-		http.ServeFile(wrappedWriter, r, fullPath)
+		http.ServeContent(wrappedWriter, r, "", fileInfo.ModTime(), file)
 
 		if rangeHeader == "" {
 			s.activeSessions.Remove(r.RemoteAddr)
@@ -1416,22 +1440,22 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 			macAddress = strings.ToLower(strings.ReplaceAll(macAddress, "-", ":"))
 		}
 
-		fullPath, contained := pathWithin(s.config.ISODir, decodedPath)
-		if !contained {
+		if _, contained := pathWithin(s.config.ISODir, decodedPath); !contained {
 			s.logAndBroadcast("Boot: Path traversal attempt from MAC %s (IP: %s): %s", macAddress, r.RemoteAddr, decodedPath)
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
 
-		fileInfo, err := os.Stat(fullPath)
+		file, fileInfo, err := pathsafe.OpenImage(s.config.ISODir, decodedPath)
 		if err != nil {
 			s.logAndBroadcast("Boot: File not found (MAC: %s, IP: %s): %s", macAddress, r.RemoteAddr, decodedPath)
 			http.NotFound(w, r)
 			return
 		}
+		defer file.Close()
 
 		if fileInfo.IsDir() {
-			log.Printf("Boot: Path is a directory: %s", fullPath)
+			log.Printf("Boot: Path is a directory: %s", decodedPath)
 			http.Error(w, "Not a file", http.StatusBadRequest)
 			return
 		}
@@ -1442,7 +1466,7 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 			metrics.HTTPBootRequests.Inc()
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		http.ServeFile(w, r, fullPath)
+		http.ServeContent(w, r, "", fileInfo.ModTime(), file)
 	})
 
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -1489,8 +1513,10 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 
 	addr := fmt.Sprintf(":%d", s.config.HTTPPort)
 	s.httpServer = &http.Server{
-		Addr:    addr,
-		Handler: mux,
+		Addr:              addr,
+		Handler:           limitAnonymousBodies(mux, func(*http.Request) bool { return false }),
+		ReadHeaderTimeout: headerTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 
 	if err := s.httpServer.Serve(listener); err != nil && err != http.ErrServerClosed {
@@ -1573,7 +1599,7 @@ func (s *Server) startAdminRedirectServer() {
 		return
 	}
 	addr := fmt.Sprintf(":%d", port)
-	s.adminRedirectServer = &http.Server{Addr: addr, Handler: httpsRedirectHandler(s.config.AdminPort)}
+	s.adminRedirectServer = &http.Server{Addr: addr, Handler: httpsRedirectHandler(s.config.AdminPort), ReadHeaderTimeout: headerTimeout}
 	ln, err := netbind.Listen(s.config.BindInterface, "tcp", addr)
 	if err != nil {
 		log.Printf("Admin TLS: redirect listener on port %d failed: %v", port, err)
@@ -1609,8 +1635,10 @@ func (s *Server) startAdminServer(listener net.Listener) error {
 
 	addr := fmt.Sprintf(":%d", s.config.AdminPort)
 	s.adminServer = &http.Server{
-		Addr:    addr,
-		Handler: panicRecoveryMiddleware(mux),
+		Addr:              addr,
+		Handler:           panicRecoveryMiddleware(adminHeaders(limitAnonymousBodies(mux, s.carriesCredentials))),
+		ReadHeaderTimeout: headerTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 
 	if s.adminTLS != nil {
@@ -1879,6 +1907,7 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	mux.HandleFunc("/api/users/totp/reset", adminWrap(adminHandler.ResetUserTOTP))
 
 	mux.HandleFunc("/api/images/download", adminWrap(adminHandler.DownloadISO))
+	mux.HandleFunc("/api/images/prepare", adminWrap(adminHandler.PrepareImages))
 	mux.HandleFunc("/api/images/verify", adminWrap(adminHandler.VerifyImage))
 	mux.HandleFunc("/api/jobs", readWrap(adminHandler.ListJobs))
 	mux.HandleFunc("/api/jobs/cancel", adminWrap(adminHandler.CancelJob))
@@ -2108,7 +2137,6 @@ func (s *Server) handleLogsStream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	logChan := s.logBroadcaster.Subscribe()
 	defer s.logBroadcaster.Unsubscribe(logChan)
@@ -2276,7 +2304,12 @@ func (s *Server) refreshMetricsGauges() {
 }
 
 func (s *Server) recordBootIfNew(mac, path, remoteAddr string) {
-	if s.config.Storage == nil || mac == "" || mac == "unknown" {
+	mac, valid := bootMAC(mac)
+	if s.config.Storage == nil || !valid || mac == "unknown" {
+		return
+	}
+	path, ok := pathsafe.Local(path)
+	if !ok {
 		return
 	}
 	slash := strings.Index(path, "/")
@@ -2319,6 +2352,9 @@ func (s *Server) recordBoot(mac, imageName string, bootImage *models.Image, remo
 		}
 	}
 	s.bootLogDedupMu.Unlock()
+	if !s.admitMachine(mac) {
+		return
+	}
 
 	metrics.BootAttempts.WithLabelValues(imageName).Inc()
 	if err := s.config.Storage.LogBootAttempt(mac, imageName, remoteAddr, true, ""); err != nil {
@@ -2348,11 +2384,13 @@ func (s *Server) recordBoot(mac, imageName string, bootImage *models.Image, remo
 	})
 }
 
+const maxInventoryText = 255
+
 func (s *Server) handleInventoryReport(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 
 	mac := strings.ToLower(strings.ReplaceAll(r.FormValue("mac"), "-", ":"))
-	if mac == "" || mac == "${net0/mac}" {
+	if _, valid := bootMAC(mac); !valid || mac == "unknown" {
 		http.Redirect(w, r, fmt.Sprintf("/menu.ipxe?mac=unknown"), http.StatusTemporaryRedirect)
 		return
 	}
@@ -2366,29 +2404,34 @@ func (s *Server) handleInventoryReport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	report := func(field string) string {
+		value := []rune(models.SingleLine(r.FormValue(field)))
+		return string(value[:min(len(value), maxInventoryText)])
+	}
 	inv := &models.HardwareInventory{
 		MACAddress:   mac,
 		IPAddress:    r.RemoteAddr,
-		CPU:          r.FormValue("cpu"),
+		CPU:          report("cpu"),
 		Memory:       memBytes,
-		Platform:     r.FormValue("platform"),
-		BuildArch:    r.FormValue("buildarch"),
-		Product:      r.FormValue("product"),
-		Manufacturer: r.FormValue("manufacturer"),
-		Serial:       r.FormValue("serial"),
-		Asset:        r.FormValue("asset"),
-		UUID:         r.FormValue("uuid"),
-		NICChip:      r.FormValue("nic_chip"),
+		Platform:     report("platform"),
+		BuildArch:    report("buildarch"),
+		Product:      report("product"),
+		Manufacturer: report("manufacturer"),
+		Serial:       report("serial"),
+		Asset:        report("asset"),
+		UUID:         report("uuid"),
+		NICChip:      report("nic_chip"),
 	}
 
 	isNewClient := false
-	if s.config.Storage != nil {
+	admitted := s.config.Storage != nil && s.admitMachine(mac)
+	if admitted {
 		if _, err := s.config.Storage.GetClient(mac); err != nil {
 			isNewClient = true
 		}
 	}
 
-	if s.config.Storage != nil {
+	if admitted {
 		if err := s.config.Storage.SaveHardwareInventory(inv); err != nil {
 			log.Printf("Inventory: Failed to save for %s: %v", mac, err)
 		} else {
@@ -2405,7 +2448,9 @@ func (s *Server) handleInventoryReport(w http.ResponseWriter, r *http.Request) {
 	if i := strings.LastIndex(ip, ":"); i > 0 {
 		ip = ip[:i]
 	}
-	if isNewClient {
+	if !admitted {
+		log.Printf("Inventory: %s was not recorded", mac)
+	} else if isNewClient {
 		s.webhookNotifier.Fire(webhook.Event{
 			Event:      webhook.EventClientDiscovered,
 			MAC:        mac,
@@ -2646,35 +2691,26 @@ func (s *Server) handleCustomFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var fullPath string
+	var content *os.File
+	var fileInfo os.FileInfo
 	if file.Public {
-		fullPath = filepath.Join(s.config.DataDir, "files", cleanFilename)
+		content, fileInfo, err = pathsafe.Open(filepath.Join(s.config.DataDir, "files"), cleanFilename)
 	} else if file.ImageID != nil && file.Image != nil {
 		imageName := strings.TrimSuffix(file.Image.Filename, filepath.Ext(file.Image.Filename))
-		fullPath = filepath.Join(s.config.ISODir, imageName, "files", cleanFilename)
+		content, fileInfo, err = pathsafe.OpenImage(s.config.ISODir, filepath.Join(imageName, "files", cleanFilename))
 	} else {
 		log.Printf("CustomFile: Invalid file configuration for %s", cleanFilename)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-
-	cleanPath := filepath.Clean(fullPath)
-	dataDir := filepath.Clean(s.config.DataDir)
-	if !strings.HasPrefix(cleanPath, dataDir) {
-		log.Printf("CustomFile: Path traversal attempt: %s from %s", cleanFilename, r.RemoteAddr)
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
-
-	fileInfo, err := os.Stat(fullPath)
 	if err != nil {
-		log.Printf("CustomFile: File not found on disk: %s", fullPath)
+		log.Printf("CustomFile: Cannot open %s: %v", cleanFilename, err)
 		http.NotFound(w, r)
 		return
 	}
-
+	defer content.Close()
 	if fileInfo.IsDir() {
-		log.Printf("CustomFile: Path is a directory: %s", fullPath)
+		log.Printf("CustomFile: %s is a directory", cleanFilename)
 		http.Error(w, "Not a file", http.StatusBadRequest)
 		return
 	}
@@ -2699,7 +2735,7 @@ func (s *Server) handleCustomFile(w http.ResponseWriter, r *http.Request) {
 			}
 			return "none"
 		}())
-	http.ServeFile(w, r, fullPath)
+	http.ServeContent(w, r, "", fileInfo.ModTime(), content)
 }
 
 func (s *Server) handleAutoInstallScript(w http.ResponseWriter, r *http.Request) {
@@ -2769,7 +2805,7 @@ func (s *Server) handleAutoInstallScript(w http.ResponseWriter, r *http.Request)
 		}
 		md := fmt.Sprintf("instance-id: iid-%s\n", instanceID)
 		if client != nil && client.Name != "" {
-			md += fmt.Sprintf("local-hostname: %s\n", client.Name)
+			md += fmt.Sprintf("local-hostname: %s\n", models.SingleLine(client.Name))
 		}
 		w.Header().Set("Content-Type", "text/yaml; charset=utf-8")
 		w.Write([]byte(md))
@@ -3035,6 +3071,9 @@ func (s *Server) startJobs(adminHandler *admin.Handler) {
 	if err := adminHandler.StartJobs(); err != nil {
 		log.Printf("Jobs: failed to read earlier jobs: %v", err)
 	}
+	ctx, stop := context.WithCancel(context.Background())
+	s.stopImageRequests = stop
+	go adminHandler.WatchRequestedImages(ctx)
 }
 
 func (s *Server) startReplica(adminHandler *admin.Handler) {

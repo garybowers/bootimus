@@ -17,7 +17,9 @@ const (
 	NoteAutoInstallFile    = "auto_install_file"
 	NoteBootloaderSet      = "bootloader_set"
 	NoteImageMissing       = "image_missing"
-	NoteImageNotExtracted  = "image_not_extracted"
+	NoteImageDownload      = "image_download"
+	NoteImageUnfinished    = "image_unfinished"
+	NoteImageDiffers       = "image_differs"
 	NoteDiskImage          = "disk_image"
 	NoteToolMissing        = "tool_missing"
 	NoteToolUnknown        = "tool_unknown"
@@ -60,9 +62,13 @@ func (n Note) text() string {
 	case NoteBootloaderSet:
 		return fmt.Sprintf("%s: the bootloader set %s is not on this server", n.Name, n.Detail)
 	case NoteImageMissing:
-		return fmt.Sprintf("%s: the file is not on this server", n.Name)
-	case NoteImageNotExtracted:
-		return fmt.Sprintf("%s: extract the boot files, then import again, because extracting resets the boot settings", n.Name)
+		return fmt.Sprintf("%s: the file is not on this server; copy it into the ISO folder, or enter a download address on the Images page", n.Name)
+	case NoteImageDownload:
+		return fmt.Sprintf("%s: the file is not on this server; copy it into the ISO folder, or download it from %s", n.Name, n.Detail)
+	case NoteImageUnfinished:
+		return fmt.Sprintf("%s: the file is here; finish it on the Images page, which checks it and extracts the boot files", n.Name)
+	case NoteImageDiffers:
+		return fmt.Sprintf("%s: the file on this server is not the same as the one in the configuration file", n.Name)
 	case NoteDiskImage:
 		return fmt.Sprintf("%s: the disk image %s is not on this server, so the profile does not use it", n.Name, n.Detail)
 	case NoteToolMissing:

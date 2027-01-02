@@ -58,6 +58,7 @@ const TRANSLATIONS = {
         'login.signin': 'Sign In',
         'login.or': 'or',
         'login.signin_with': 'Sign in with {{name}}',
+        'login.sso_expired': 'Sign-in expired or was not started in this browser. Please sign in again.',
 
         'about.sponsor': 'Support Bootimus',
         'about.sponsors': 'Sponsors',
@@ -495,6 +496,7 @@ const TRANSLATIONS = {
         'login.signin': 'Anmelden',
         'login.or': 'oder',
         'login.signin_with': 'Mit {{name}} anmelden',
+        'login.sso_expired': 'Die Anmeldung ist abgelaufen oder wurde nicht in diesem Browser gestartet. Bitte erneut anmelden.',
 
         'about.sponsor': 'Bootimus unterstützen',
         'about.sponsors': 'Sponsoren',
@@ -932,6 +934,7 @@ const TRANSLATIONS = {
         'login.signin': 'Connexion',
         'login.or': 'ou',
         'login.signin_with': 'Se connecter avec {{name}}',
+        'login.sso_expired': 'La connexion a expiré ou n’a pas été lancée dans ce navigateur. Veuillez vous reconnecter.',
 
         'about.sponsor': 'Soutenir Bootimus',
         'about.sponsors': 'Sponsors',
@@ -1369,6 +1372,7 @@ const TRANSLATIONS = {
         'login.signin': 'Iniciar sesión',
         'login.or': 'o',
         'login.signin_with': 'Iniciar sesión con {{name}}',
+        'login.sso_expired': 'El inicio de sesión ha caducado o no se inició en este navegador. Inicie sesión de nuevo.',
 
         'about.sponsor': 'Apoyar Bootimus',
         'about.sponsors': 'Patrocinadores',
@@ -1806,6 +1810,7 @@ const TRANSLATIONS = {
         'login.signin': 'Accedi',
         'login.or': 'oppure',
         'login.signin_with': 'Accedi con {{name}}',
+        'login.sso_expired': 'L’accesso è scaduto o non è stato avviato in questo browser. Accedi di nuovo.',
 
         'about.sponsor': 'Sostieni Bootimus',
         'about.sponsors': 'Sponsor',
@@ -2243,6 +2248,7 @@ const TRANSLATIONS = {
         'login.signin': 'Inloggen',
         'login.or': 'of',
         'login.signin_with': 'Inloggen met {{name}}',
+        'login.sso_expired': 'De aanmelding is verlopen of niet in deze browser gestart. Meld je opnieuw aan.',
 
         'about.sponsor': 'Bootimus steunen',
         'about.sponsors': 'Sponsors',
@@ -2680,6 +2686,7 @@ const TRANSLATIONS = {
         'login.signin': 'Войти',
         'login.or': 'или',
         'login.signin_with': 'Войти через {{name}}',
+        'login.sso_expired': 'Время входа истекло, или вход был начат не в этом браузере. Войдите снова.',
 
         'about.sponsor': 'Поддержать Bootimus',
         'about.sponsors': 'Спонсоры',
@@ -3117,6 +3124,7 @@ const TRANSLATIONS = {
         'login.signin': '登录',
         'login.or': '或',
         'login.signin_with': '使用 {{name}} 登录',
+        'login.sso_expired': '登录已过期，或不是在此浏览器中发起的。请重新登录。',
 
         'about.sponsor': '支持 Bootimus',
         'about.sponsors': '赞助者',

@@ -142,6 +142,7 @@ var APISections = []APISection{
 		{Method: "DELETE", Path: "/api/images", Summary: "Delete an image.", Params: []APIParam{qFilename("ISO filename"), {Name: "delete_file", In: "query", Description: "true to also remove the ISO from disk"}}},
 		{Method: "POST", Path: "/api/images/upload", Summary: "Upload an ISO or unified kernel image.", Body: "file, public, description", Multipart: true},
 		{Method: "POST", Path: "/api/images/download", Summary: "Download an ISO from a URL asynchronously, verifying it against a SHA-256 when one is given or published alongside.", Body: "{url, filename, description, sha256, checksum_url, catalogue_id, catalogue_release}"},
+		{Method: "POST", Path: "/api/images/prepare", Summary: "Finish images from an imported configuration file: download the ISO, or check the one you copied, then extract its boot files and keep the imported boot settings.", Body: "{filename, url, accept_different, all}"},
 		{Method: "POST", Path: "/api/images/verify", Summary: "Hash an image on disk against a checksum in the background.", Params: []APIParam{qFilename("ISO filename")}, Body: "{sha256, checksum_url}"},
 		{Method: "GET", Path: "/api/images/verify", Summary: "Progress and result of a running verification.", Params: []APIParam{qFilename("ISO filename")}},
 		{Method: "POST", Path: "/api/images/extract", Summary: "Extract the kernel and initrd from an ISO.", Params: []APIParam{qFilename("ISO filename")}},

@@ -3,7 +3,9 @@ package models
 import (
 	"database/sql/driver"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -573,6 +575,42 @@ type Image struct {
 
 	AutoInstallFile    string      `json:"auto_install_file,omitempty"`
 	AutoInstallChoices StringSlice `gorm:"type:text" json:"auto_install_choices,omitempty"`
+
+	SourceURL  string        `json:"source_url,omitempty"`
+	Pending    *PendingImage `gorm:"serializer:json" json:"pending,omitempty"`
+	WantedPath string        `gorm:"-" json:"wanted_path,omitempty"`
+}
+
+type PendingImage struct {
+	SHA256    string `json:"sha256,omitempty"`
+	Missing   bool   `json:"missing,omitempty"`
+	Extract   bool   `json:"extract,omitempty"`
+	Netboot   bool   `json:"netboot,omitempty"`
+	Requested bool   `json:"requested,omitempty"`
+}
+
+func (i *Image) Unfinished() bool {
+	return i.Pending != nil && (i.Pending.Extract || i.Pending.Missing && !i.Extracted)
+}
+
+func (i *Image) SettlePending() {
+	if p := i.Pending; p != nil && p.SHA256 == "" && !p.Missing && !p.Extract {
+		i.Pending = nil
+	}
+}
+
+var ErrSourceAddress = errors.New("the download address must start with http:// or https://")
+
+func SourceAddress(address string) (string, error) {
+	address = strings.TrimSpace(address)
+	if address == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Host == "" || parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return "", ErrSourceAddress
+	}
+	return (&url.URL{Scheme: parsed.Scheme, Host: parsed.Host, Path: parsed.Path, RawPath: parsed.RawPath}).String(), nil
 }
 
 type WIMFile struct {

@@ -119,3 +119,34 @@ func TestConfigNeverCreatesOrUpgradesADatabase(t *testing.T) {
 		t.Errorf("an outdated database = %v, want %v", err, storage.ErrSchemaOutdated)
 	}
 }
+
+func TestConfigImportCanRequestTheISOs(t *testing.T) {
+	useDataDir(t)
+	store := storagetest.New(t)
+	path := filepath.Join(t.TempDir(), "site.yaml")
+	if err := os.WriteFile(path, []byte("version: 1\nimages:\n  - {filename: a.iso, name: A, source_url: \"https://example.org/a.iso\"}\n  - {filename: b.iso, name: B}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(flags *configImportFlags) string {
+		cmd := newConfigImportCmd()
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		if err := importConfig(cmd, store, path, flags); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	out := run(&configImportFlags{yes: true})
+	if strings.Contains(out, "background") || !strings.Contains(out, "download it from https://example.org/a.iso") {
+		t.Errorf("import = %q", out)
+	}
+	if out = run(&configImportFlags{yes: true, downloadISOs: true}); !strings.Contains(out, "ISOs to prepare: 1") {
+		t.Errorf("requesting the ISOs later = %q", out)
+	}
+	for filename, requested := range map[string]bool{"a.iso": true, "b.iso": false} {
+		image, err := store.GetImage(filename)
+		if err != nil || image.Pending == nil || image.Pending.Requested != requested {
+			t.Errorf("%s = %+v, %v", filename, image, err)
+		}
+	}
+}

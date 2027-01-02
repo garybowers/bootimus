@@ -47,6 +47,7 @@ type ImportOptions struct {
 	Vault              *unattended.Vault
 	ISODir             string
 	BootloaderSetKnown func(name string) bool
+	DownloadISOs       bool
 	Prune              bool
 	Apply              bool
 	Revision           string
@@ -59,6 +60,9 @@ type Result struct {
 	Extra    []Item   `json:"extra"`
 	Kept     []Item   `json:"kept"`
 	Notes    []Note   `json:"notes"`
+	Waiting  int      `json:"waiting"`
+
+	Requested int `json:"-"`
 }
 
 func (r *Result) Count(action string) int {
@@ -91,6 +95,8 @@ type importer struct {
 	notes    []Note
 	extra    []Item
 	kept     []Item
+	waiting  int
+	asked    int
 
 	imageGroups        map[string]uint
 	sanTargets         map[string]uint
@@ -196,7 +202,7 @@ func (im *importer) run() (*Result, error) {
 	}
 	im.noteSecrets(after)
 	return &Result{
-		Revision: revision, Changes: append(changes, fileChanges...), Extra: orEmpty(im.extra), Kept: orEmpty(im.kept), Notes: orEmpty(im.notes),
+		Revision: revision, Changes: append(changes, fileChanges...), Extra: orEmpty(im.extra), Kept: orEmpty(im.kept), Notes: orEmpty(im.notes), Waiting: im.waiting, Requested: im.asked,
 	}, nil
 }
 

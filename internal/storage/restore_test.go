@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -199,7 +200,7 @@ func TestApplyPendingRestoreSQLite(t *testing.T) {
 
 func TestApplyPendingRestoreRefusesMismatchedDatabase(t *testing.T) {
 	dataDir := t.TempDir()
-	if _, err := StageRestore(dataDir, buildArchive(t, []archiveEntry{{name: "bootimus.sql", body: "select 1;"}})); err != nil {
+	if _, err := StageRestore(dataDir, buildArchive(t, []archiveEntry{{name: "bootimus.sql", body: "SET lock_timeout = 0;"}})); err != nil {
 		t.Fatal(err)
 	}
 	_, err := ApplyPendingRestore(dataDir, nil)
@@ -231,10 +232,10 @@ func TestKeepDumpLineDropsNewerServerSettings(t *testing.T) {
 		}
 	}
 	var out strings.Builder
-	if err := filterDump(&out, strings.NewReader("SET transaction_timeout = 0;\nSELECT 1;\n")); err != nil {
+	if err := filterDump(&out, strings.NewReader("SET transaction_timeout = 0;\nSET lock_timeout = 0;\n")); err != nil {
 		t.Fatal(err)
 	}
-	if out.String() != "SELECT 1;\n" {
+	if out.String() != "SET lock_timeout = 0;\n" {
 		t.Fatalf("filtered dump = %q", out.String())
 	}
 }
@@ -305,5 +306,48 @@ func TestApplyPendingRestorePutsBootloadersInConfiguredDir(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dataDir, "bootloaders")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("bootloaders were also restored into the data directory: %v", err)
+	}
+}
+
+func TestDumpCheckRefusesCommands(t *testing.T) {
+	const good = "\\restrict abc123\n" +
+		"SET client_encoding = 'UTF8';\n" +
+		"SELECT pg_catalog.set_config('search_path', '', false);\n" +
+		"DROP TABLE IF EXISTS public.clients;\n" +
+		"CREATE TABLE public.clients (\n    id bigint NOT NULL,\n    name text DEFAULT 'it''s; \"fine\"'::text -- note\n);\n" +
+		"COPY public.clients (id, name) FROM stdin;\n1\t\\\\! not a command; SELECT $x$\n\\.\n" +
+		"ALTER TABLE ONLY public.clients\n    ADD CONSTRAINT clients_pkey PRIMARY KEY (id);\n" +
+		"\\unrestrict abc123\n"
+	var out bytes.Buffer
+	if err := filterDump(&out, strings.NewReader(good)); err != nil {
+		t.Fatalf("a normal dump was refused: %v", err)
+	}
+	if strings.Contains(out.String(), "restrict") || !strings.Contains(out.String(), "not a command") {
+		t.Fatalf("filtered dump = %q", out.String())
+	}
+	bad := map[string]string{
+		"shell":               "\\! touch /tmp/x\n",
+		"shell after text":    "SET a = 1; \\! touch /tmp/x\n",
+		"inside a statement":  "SET a = \\! touch /tmp/x\n;\n",
+		"after the data":      "COPY public.t (a) FROM stdin;\n1\n\\.\n\\! id\n",
+		"after windows data":  "COPY public.t (a) FROM stdin;\n1\n\\.\r\n\\! id\n",
+		"copy in a string":    "SET a = '\nCOPY public.t (a) FROM stdin;\n'; \\! id\n\\.\n",
+		"copy in a name":      "ALTER TABLE \"\nCOPY public.t (a) FROM stdin;\n\"; \\! id\n\\.\n",
+		"copy from a program": "COPY public.t (a) FROM PROGRAM 'id';\n",
+		"copy from a file":    "COPY public.t (a) FROM '/etc/passwd';\n",
+		"function":            "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'select 1';\n",
+		"block":               "DO $$ BEGIN END $$;\n",
+		"read a file":         "CREATE TABLE t (a text DEFAULT pg_read_file('/etc/passwd'));\n",
+		"quoted function":     "CREATE TABLE t (a text DEFAULT \"pg_read_file\"('/etc/passwd'));\n",
+		"table from a query":  "CREATE TABLE t AS SELECT 1;\n",
+		"comment":             "/* ' */ SET a = 1;\n",
+		"role":                "ALTER ROLE bootimus SUPERUSER;\n",
+		"unfinished":          "CREATE TABLE t (a text\n",
+		"unfinished data":     "COPY public.t (a) FROM stdin;\n1\n",
+	}
+	for name, dump := range bad {
+		if err := filterDump(io.Discard, strings.NewReader(dump)); !errors.Is(err, ErrUnsafeDump) {
+			t.Errorf("%s: error = %v, want a refusal", name, err)
+		}
 	}
 }

@@ -2,7 +2,6 @@ package storage
 
 import (
 	"archive/tar"
-	"bufio"
 	"compress/gzip"
 	"encoding/json"
 	"errors"
@@ -21,6 +20,7 @@ const (
 	restoreFailedDir     = ".restore-failed"
 	restoreSummaryFile   = ".restore-summary.json"
 	restoreMaxArchive    = int64(2 << 30)
+	restoreMaxExpanded   = int64(16 << 30)
 	sqliteDatabaseFile   = "bootimus.db"
 	postgresDatabaseDump = "bootimus.sql"
 )
@@ -47,21 +47,6 @@ func keepDumpLine(line string) bool {
 	}
 	name := strings.TrimSpace(strings.SplitN(strings.TrimPrefix(trimmed, "SET "), "=", 2)[0])
 	return !dumpSettingsToSkip[strings.ToLower(name)]
-}
-
-func filterDump(dst io.Writer, src io.Reader) error {
-	scanner := bufio.NewScanner(src)
-	scanner.Buffer(make([]byte, 1024*1024), 64*1024*1024)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if !keepDumpLine(line) {
-			continue
-		}
-		if _, err := io.WriteString(dst, line+"\n"); err != nil {
-			return err
-		}
-	}
-	return scanner.Err()
 }
 
 var ErrNoPendingRestore = errors.New("no restore is staged")
@@ -142,8 +127,11 @@ func extractRestoreArchive(dest string, archive io.Reader) (*RestoreSummary, err
 			if err != nil {
 				return nil, err
 			}
-			n, copyErr := io.Copy(f, tr)
+			n, copyErr := io.Copy(f, io.LimitReader(tr, restoreMaxExpanded-summary.Bytes+1))
 			f.Close()
+			if summary.Bytes+n > restoreMaxExpanded {
+				return nil, fmt.Errorf("backup exceeds the %d GiB limit once unpacked", restoreMaxExpanded>>30)
+			}
 			if copyErr != nil {
 				if limited.N <= 0 {
 					return nil, fmt.Errorf("backup exceeds the %d GiB limit", restoreMaxArchive>>30)
@@ -167,10 +155,24 @@ func extractRestoreArchive(dest string, archive io.Reader) (*RestoreSummary, err
 			return nil, fmt.Errorf("backup exceeds the %d GiB limit", restoreMaxArchive>>30)
 		}
 	}
+	if summary.Database == "postgres" {
+		if err := checkDumpFile(filepath.Join(dest, postgresDatabaseDump)); err != nil {
+			return nil, err
+		}
+	}
 	if summary.Database == "" {
 		return nil, errors.New("backup does not contain bootimus.db or bootimus.sql at the top level")
 	}
 	return summary, nil
+}
+
+func checkDumpFile(path string) error {
+	dump, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer dump.Close()
+	return filterDump(io.Discard, dump)
 }
 
 func safeArchivePath(name string) (string, error) {
@@ -337,6 +339,12 @@ func applyPostgresRestore(cfg *Config, dumpPath string) error {
 		return fmt.Errorf("open staged dump: %w", err)
 	}
 	defer dump.Close()
+	if err := filterDump(io.Discard, dump); err != nil {
+		return fmt.Errorf("check the staged dump: %w", err)
+	}
+	if _, err := dump.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("read the staged dump: %w", err)
+	}
 
 	cmd := exec.Command("psql",
 		"--host="+cfg.Host,
@@ -344,6 +352,7 @@ func applyPostgresRestore(cfg *Config, dumpPath string) error {
 		"--username="+cfg.User,
 		"--dbname="+cfg.DBName,
 		"--quiet",
+		"--no-psqlrc",
 		"--set=ON_ERROR_STOP=1",
 	)
 	cmd.Env = append(cmd.Environ(),
